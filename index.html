@@ -318,13 +318,13 @@
           </div>
           <div>
             <label for="editDepoBolgesi" class="block text-xs font-semibold text-slate-600 mb-1">Depo Bölgesi</label>
-            <select id="editDepoBolgesi" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500">
-              <option value="">Seçiniz / Belirtilmedi</option>
-              <option value="İç Ambar">İç Ambar</option>
-              <option value="Dış Ambar">Dış Ambar</option>
-              <option value="Sundurma">Sundurma</option>
-              <option value="Yağ Deposu">Yağ Deposu</option>
-            </select>
+            <input id="editDepoBolgesi" type="text" list="depoBolgesiList" placeholder="Örn: İç Ambar, Dış Ambar, Atölye..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            <datalist id="depoBolgesiList">
+              <option value="İç Ambar"></option>
+              <option value="Dış Ambar"></option>
+              <option value="Sundurma"></option>
+              <option value="Yağ Deposu"></option>
+            </datalist>
           </div>
         </div>
 
