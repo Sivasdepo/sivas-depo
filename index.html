@@ -632,7 +632,7 @@
       els.progressOverlay.classList.add("hidden");
     }
 
-    // Özel onay penceresi
+    // Özel onay penceresi (alert/confirm yerine kullanılır)
     function openConfirm(title, message, onConfirm) {
       els.confirmTitle.textContent = title;
       els.confirmMessage.textContent = message;
@@ -645,8 +645,22 @@
       confirmCallback = null;
     }
 
+    // Not metninde tekrarlanan İç Ambar / Dış Ambar ibarelerini Türkçe büyük/küçük harf uyumlu temizle
+    function cleanNoteFromBolge(notText, depoBolgesi) {
+      let txt = String(notText || "").trim();
+      if (!txt) return "";
+      const normBolge = normalizeTR(depoBolgesi);
+      if (normBolge.includes("ic ambar")) {
+        txt = txt.replace(/[iİıI][cçCÇ]\s*[aA][mM][bB][aA][rR]/g, "");
+      } else if (normBolge.includes("dis ambar")) {
+        txt = txt.replace(/[dD][iİıI][sşSŞ]\s*[aA][mM][bB][aA][rR]/g, "");
+      }
+      return txt.replace(/^[-,/\s]+|[-,/\s]+$/g, "").trim();
+    }
+
     // Supabase tablo şemasına birebir uyan 10 sütunluk nesne üretimi
     function toSupabaseRow(item) {
+      const depoBolgesi = String(item.depo_bolgesi || "").trim();
       return {
         tasnif_no: String(item.tasnif_no || "").trim(),
         sistem_adi: String(item.sistem_adi || "").trim(),
@@ -655,8 +669,8 @@
         fiziki_sayisi: parseNum(item.fiziki_sayisi),
         birim: normalizeBirim(item.birim),
         raf_adresi: String(item.raf_adresi || "").trim(),
-        depo_bolgesi: String(item.depo_bolgesi || "").trim(),
-        not_aciklama: String(item.not_aciklama || "").trim(),
+        depo_bolgesi: depoBolgesi,
+        not_aciklama: cleanNoteFromBolge(item.not_aciklama, depoBolgesi),
         foto_url: String(item.foto_url || "")
       };
     }
@@ -1157,7 +1171,8 @@
       const isci = escapeHtml(item.isci_dili);
       const raf = escapeHtml(item.raf_adresi);
       const bolge = escapeHtml(item.depo_bolgesi);
-      const notTxt = escapeHtml(item.not_aciklama);
+      const displayNot = cleanNoteFromBolge(item.not_aciklama, item.depo_bolgesi);
+      const notTxt = escapeHtml(displayNot);
       const birim = escapeHtml(normalizeBirim(item.birim));
       const sis = parseNum(item.sistem_sayisi);
       const fiz = parseNum(item.fiziki_sayisi);
@@ -1245,7 +1260,7 @@
             ` : ""}
 
             <!-- Not / Açıklama -->
-            ${item.not_aciklama ? `
+            ${displayNot ? `
               <p class="text-[11px] text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100 italic line-clamp-2">${notTxt}</p>
             ` : ""}
 
@@ -1419,7 +1434,7 @@
           return;
         }
 
-        // Mevcut kayıtları eşleştirme için tasnif_no + sıra indeksine göre grupla
+        // Mevcut kayıtları eşleştirme için tasnif_no bazında grupla
         const existingByTasnif = new Map();
         for (const item of allItems) {
           const tKey = String(item.tasnif_no || "").trim();
@@ -1427,7 +1442,7 @@
           existingByTasnif.get(tKey).push(item);
         }
 
-        const seenCountByTasnif = new Map();
+        const usedExistingIds = new Set();
         const toCreate = [];
         const toUpdate = [];
 
@@ -1451,21 +1466,29 @@
             const normNot = normalizeTR(rawNot);
             if (normNot.includes("ic ambar")) {
               depoBolgesi = "İç Ambar";
-              notAciklama = rawNot.replace(/iç\s*ambar|ic\s*ambar/gi, "").replace(/^[-,\s]+|[-,\s]+$/g, "").trim();
+              notAciklama = cleanNoteFromBolge(rawNot, depoBolgesi);
             } else if (normNot.includes("dis ambar")) {
               depoBolgesi = "Dış Ambar";
-              notAciklama = rawNot.replace(/dış\s*ambar|dis\s*ambar/gi, "").replace(/^[-,\s]+|[-,\s]+$/g, "").trim();
+              notAciklama = cleanNoteFromBolge(rawNot, depoBolgesi);
             }
+          } else if (depoBolgesi && rawNot) {
+            notAciklama = cleanNoteFromBolge(rawNot, depoBolgesi);
           }
 
-          // Çift tasnif no'lu satırları koru (ör. 47.02.001.0003)
-          const idx = seenCountByTasnif.get(tasnif) || 0;
-          seenCountByTasnif.set(tasnif, idx + 1);
-
+          // Çift tasnif no'lu satırları koru; aynı tasnif hem İç hem Dış Ambar'daysa bölge/ad/raf ile doğru eşleştir
           const group = existingByTasnif.get(tasnif) || [];
-          const matchedExisting = group[idx];
+          const normIsim = normalizeTR(isim);
+          const normBolge = normalizeTR(depoBolgesi);
+          const normRaf = normalizeTR(raf);
+          const unused = group.filter((x) => !usedExistingIds.has(String(x.id)) && !x.is_sample);
+          const matchedExisting =
+            unused.find((x) => normalizeTR(x.depo_bolgesi) === normBolge && normalizeTR(x.sistem_adi) === normIsim && normalizeTR(x.raf_adresi) === normRaf) ||
+            unused.find((x) => normalizeTR(x.depo_bolgesi) === normBolge && normalizeTR(x.sistem_adi) === normIsim) ||
+            unused.find((x) => normalizeTR(x.depo_bolgesi) === normBolge) ||
+            unused[0];
 
-          if (matchedExisting && !matchedExisting.is_sample) {
+          if (matchedExisting) {
+            usedExistingIds.add(String(matchedExisting.id));
             // Mevcut kayıtta YALNIZCA sistem sayısını güncelle (fotoğraf, işçi dili, fiziki sayı korunur)
             toUpdate.push({ id: matchedExisting.id, sistem_sayisi: sistemSayisi });
           } else {
