@@ -373,11 +373,11 @@
           </div>
           <div>
             <label for="cfgSupabaseUrl" class="block text-xs font-semibold text-slate-600 mb-1">Project URL</label>
-            <input id="cfgSupabaseUrl" type="url" placeholder="https://xxxxxx.supabase.co" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            <input id="cfgSupabaseUrl" type="text" placeholder="https://hjxfbxzjqbeonmhkgzxi.supabase.co" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
           </div>
           <div>
             <label for="cfgSupabaseKey" class="block text-xs font-semibold text-slate-600 mb-1">Anon Public Key</label>
-            <input id="cfgSupabaseKey" type="text" placeholder="eyJhbGciOiJIUzI1NiIs..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            <input id="cfgSupabaseKey" type="text" placeholder="sb_publishable_..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
           </div>
           <div class="flex flex-wrap gap-2">
             <button id="btnConnectSupabase" type="button" class="flex-1 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition touch-btn">
@@ -447,31 +447,14 @@
   <!-- Uygulama Mantığı (Supabase / Firebase Önizleme / Kalıcı IndexedDB) -->
   <script>
     // İsteğe bağlı sabit Supabase ayarı (elle dosyaya yazmak isterseniz burayı doldurabilirsiniz)
-    const DEFAULT_SUPABASE_URL = "";
-    const DEFAULT_SUPABASE_ANON_KEY = "";
+    const DEFAULT_SUPABASE_URL = "https://hjxfbxzjqbeonmhkgzxi.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_OITX3rkiUhQ05lxuBbvf1w_pWOhRWYn";
     const SUPABASE_CFG_KEY = "sivas_depo_supabase_cfg_v1";
     const SUPABASE_TABLE = "malzemeler";
     const SUPABASE_BUCKET = "malzeme-fotograflari";
 
-    // Başlangıç Örnek Verileri (Excel veya CSV yüklenene kadar uygulamayı test etmek için)
-    const SAMPLE_ITEMS = [
-      { tasnif_no: "01.04.001.0012", sistem_adi: "CİVATA M12X40 ALTIKÖŞE 8.8", isci_dili: "12'lik kısa cıvata", sistem_sayisi: 250, fiziki_sayisi: 250, birim: "ADT", raf_adresi: "A-01 / 1. Kat", depo_bolgesi: "İç Ambar", not_aciklama: "Örnek kayıt", foto_url: "" },
-      { tasnif_no: "01.04.002.0045", sistem_adi: "SOMUN M12 FİBERLİ GALVANİZ", isci_dili: "12'lik kilitli somun", sistem_sayisi: 300, fiziki_sayisi: 285, birim: "ADT", raf_adresi: "A-01 / 2. Kat", depo_bolgesi: "İç Ambar", not_aciklama: "15 adet eksik sayıldı", foto_url: "" },
-      { tasnif_no: "02.08.015.0007", sistem_adi: "RULMAN 6205 2RS SKF", isci_dili: "Kapalı bilyalı rulman", sistem_sayisi: 24, fiziki_sayisi: 24, birim: "ADT", raf_adresi: "B-03 / 2. Kat", depo_bolgesi: "İç Ambar", not_aciklama: "", foto_url: "" },
-      { tasnif_no: "05.01.003.0088", sistem_adi: "HİDROLİK YAĞ ISO VG 46", isci_dili: "46 numara yağ", sistem_sayisi: 180, fiziki_sayisi: 200, birim: "L", raf_adresi: "Y-01", depo_bolgesi: "Dış Ambar", not_aciklama: "1 bidon fazla çıktı", foto_url: "" },
-      { tasnif_no: "07.12.004.0021", sistem_adi: "SİLİNDİR KAPAK CONTASI TİP-B", isci_dili: "Üst kapak contası", sistem_sayisi: 6, fiziki_sayisi: 6, birim: "ADT", raf_adresi: "C-02 / 3. Kat", depo_bolgesi: "İç Ambar", not_aciklama: "", foto_url: "" },
-      { tasnif_no: "11.03.009.0014", sistem_adi: "NYAF KABLO 2.5 MM2 SİYAH", isci_dili: "2.5'luk esnek kablo", sistem_sayisi: 150, fiziki_sayisi: 140, birim: "M", raf_adresi: "E-04 / Alt", depo_bolgesi: "İç Ambar", not_aciklama: "Yarım kangal açılmış", foto_url: "" },
-      { tasnif_no: "14.06.002.0033", sistem_adi: "KÜRESEL VANA DN50 PN16", isci_dili: "2 parmak sarı vana", sistem_sayisi: 12, fiziki_sayisi: 12, birim: "ADT", raf_adresi: "D-01 / 1. Kat", depo_bolgesi: "İç Ambar", not_aciklama: "", foto_url: "" },
-      { tasnif_no: "18.02.011.0005", sistem_adi: "ELEKTROT E6013 3.25 MM", isci_dili: "Rutil kaynak çubuğu", sistem_sayisi: 40, fiziki_sayisi: 45, birim: "PKT", raf_adresi: "K-02", depo_bolgesi: "İç Ambar", not_aciklama: "", foto_url: "" },
-      { tasnif_no: "22.05.008.0061", sistem_adi: "BASINÇLI HAVA HORTUMU 10 MM", isci_dili: "Mavi kompresör hortumu", sistem_sayisi: 75, fiziki_sayisi: 75, birim: "M", raf_adresi: "D-05 / Üst", depo_bolgesi: "Dış Ambar", not_aciklama: "", foto_url: "" },
-      { tasnif_no: "26.01.007.0019", sistem_adi: "YAĞ KEÇESİ 40X62X7", isci_dili: "Mil keçesi", sistem_sayisi: 18, fiziki_sayisi: 15, birim: "ADT", raf_adresi: "B-04 / Çekmece 2", depo_bolgesi: "İç Ambar", not_aciklama: "", foto_url: "" },
-      { tasnif_no: "31.04.002.0009", sistem_adi: "V-KAYIŞI SPA 1250", isci_dili: "İnce profil kayış", sistem_sayisi: 10, fiziki_sayisi: 10, birim: "ADT", raf_adresi: "C-07 / Askı", depo_bolgesi: "İç Ambar", not_aciklama: "", foto_url: "" },
-      { tasnif_no: "35.09.001.0040", sistem_adi: "OTOMAT SİGORTA 3X32A C TİPİ", isci_dili: "Üçlü şalter 32 amper", sistem_sayisi: 8, fiziki_sayisi: 8, birim: "ADT", raf_adresi: "E-01 / 2. Kat", depo_bolgesi: "İç Ambar", not_aciklama: "", foto_url: "" },
-      { tasnif_no: "41.02.006.0015", sistem_adi: "HAVA FİLTRESİ ELEMANI K-22", isci_dili: "Büyük hava filtresi", sistem_sayisi: 14, fiziki_sayisi: 12, birim: "ADT", raf_adresi: "F-02 / 1. Kat", depo_bolgesi: "Dış Ambar", not_aciklama: "2 tanesi atölyeye verildi", foto_url: "" },
-      { tasnif_no: "44.08.003.0004", sistem_adi: "SENTETİK ANTİPAS BOYA GRİ", isci_dili: "Gri astar boya", sistem_sayisi: 36, fiziki_sayisi: 36, birim: "KG", raf_adresi: "Y-03", depo_bolgesi: "Dış Ambar", not_aciklama: "", foto_url: "" },
-      { tasnif_no: "47.02.001.0003", sistem_adi: "FREN PABUCU DÖKÜM TİP-A", isci_dili: "Standart döküm pabuç", sistem_sayisi: 80, fiziki_sayisi: 80, birim: "ADT", raf_adresi: "S-01 / Palet 4", depo_bolgesi: "Dış Ambar", not_aciklama: "Çift tasnif no örneği", foto_url: "" },
-      { tasnif_no: "49.11.005.0027", sistem_adi: "İŞ ELDİVENİ NİTRİL KAPLI", isci_dili: "Sarı nitril eldiven", sistem_sayisi: 120, fiziki_sayisi: 132, birim: "CFT", raf_adresi: "G-01 / 2. Kat", depo_bolgesi: "İç Ambar", not_aciklama: "Yeni koli açıldı", foto_url: "" }
-    ];
+    // Örnek kayıtlar kaldırıldı: gerçek 1.376 kayıtlık Excel / CSV dosyanızı "Excel / CSV Yükle" ile yükleyin
+    const SAMPLE_ITEMS = [];
 
     const PAGE_SIZE = 40;
 
@@ -807,34 +790,63 @@
         try { await supabaseClient.removeChannel(supabaseChannel); } catch (_) {}
         supabaseChannel = null;
       }
-      supabaseClient = window.supabase.createClient(url.trim(), key.trim());
-      const rows = await fetchAllSupabaseRows();
+      const cleanUrl = String(url || "").trim().replace(/\/+$/, "");
+      const cleanKey = String(key || "").trim();
+      supabaseClient = window.supabase.createClient(cleanUrl, cleanKey);
+      let rows;
+      try {
+        rows = await fetchAllSupabaseRows();
+      } catch (err) {
+        const msg = String(err?.message || err || "");
+        if (msg.includes("Failed to fetch")) {
+          throw new Error(
+            "Sunucuya ulaşılamadı (Failed to fetch). Supabase projesinin 'Active' olduğunu, reklam/DNS engelleyici (AdGuard/VPN) olmadığını ve URL'nin doğru olduğunu kontrol edin."
+          );
+        }
+        throw err;
+      }
       backendMode = "supabase";
       allItems = rows.map((r) => ({ ...r, is_sample: false }));
       els.loadingState.classList.add("hidden");
       updateSyncBadge();
       render();
 
-      supabaseChannel = supabaseClient
-        .channel("sivas-depo-realtime")
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: SUPABASE_TABLE },
-          (payload) => {
-            if (payload.eventType === "INSERT" && payload.new) {
-              const exists = allItems.some((x) => String(x.id) === String(payload.new.id));
-              if (!exists) allItems.unshift({ ...payload.new, is_sample: false });
-            } else if (payload.eventType === "UPDATE" && payload.new) {
-              const idx = allItems.findIndex((x) => String(x.id) === String(payload.new.id));
-              if (idx !== -1) allItems[idx] = { ...allItems[idx], ...payload.new, is_sample: false };
-              else allItems.unshift({ ...payload.new, is_sample: false });
-            } else if (payload.eventType === "DELETE" && payload.old) {
-              allItems = allItems.filter((x) => String(x.id) !== String(payload.old.id));
-            }
-            render();
-          }
-        )
-        .subscribe();
+      // Canvas/iframe ortamlarında WebSocket engellenebilir; canlı abonelik başarısız olursa REST modunda devam et
+      const wsBlocked =
+        typeof window.WebSocket === "undefined" ||
+        /canvas/i.test(String(window.location?.href || "")) ||
+        window.location?.protocol === "blob:";
+
+      if (!wsBlocked) {
+        try {
+          supabaseChannel = supabaseClient
+            .channel("sivas-depo-realtime")
+            .on(
+              "postgres_changes",
+              { event: "*", schema: "public", table: SUPABASE_TABLE },
+              (payload) => {
+                if (payload.eventType === "INSERT" && payload.new) {
+                  const exists = allItems.some((x) => String(x.id) === String(payload.new.id));
+                  if (!exists) allItems.unshift({ ...payload.new, is_sample: false });
+                } else if (payload.eventType === "UPDATE" && payload.new) {
+                  const idx = allItems.findIndex((x) => String(x.id) === String(payload.new.id));
+                  if (idx !== -1) allItems[idx] = { ...allItems[idx], ...payload.new, is_sample: false };
+                  else allItems.unshift({ ...payload.new, is_sample: false });
+                } else if (payload.eventType === "DELETE" && payload.old) {
+                  allItems = allItems.filter((x) => String(x.id) !== String(payload.old.id));
+                }
+                render();
+              }
+            )
+            .subscribe((status, err) => {
+              if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+                console.warn("Realtime kanalı açılamadı, REST modunda devam ediliyor:", err || status);
+              }
+            });
+        } catch (rtErr) {
+          console.warn("Realtime devre dışı bırakıldı:", rtErr?.message || rtErr);
+        }
+      }
     }
 
     // Yerel (IndexedDB) modu başlat
@@ -908,7 +920,14 @@
           return;
         } catch (err) {
           console.error("Supabase bağlantı hatası:", err);
-          showToast("Supabase bağlanamadı, yerel hafızaya geçildi.", true);
+          const msg = String(err?.message || err || "");
+          const isPerm = err?.code === "42501" || msg.includes("permission denied");
+          showToast(
+            isPerm
+              ? "Supabase izin hatası (42501): SQL Editor'de anon yetkisi verin. Cihazda moduna geçildi."
+              : `Supabase bağlanamadı (${msg || "Bilinmeyen hata"}). Ayarlar'dan kontrol edin.`,
+            true
+          );
         }
       }
 
