@@ -811,30 +811,50 @@
       updateSyncBadge();
       render();
 
-      // Canvas/iframe ortamlarında WebSocket engellenebilir; canlı abonelik başarısız olursa REST modunda devam et
-      const wsBlocked =
-        typeof window.WebSocket === "undefined" ||
-        /canvas/i.test(String(window.location?.href || "")) ||
-        window.location?.protocol === "blob:";
+      // Tüm telefonların birbirinin sayım değişikliklerini anında görmesi için Realtime + yedek yenileme
+      try {
+        supabaseChannel = supabaseClient
+          .channel("sivas-depo-realtime")
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: SUPABASE_TABLE },
+            (payload) => {
+              if (payload.eventType === "INSERT" && payload.new) {
+                const exists = allItems.some((x) => String(x.id) === String(payload.new.id));
+                if (!exists) allItems.unshift({ ...payload.new, is_sample: false });
+              } else if (payload.eventType === "UPDATE" && payload.new) {
+                const idx = allItems.findIndex((x) => String(x.id) === String(payload.new.id));
+                if (idx !== -1) allItems[idx] = { ...allItems[idx], ...payload.new, is_sample: false };
+                else allItems.unshift({ ...payload.new, is_sample: false });
+              } else if (payload.eventType === "DELETE" && payload.old) {
+                allItems = allItems.filter((x) => String(x.id) !== String(payload.old.id));
+              }
+              render();
+            }
+          )
+          .subscribe((status, err) => {
+            if (status === "SUBSCRIBED") {
+              els.syncStatus.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Canlı`;
+            } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+              console.warn("Realtime kanalı açılamadı, periyodik senkronizasyon aktif:", err || status);
+            }
+          });
+      } catch (rtErr) {
+        console.warn("Realtime devre dışı bırakıldı:", rtErr?.message || rtErr);
+      }
 
-      if (!wsBlocked) {
+      // WebSocket engelli ağlarda bile arkadaşların yaptığı değişikliklerin ekrana düşmesi için 12 sn'de bir sessiz eşitleme
+      if (window.__sivasSyncTimer) clearInterval(window.__sivasSyncTimer);
+      window.__sivasSyncTimer = setInterval(async () => {
+        if (backendMode !== "supabase" || !supabaseClient) return;
+        if (!els.itemModal.classList.contains("hidden") || !els.settingsModal.classList.contains("hidden")) return;
         try {
-          supabaseChannel = supabaseClient
-            .channel("sivas-depo-realtime")
-            .on(
-              "postgres_changes",
-              { event: "*", schema: "public", table: SUPABASE_TABLE },
-              (payload) => {
-                if (payload.eventType === "INSERT" && payload.new) {
-                  const exists = allItems.some((x) => String(x.id) === String(payload.new.id));
-                  if (!exists) allItems.unshift({ ...payload.new, is_sample: false });
-                } else if (payload.eventType === "UPDATE" && payload.new) {
-                  const idx = allItems.findIndex((x) => String(x.id) === String(payload.new.id));
-                  if (idx !== -1) allItems[idx] = { ...allItems[idx], ...payload.new, is_sample: false };
-                  else allItems.unshift({ ...payload.new, is_sample: false });
-                } else if (payload.eventType === "DELETE" && payload.old) {
-                  allItems = allItems.filter((x) => String(x.id) !== String(payload.old.id));
-                }
+          const freshRows = await fetchAllSupabaseRows();
+          allItems = freshRows.map((r) => ({ ...r, is_sample: false }));
+          render();
+        } catch (_) {}
+      }, 12000);
+    }
                 render();
               }
             )
@@ -847,6 +867,18 @@
           console.warn("Realtime devre dışı bırakıldı:", rtErr?.message || rtErr);
         }
       }
+
+      // WebSocket engelli ağlarda bile arkadaşların yaptığı değişikliklerin ekrana düşmesi için 12 sn'de bir sessiz eşitleme
+      if (window.__sivasSyncTimer) clearInterval(window.__sivasSyncTimer);
+      window.__sivasSyncTimer = setInterval(async () => {
+        if (backendMode !== "supabase" || !supabaseClient) return;
+        if (!els.itemModal.classList.contains("hidden") || !els.settingsModal.classList.contains("hidden")) return;
+        try {
+          const freshRows = await fetchAllSupabaseRows();
+          allItems = freshRows.map((r) => ({ ...r, is_sample: false }));
+          render();
+        } catch (_) {}
+      }, 12000);
     }
 
     // Yerel (IndexedDB) modu başlat
@@ -1658,6 +1690,20 @@
         });
 
         const ws = XLSX.utils.json_to_sheet(exportRows);
+        ws["!cols"] = [
+          { wch: 16 }, // tasnif_no
+          { wch: 42 }, // sistem_adi
+          { wch: 24 }, // isci_dili
+          { wch: 14 }, // sistem_sayisi
+          { wch: 14 }, // fiziki_sayisi
+          { wch: 10 }, // fark
+          { wch: 9 },  // birim
+          { wch: 16 }, // raf_adresi
+          { wch: 14 }, // depo_bolgesi
+          { wch: 28 }, // not_aciklama
+          { wch: 22 }  // foto_url
+        ];
+        ws["!autofilter"] = { ref: `A1:K${exportRows.length + 1}` };
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "Depo Sayim");
         const today = new Date().toISOString().slice(0, 10);
