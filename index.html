@@ -5,6 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="robots" content="noindex,nofollow,noarchive" />
   <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#0b1930" />
+  <meta name="description" content="Sivas Depo Mobil — Yetkili depo sayım, malzeme takibi ve fotoğraf kayıt paneli." />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="tr_TR" />
+  <meta property="og:site_name" content="Sivas Depo Mobil" />
+  <meta property="og:title" content="Sivas Depo Mobil" />
+  <meta property="og:description" content="Yetkili depo sayım, malzeme takibi ve fotoğraf kayıt paneli." />
+  <meta property="og:url" content="https://sivasdepo.github.io/sivas-depo/" />
+  <meta property="og:image" content="https://sivasdepo.github.io/sivas-depo/og-image.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Sivas Depo Mobil" />
+  <meta name="twitter:description" content="Yetkili depo sayım, malzeme takibi ve fotoğraf kayıt paneli." />
+  <meta name="twitter:image" content="https://sivasdepo.github.io/sivas-depo/og-image.png" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1930'/%3E%3Cpath d='M32 14L50 23.5V40.5L32 50L14 40.5V23.5L32 14Z' fill='none' stroke='%2338bdf8' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M14 23.5L32 33L50 23.5M32 33V50' fill='none' stroke='%23e0f2fe' stroke-width='3.5' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1930'/%3E%3Cpath d='M32 14L50 23.5V40.5L32 50L14 40.5V23.5L32 14Z' fill='none' stroke='%2338bdf8' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M14 23.5L32 33L50 23.5M32 33V50' fill='none' stroke='%23e0f2fe' stroke-width='3.5' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <title>Sivas Depo Mobil</title>
 
   <!-- Modern yazı tipi (Inter) -->
@@ -591,10 +606,10 @@
         </div>
 
         <!-- Ekip Yetki Kısıtlama Bilgisi -->
-      <div id="sNonAdminBox" class="rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/60 p-3.5 space-y-1.5 text-slate-700 dark:text-slate-200 leading-relaxed">
-        <p><strong>Yetki Kısıtlaması:</strong> Fotoğraf çekme/ekleme, sayım, düzenleme ve yeni malzeme kaydı açıktır; yalnızca <strong>silme</strong> ve tüm listeyi temizleme işlemleri Yönetici hesabına aittir.</p>
-        <p><strong>PC Excel Eşitleme:</strong> Bilgisayarınızdaki <span class="font-mono">güncel depo kky.XLSX</span> dosyasını doğrudan güncellemek için <span class="font-mono">supabase_excel_esitle.py</span> dosyasını yalnızca kendi bilgisayarınızda çalıştırın (asla GitHub'a yüklemeyin).</p>
-      </div>
+        <div id="sNonAdminBox" class="rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/60 p-3.5 space-y-1.5 text-slate-700 dark:text-slate-200 leading-relaxed">
+          <p><strong>Yetki Kısıtlaması:</strong> Fotoğraf çekme/ekleme, sayım, düzenleme ve yeni malzeme kaydı açıktır; yalnızca <strong>silme</strong> ve tüm listeyi temizleme işlemleri Yönetici hesabına aittir.</p>
+          <p><strong>PC Excel Eşitleme:</strong> Bilgisayarınızdaki <span class="font-mono">güncel depo kky.XLSX</span> dosyasını doğrudan güncellemek için <span class="font-mono">supabase_excel_esitle.py</span> dosyasını yalnızca kendi bilgisayarınızda çalıştırın (asla GitHub'a yüklemeyin).</p>
+        </div>
 
         <!-- Güvenlik & RLS Kurulum SQL'i (depo_admins yoksa veya Yönetici ise görünür) -->
         <details id="sqlSetupDetails" class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 overflow-hidden">
@@ -733,7 +748,7 @@
     const DEFAULT_REGIONS = ["İç Ambar", "Dış Ambar", "Açık Saha", "Sundurma", "Takımhane"];
     const PAGE_SIZE = 60;
 
-    // --- Güvenli Depolama Yardımcısı (Ön izleme / korumalı tarayıcı ortamlarında hata vermez) ---
+    // --- Güvenli Depolama Yardımcısı ---
     const memoryStorage = new Map();
     function safeStorageGet(storeName, key) {
       try {
@@ -765,13 +780,13 @@
       session: "sivas_depo_auth_session_v2",
       connUrl: "sivas_depo_sb_url_v2",
       connKey: "sivas_depo_sb_key_v2",
-      localMeta: "sivas_depo_local_meta_v2", // foto_data ve isci_adi sütunları yoksa geçici cihaz içi yedek
+      localMeta: "sivas_depo_local_meta_v2",
     };
 
     // --- Uygulama Durumu ---
     let supabaseUrl = safeStorageGet("local", KEYS.connUrl) || DEFAULT_SUPABASE_URL;
     let supabaseAnonKey = safeStorageGet("local", KEYS.connKey) || DEFAULT_SUPABASE_ANON_KEY;
-    let authSession = null; // { access_token, refresh_token, expires_at, email, remember }
+    let authSession = null;
     let isAdmin = false;
     let adminTableMissing = false;
 
@@ -782,9 +797,9 @@
 
     let searchQuery = "";
     let regionFilter = "all";
-    let statusFilter = "all"; // all | equal | surplus | deficit | photo | zero
+    let statusFilter = "all";
     let sortMode = "tasnif_asc";
-    let viewMode = "cards"; // cards | table
+    let viewMode = "cards";
     let visibleCount = PAGE_SIZE;
 
     let pendingPhotoData = null;
@@ -973,14 +988,12 @@ create policy "malzemeler_delete_admin"
       return { key: "deficit", label: "Eksik", diff };
     }
 
-    // Tahditsiz ve Fiziki birlikte 0 ise aktif listeden gizlenecek "Biten" kayıttır
     function isZeroedItem(item) {
       const s = cleanNum(item.sistem_sayisi);
       const f = cleanNum(item.fiziki_sayisi);
       return Math.abs(s) < 1e-9 && Math.abs(f) < 1e-9;
     }
 
-    // Yerel meta yedek (fotoğraf ve işçi dili sütunları Supabase'de henüz yoksa)
     function loadLocalMeta() {
       try {
         const raw = safeStorageGet("local", KEYS.localMeta);
@@ -992,9 +1005,7 @@ create policy "malzemeler_delete_admin"
     function saveLocalMeta() {
       try {
         safeStorageSet("local", KEYS.localMeta, JSON.stringify(localMetaMap));
-      } catch {
-        // Depolama doluysa sessiz geç
-      }
+      } catch {}
     }
     function getItemPhoto(item) {
       if (item.foto_data) return item.foto_data;
@@ -1086,7 +1097,6 @@ create policy "malzemeler_delete_admin"
       }
     }
 
-    // --- Tema Yönetimi ---
     function initTheme() {
       const saved = safeStorageGet("local", KEYS.theme);
       const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -1099,13 +1109,10 @@ create policy "malzemeler_delete_admin"
       safeStorageSet("local", KEYS.theme, isDark ? "dark" : "light");
     }
 
-    // --- Supabase Auth İşlemleri ---
     function resolveAuthEmail(raw) {
       const clean = String(raw || "").trim().toLowerCase();
       if (!clean) return "";
-      if (/\s/.test(clean)) {
-        throw new Error("Kullanıcı adı (ID) içinde boşluk olmamalıdır.");
-      }
+      if (/\s/.test(clean)) throw new Error("Kullanıcı adı (ID) içinde boşluk olmamalıdır.");
       return clean.includes("@") ? clean : `${clean}@${DEFAULT_EMAIL_DOMAIN}`;
     }
 
@@ -1141,17 +1148,11 @@ create policy "malzemeler_delete_admin"
       const email = resolveAuthEmail(rawId);
       const resp = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
         method: "POST",
-        headers: {
-          apikey: supabaseAnonKey,
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
+        headers: { apikey: supabaseAnonKey, "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ email, password: String(password || "") }),
       });
       const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        throw new Error(formatAuthError(data.error_description || data.msg || data.message));
-      }
+      if (!resp.ok) throw new Error(formatAuthError(data.error_description || data.msg || data.message));
       return {
         access_token: data.access_token,
         refresh_token: data.refresh_token,
@@ -1165,11 +1166,7 @@ create policy "malzemeler_delete_admin"
       try {
         const resp = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
           method: "POST",
-          headers: {
-            apikey: supabaseAnonKey,
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
+          headers: { apikey: supabaseAnonKey, "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({ refresh_token: authSession.refresh_token }),
         });
         if (!resp.ok) return false;
@@ -1191,14 +1188,9 @@ create policy "malzemeler_delete_admin"
         try {
           await fetch(`${supabaseUrl}/auth/v1/logout`, {
             method: "POST",
-            headers: {
-              apikey: supabaseAnonKey,
-              Authorization: `Bearer ${authSession.access_token}`,
-            },
+            headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${authSession.access_token}` },
           });
-        } catch {
-          // Çıkış sırasında ağ hatası olsa da oturumu yerelden temizle
-        }
+        } catch {}
       }
       stopRealtimeAndPolling();
       saveAuthSession(null, false);
@@ -1210,16 +1202,9 @@ create policy "malzemeler_delete_admin"
     }
 
     function buildRestHeaders(isWrite = false, extra = {}) {
-      const headers = {
-        apikey: supabaseAnonKey,
-        Accept: "application/json",
-        ...extra,
-      };
-      if (authSession && authSession.access_token) {
-        headers.Authorization = `Bearer ${authSession.access_token}`;
-      } else if (supabaseAnonKey.startsWith("eyJ")) {
-        headers.Authorization = `Bearer ${supabaseAnonKey}`;
-      }
+      const headers = { apikey: supabaseAnonKey, Accept: "application/json", ...extra };
+      if (authSession && authSession.access_token) headers.Authorization = `Bearer ${authSession.access_token}`;
+      else if (supabaseAnonKey.startsWith("eyJ")) headers.Authorization = `Bearer ${supabaseAnonKey}`;
       if (isWrite) headers["Content-Type"] = "application/json";
       return headers;
     }
@@ -1230,10 +1215,7 @@ create policy "malzemeler_delete_admin"
       }
       const doFetch = () => fetch(url, {
         ...options,
-        headers: {
-          ...buildRestHeaders(Boolean(options.body)),
-          ...(options.headers || {}),
-        },
+        headers: { ...buildRestHeaders(Boolean(options.body)), ...(options.headers || {}) },
       });
       let resp = await doFetch();
       if (resp.status === 401 && authSession && authSession.refresh_token) {
@@ -1249,7 +1231,6 @@ create policy "malzemeler_delete_admin"
       return resp;
     }
 
-    // --- Rol / Yönetici Kontrolü ---
     async function checkAdminRole() {
       isAdmin = false;
       adminTableMissing = false;
@@ -1260,19 +1241,15 @@ create policy "malzemeler_delete_admin"
       try {
         const encEmail = encodeURIComponent(authSession.email.toLowerCase());
         const resp = await authFetch(`${supabaseUrl}/rest/v1/depo_admins?select=email&email=eq.${encEmail}&limit=1`);
-        if (resp.status === 404) {
-          adminTableMissing = true;
-        } else if (!resp.ok) {
+        if (resp.status === 404) adminTableMissing = true;
+        else if (!resp.ok) {
           const errText = await resp.text().catch(() => "");
-          if (/depo_admins|PGRST205|does not exist|schema cache/i.test(errText)) {
-            adminTableMissing = true;
-          }
+          if (/depo_admins|PGRST205|does not exist|schema cache/i.test(errText)) adminTableMissing = true;
         } else {
           const rows = await resp.json();
           isAdmin = Array.isArray(rows) && rows.length > 0;
         }
       } catch {
-        // Bağlantı hatasında güvenli tarafta kal (Yönetici değil)
         isAdmin = false;
       }
       applyRoleUI();
@@ -1306,8 +1283,6 @@ create policy "malzemeler_delete_admin"
       els.sNonAdminBox.classList.toggle("hidden", isAdmin);
       els.adminToolsBox.classList.toggle("hidden", !isAdmin);
       els.connSettingsDetails.classList.toggle("hidden", !isAdmin);
-
-      // depo_admins henüz kurulmamışsa SQL kutusu erişilebilir olsun; kurulduktan sonra yalnızca Yönetici görür
       els.sqlSetupDetails.classList.toggle("hidden", !isAdmin && !adminTableMissing);
 
       if (els.btnPurgeZeroItems) {
@@ -1316,7 +1291,6 @@ create policy "malzemeler_delete_admin"
       }
     }
 
-    // --- Supabase REST CRUD ---
     async function fetchAllMaterials() {
       const rows = [];
       const step = 1000;
@@ -1389,7 +1363,6 @@ create policy "malzemeler_delete_admin"
       }
     }
 
-    // --- Veri Yükleme ve Canlı Eşitleme ---
     async function loadData(silent = false) {
       if (!silent) {
         els.loadingState.classList.remove("hidden");
@@ -1401,7 +1374,6 @@ create policy "malzemeler_delete_admin"
       setConnectionStatus("sync", silent ? "Eşitleniyor..." : "Yükleniyor...");
       try {
         const rows = await fetchAllMaterials();
-        // Bekleyen yerel inline fiziki güncellemelerini ezme
         if (silent && inlineTimers.size > 0) {
           const pendingMap = new Map();
           allItems.forEach((it) => {
@@ -1484,7 +1456,6 @@ create policy "malzemeler_delete_admin"
 
     function startRealtimeAndPolling() {
       stopRealtimeAndPolling();
-      // 15 sn aralıkla yedek canlı eşitleme (sekme gizliyken veya düzenleme sürerken atlar)
       pollTimer = setInterval(() => {
         if (document.hidden || !authSession) return;
         if (!els.itemModal.classList.contains("hidden")) return;
@@ -1492,7 +1463,6 @@ create policy "malzemeler_delete_admin"
         loadData(true);
       }, 15000);
 
-      // İsteğe bağlı Supabase Realtime (WebSocket engelli ağlarda sessizce polling çalışır)
       if (window.supabase && typeof window.supabase.createClient === "function" && authSession) {
         try {
           realtimeClient = window.supabase.createClient(supabaseUrl, supabaseAnonKey, {
@@ -1506,9 +1476,7 @@ create policy "malzemeler_delete_admin"
               loadData(true);
             })
             .subscribe();
-        } catch {
-          // Realtime başlatılamasa da polling sorunsuz sürer
-        }
+        } catch {}
       }
     }
 
@@ -1520,15 +1488,12 @@ create policy "malzemeler_delete_admin"
       if (realtimeClient && realtimeChannel) {
         try {
           realtimeClient.removeChannel(realtimeChannel);
-        } catch {
-          // Yoksay
-        }
+        } catch {}
       }
       realtimeChannel = null;
       realtimeClient = null;
     }
 
-    // --- Görünüm Geçişleri ---
     function showLoginView() {
       els.appShell.classList.add("hidden");
       els.loginScreen.classList.remove("hidden");
@@ -1542,7 +1507,6 @@ create policy "malzemeler_delete_admin"
       els.appShell.classList.remove("hidden");
     }
 
-    // --- Filtreleme, KPI ve Render ---
     function applyFiltersAndRender() {
       let activeTotal = 0, eq = 0, sur = 0, def = 0, zeroCount = 0;
       allItems.forEach((it) => {
@@ -1567,7 +1531,6 @@ create policy "malzemeler_delete_admin"
           : "Biten (0/0)";
       }
 
-      // Durum filtre hapları
       els.statusFilterBar.querySelectorAll("[data-status-filter]").forEach((btn) => {
         const active = btn.dataset.statusFilter === statusFilter;
         btn.className = active
@@ -1575,13 +1538,11 @@ create policy "malzemeler_delete_admin"
           : "px-3 py-1.5 rounded-full text-xs font-semibold transition border bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700";
       });
 
-      // Görünüm seçici stilleri
       const activeViewCls = "flex-1 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 bg-white dark:bg-slate-900 text-depot-900 dark:text-white shadow-sm";
       const idleViewCls = "flex-1 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white";
       els.btnViewCards.className = viewMode === "cards" ? activeViewCls : idleViewCls;
       els.btnViewTable.className = viewMode === "table" ? activeViewCls : idleViewCls;
 
-      // Arama ve filtreleme
       const q = normTr(searchQuery);
       let hiddenZeroMatches = 0;
       filteredItems = allItems.filter((it) => {
@@ -1591,12 +1552,8 @@ create policy "malzemeler_delete_admin"
         } else if (zeroed) {
           if (q) {
             const hayZero = normTr([
-              it.tasnif_no,
-              it.sistem_adi,
-              getItemWorkerName(it),
-              it.raf_adresi,
-              it.depo_bolgesi,
-              it.not_aciklama,
+              it.tasnif_no, it.sistem_adi, getItemWorkerName(it),
+              it.raf_adresi, it.depo_bolgesi, it.not_aciklama,
             ].join(" "));
             if (hayZero.includes(q)) hiddenZeroMatches++;
           }
@@ -1617,19 +1574,14 @@ create policy "malzemeler_delete_admin"
 
         if (q) {
           const hay = normTr([
-            it.tasnif_no,
-            it.sistem_adi,
-            getItemWorkerName(it),
-            it.raf_adresi,
-            it.depo_bolgesi,
-            it.not_aciklama,
+            it.tasnif_no, it.sistem_adi, getItemWorkerName(it),
+            it.raf_adresi, it.depo_bolgesi, it.not_aciklama,
           ].join(" "));
           if (!hay.includes(q)) return false;
         }
         return true;
       });
 
-      // Sıralama
       filteredItems.sort((a, b) => {
         if (sortMode === "name_asc") return String(a.sistem_adi || "").localeCompare(String(b.sistem_adi || ""), "tr");
         if (sortMode === "diff_asc") return getItemStatus(a).diff - getItemStatus(b).diff;
@@ -1640,7 +1592,6 @@ create policy "malzemeler_delete_admin"
 
       els.resultInfo.textContent = `${filteredItems.length.toLocaleString("tr-TR")} sonuç`;
 
-      // Biten (0/0) bilgi çubuğu ve yalnızca Yöneticiye açık kalıcı silme butonu
       els.zeroArchiveBar.classList.toggle("hidden", statusFilter !== "zero");
       els.btnPurgeZeroItems.classList.toggle("hidden", !(isAdmin && zeroCount > 0 && statusFilter === "zero"));
 
@@ -1824,21 +1775,16 @@ create policy "malzemeler_delete_admin"
       }).join("");
     }
 
-    // --- Hızlı Fiziki Sayım Güncellemesi (Kaydet'e basmaya gerek yok) ---
     function queueInlineFizikiUpdate(idStr, newVal) {
       const item = allItems.find((x) => String(x.id) === String(idStr));
       if (!item) return;
 
       const rawNum = toNum(newVal);
-      if (rawNum < 0) {
-        showToast("Fiziki sayı 0'ın altına düşemez.");
-      }
+      if (rawNum < 0) showToast("Fiziki sayı 0'ın altına düşemez.");
       const parsed = Math.max(0, cleanNum(newVal));
       const wasZeroed = isZeroedItem(item);
 
-      if (item._prevFiziki == null) {
-        item._prevFiziki = cleanNum(item.fiziki_sayisi);
-      }
+      if (item._prevFiziki == null) item._prevFiziki = cleanNum(item.fiziki_sayisi);
       item.fiziki_sayisi = parsed;
       const nowZeroed = isZeroedItem(item);
       applyFiltersAndRender();
@@ -1852,9 +1798,7 @@ create policy "malzemeler_delete_admin"
         showToast("Tahditsiz ve Fiziki 0 oldu — kalem aktif listeden kaldırıldı (Biten 0/0'da saklanır).");
       }
 
-      if (inlineTimers.has(idStr)) {
-        clearTimeout(inlineTimers.get(idStr));
-      }
+      if (inlineTimers.has(idStr)) clearTimeout(inlineTimers.get(idStr));
       setConnectionStatus("sync", "Kaydediliyor...");
       const timer = setTimeout(async () => {
         inlineTimers.delete(idStr);
@@ -1876,7 +1820,6 @@ create policy "malzemeler_delete_admin"
       inlineTimers.set(idStr, timer);
     }
 
-    // --- Fotoğraf Sıkıştırma ---
     function compressImageFile(file, maxDim = 900, quality = 0.72) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -1908,7 +1851,6 @@ create policy "malzemeler_delete_admin"
       });
     }
 
-    // --- Malzeme Modal İşlemleri ---
     function updateModalDiffPreview() {
       const s = Math.max(0, cleanNum(els.fSystemQty.value));
       const f = Math.max(0, cleanNum(els.fPhysicalQty.value));
@@ -2050,7 +1992,6 @@ create policy "malzemeler_delete_admin"
           );
         }
 
-        // Eksik sütunlarda yerel yedek olarak foto ve işçi dilini cihazda sakla
         const savedId = savedRecord ? String(savedRecord.id) : id;
         if (savedId) {
           const prevMeta = localMetaMap[savedId] || {};
@@ -2104,7 +2045,6 @@ create policy "malzemeler_delete_admin"
       }
     }
 
-    // Yalnızca Yönetici: Tahditsiz ve Fiziki 0 olan kayıtları topluca kalıcı siler
     async function purgeZeroedItems() {
       if (!isAdmin) {
         showToast("Kalıcı silme yetkisi yalnızca Yönetici hesabına aittir.", true);
@@ -2142,17 +2082,13 @@ create policy "malzemeler_delete_admin"
         }
         updateRegionsDropdown();
         applyFiltersAndRender();
-        if (errors.length > 0) {
-          showToast(`${deletedCount} kayıt silindi, ${errors.length} kayıt silinemedi.`, true);
-        } else {
-          showToast(`${deletedCount} adet 0/0 kayıt kalıcı olarak silindi.`);
-        }
+        if (errors.length > 0) showToast(`${deletedCount} kayıt silindi, ${errors.length} kayıt silinemedi.`, true);
+        else showToast(`${deletedCount} adet 0/0 kayıt kalıcı olarak silindi.`);
       } finally {
         setProgress(false);
       }
     }
 
-    // --- Tüm Listeyi Temizle (Yönetici Şifresi + SIL Onaylı) ---
     function openClearAllModal() {
       if (!isAdmin) {
         showToast("Bu işlem yalnızca Yönetici hesabına açıktır.", true);
@@ -2182,9 +2118,7 @@ create policy "malzemeler_delete_admin"
       els.btnConfirmClearAll.disabled = true;
       els.btnConfirmClearAll.textContent = "Doğrulanıyor...";
       try {
-        // Yönetici şifresini Supabase Auth ile tekrar doğrula
         await sbAuthLogin(authSession.email, pw);
-
         els.clearAllModal.classList.add("hidden");
         els.settingsModal.classList.add("hidden");
         setProgress(true, "Tüm liste kalıcı olarak siliniyor...", 20, "Lütfen pencereyi kapatmayın...");
@@ -2214,7 +2148,6 @@ create policy "malzemeler_delete_admin"
       }
     }
 
-    // --- Excel / CSV İçe Aktarım (Yalnızca Yönetici) ---
     async function handleExcelImport(file) {
       if (!isAdmin) {
         showToast("Excel yükleme yetkisi yalnızca Yönetici hesabına aittir.", true);
@@ -2232,7 +2165,6 @@ create policy "malzemeler_delete_admin"
         const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: "" });
         if (!rows || rows.length < 2) throw new Error("Dosyada aktarılacak satır bulunamadı.");
 
-        // İlk 10 satırda başlık satırını otomatik tespit et
         let headerIdx = 0;
         for (let i = 0; i < Math.min(10, rows.length); i++) {
           const line = normTr(rows[i].join(" "));
@@ -2287,7 +2219,6 @@ create policy "malzemeler_delete_admin"
         );
         if (!ok) return;
 
-        // Mevcutları (tasnif + ad) haritala
         const byPair = new Map();
         const byTasnif = new Map();
         allItems.forEach((it) => {
@@ -2341,7 +2272,6 @@ create policy "malzemeler_delete_admin"
       }
     }
 
-    // --- Renkli ve Formüllü Excel İndirme (ExcelJS) ---
     async function exportColoredExcel() {
       const exportRows = allItems.filter((it) => !isZeroedItem(it));
       if (exportRows.length === 0) {
@@ -2419,7 +2349,6 @@ create policy "malzemeler_delete_admin"
         ws.autoFilter = { from: "A1", to: "H1" };
         ws.views = [{ state: "frozen", ySplit: 1 }];
 
-        // Excel içinde sayı değiştirildiğinde rengin otomatik güncellenmesi için koşullu biçimlendirme
         const lastRow = sorted.length + 1;
         ws.addConditionalFormatting({
           ref: `A2:H${lastRow}`,
@@ -2449,7 +2378,6 @@ create policy "malzemeler_delete_admin"
       }
     }
 
-    // --- Giriş Bekleme Kilidi (Brute-force koruması) ---
     function startLoginCooldown(seconds) {
       loginCooldownUntil = Date.now() + seconds * 1000;
       if (loginCooldownTimer) clearInterval(loginCooldownTimer);
@@ -2470,13 +2398,10 @@ create policy "malzemeler_delete_admin"
       loginCooldownTimer = setInterval(tick, 500);
     }
 
-    // --- Olay Dinleyicileri ---
     function bindEvents() {
-      // Tema
       els.btnLoginTheme.addEventListener("click", toggleTheme);
       els.btnTheme.addEventListener("click", toggleTheme);
 
-      // Şifre göster / gizle
       els.btnToggleLoginPw.addEventListener("click", () => {
         const isPw = els.loginPassword.type === "password";
         els.loginPassword.type = isPw ? "text" : "password";
@@ -2484,7 +2409,6 @@ create policy "malzemeler_delete_admin"
         els.iconPwEyeClosed.classList.toggle("hidden", !isPw);
       });
 
-      // Giriş formu
       els.loginForm.addEventListener("submit", async (e) => {
         e.preventDefault();
         if (Date.now() < loginCooldownUntil) return;
@@ -2514,14 +2438,11 @@ create policy "malzemeler_delete_admin"
             startLoginCooldown(15);
           }
         } finally {
-          if (Date.now() >= loginCooldownUntil) {
-            els.btnLoginSubmit.disabled = false;
-          }
+          if (Date.now() >= loginCooldownUntil) els.btnLoginSubmit.disabled = false;
           els.loginSubmitText.textContent = "Giriş Yap";
         }
       });
 
-      // Üst menü butonları
       els.btnLogout.addEventListener("click", async () => {
         const ok = await openConfirm("Çıkış Yap", "Oturumunuzu kapatmak istediğinize emin misiniz?", "Çıkış Yap");
         if (ok) await sbAuthLogout();
@@ -2543,25 +2464,21 @@ create policy "malzemeler_delete_admin"
         if (e.target === els.settingsModal) els.settingsModal.classList.add("hidden");
       });
 
-      // SQL kopyalama
       els.btnCopySql.addEventListener("click", async () => {
         await copyTextSafe(SQL_SETUP_TEMPLATE);
         showToast("Güvenlik SQL kodu kopyalandı. Supabase SQL Editor'e yapıştırabilirsiniz.");
       });
 
-      // Excel yükleme (Yönetici)
       els.excelFileInput.addEventListener("change", (e) => {
         const file = e.target.files && e.target.files[0];
         if (file) handleExcelImport(file);
       });
 
-      // Tüm listeyi temizle (Yönetici)
       els.btnClearAllTrigger.addEventListener("click", openClearAllModal);
       els.btnCloseClearAll.addEventListener("click", () => els.clearAllModal.classList.add("hidden"));
       els.btnCancelClearAll.addEventListener("click", () => els.clearAllModal.classList.add("hidden"));
       els.clearAllForm.addEventListener("submit", handleClearAllSubmit);
 
-      // Sunucu bağlantı ayarları (Yönetici)
       els.btnSaveConnSettings.addEventListener("click", () => {
         if (!isAdmin) return;
         const u = els.sSupabaseUrl.value.trim().replace(/\/+$/, "");
@@ -2590,7 +2507,6 @@ create policy "malzemeler_delete_admin"
         showToast("Varsayılan sunucu ayarlarına dönüldü.");
       });
 
-      // KPI tıklama ile hızlı filtre
       document.querySelectorAll("[data-kpi-filter]").forEach((btn) => {
         btn.addEventListener("click", () => {
           statusFilter = btn.dataset.kpiFilter;
@@ -2599,7 +2515,6 @@ create policy "malzemeler_delete_admin"
         });
       });
 
-      // Arama / Filtre / Sıralama / Görünüm
       let searchDebounce = null;
       els.searchInput.addEventListener("input", () => {
         els.btnClearSearch.classList.toggle("hidden", !els.searchInput.value);
@@ -2643,7 +2558,6 @@ create policy "malzemeler_delete_admin"
         applyFiltersAndRender();
       });
 
-      // Sayfalama
       els.btnLoadMore.addEventListener("click", () => {
         visibleCount += PAGE_SIZE;
         applyFiltersAndRender();
@@ -2653,7 +2567,6 @@ create policy "malzemeler_delete_admin"
         applyFiltersAndRender();
       });
 
-      // Liste içi etkileşimler (delegation)
       const handleListClick = (e) => {
         const zoomEl = e.target.closest("[data-zoom-photo]");
         if (zoomEl) {
@@ -2685,8 +2598,7 @@ create policy "malzemeler_delete_admin"
       const handleInlineInputChange = (e) => {
         const inp = e.target.closest("[data-inline-fiziki]");
         if (!inp) return;
-        const idStr = inp.dataset.inlineFiziki;
-        queueInlineFizikiUpdate(idStr, inp.value);
+        queueInlineFizikiUpdate(inp.dataset.inlineFiziki, inp.value);
       };
 
       els.cardsGrid.addEventListener("click", handleListClick);
@@ -2694,10 +2606,8 @@ create policy "malzemeler_delete_admin"
       els.cardsGrid.addEventListener("change", handleInlineInputChange);
       els.tableBody.addEventListener("change", handleInlineInputChange);
 
-      // Biten (0/0) toplu silme (Yönetici)
       els.btnPurgeZeroItems.addEventListener("click", purgeZeroedItems);
 
-      // Malzeme modal olayları
       els.btnCloseItemModal.addEventListener("click", closeItemModal);
       els.btnCancelItemModal.addEventListener("click", closeItemModal);
       els.itemModal.addEventListener("click", (e) => {
@@ -2762,7 +2672,6 @@ create policy "malzemeler_delete_admin"
         els.fPhotoPreviewWrap.classList.remove("flex");
       });
 
-      // Fotoğraf zoom ve onay modalı
       els.btnClosePhotoZoom.addEventListener("click", () => els.photoZoomModal.classList.add("hidden"));
       els.photoZoomModal.addEventListener("click", (e) => {
         if (e.target === els.photoZoomModal) els.photoZoomModal.classList.add("hidden");
@@ -2773,7 +2682,6 @@ create policy "malzemeler_delete_admin"
         if (e.target === els.confirmModal) closeConfirm(false);
       });
 
-      // Esc tuşu ile açık pencereleri kapat
       document.addEventListener("keydown", (e) => {
         if (e.key !== "Escape") return;
         if (!els.photoZoomModal.classList.contains("hidden")) els.photoZoomModal.classList.add("hidden");
@@ -2784,7 +2692,6 @@ create policy "malzemeler_delete_admin"
       });
     }
 
-    // --- Başlangıç ---
     async function init() {
       cacheElements();
       initTheme();
