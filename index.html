@@ -1,0 +1,1993 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Sivas Depo Mobil — Stok & Sayım Takip</title>
+  <meta name="theme-color" content="#0f2942" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Sivas Depo" />
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- SheetJS (XLSX) CDN — Excel ve CSV içe/dışa aktarım için -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Supabase JS v2 CDN — Gerçek zamanlı çoklu telefon senkronizasyonu için -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f1f5f9;
+      -webkit-font-smoothing: antialiased;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .touch-btn {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    .safe-bottom {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-800 pb-24 md:pb-10 overflow-x-hidden">
+
+  <!-- Üst Başlık ve Hızlı Araç Çubuğu -->
+  <header class="sticky top-0 z-40 bg-[#0f2942] text-white shadow-lg">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6">
+      <div class="flex items-center justify-between gap-2 py-3">
+        <!-- Logo ve Başlık -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-bold leading-tight truncate tracking-tight">Sivas Depo Mobil</h1>
+            <div class="flex items-center gap-2 text-[11px] sm:text-xs text-sky-200/90 mt-0.5">
+              <span id="totalCountBadge">Yükleniyor...</span>
+              <span class="w-1 h-1 rounded-full bg-sky-300/60"></span>
+              <button id="syncStatus" type="button" class="flex items-center gap-1 hover:text-white underline-offset-2 hover:underline transition touch-btn" title="Bağlantı ayarlarını aç">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                Hazırlanıyor
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Masaüstü Aksiyon Butonları -->
+        <div class="hidden md:flex items-center gap-2 shrink-0">
+          <button id="btnDesktopSettings" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-medium transition border border-white/15" title="Supabase ve veri ayarları">
+            <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+            Ayarlar
+          </button>
+          <button id="btnDesktopExcelUpload" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-medium transition border border-white/15">
+            <svg class="w-4 h-4 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+            </svg>
+            Excel / CSV Yükle
+          </button>
+          <button id="btnDesktopExport" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            </svg>
+            Excel İndir
+          </button>
+          <button id="btnDesktopAdd" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-sm font-semibold transition shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+            </svg>
+            Yeni Malzeme
+          </button>
+        </div>
+
+        <!-- Mobil Hızlı Butonlar -->
+        <div class="md:hidden flex items-center gap-1.5 shrink-0">
+          <button id="btnHeaderSettingsMobile" type="button" class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/10 active:bg-white/20 text-white border border-white/15 touch-btn" aria-label="Ayarlar">
+            <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+          </button>
+          <button id="btnHeaderAddMobile" type="button" class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-sky-500 active:bg-sky-600 text-white shadow-sm touch-btn" aria-label="Yeni malzeme ekle">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Arama ve Sıralama Alanı -->
+      <div class="pb-3 flex flex-col sm:flex-row gap-2">
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+          <input
+            id="searchInput"
+            type="search"
+            inputmode="search"
+            placeholder="Tasnif no, malzeme adı, işçi dili veya raf ara..."
+            class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white text-slate-900 placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 shadow-inner"
+          />
+          <button id="btnClearSearch" type="button" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 flex items-center justify-center text-sm font-bold touch-btn" aria-label="Aramayı temizle">×</button>
+        </div>
+        <select id="sortSelect" aria-label="Sıralama ölçütü" class="px-3 py-2.5 rounded-xl bg-white/15 border border-white/20 text-white text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-400 shrink-0">
+          <option value="tasnif" class="text-slate-900">Tasnif No (A–Z)</option>
+          <option value="name" class="text-slate-900">Malzeme Adı (A–Z)</option>
+          <option value="diff_desc" class="text-slate-900">Fark Büyükten Küçüğe</option>
+          <option value="raf" class="text-slate-900">Raf Adresi (A–Z)</option>
+          <option value="recent" class="text-slate-900">Son Güncellenen</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <!-- Filtre Çipleri ve Özet Çubuğu -->
+  <div class="bg-white border-b border-slate-200 sticky top-[122px] sm:top-[118px] z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col gap-2">
+      <div id="filterContainer" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+      <div class="flex items-center justify-between text-[11px] sm:text-xs text-slate-500">
+        <span id="filteredInfo">Gösteriliyor: 0</span>
+        <span class="hidden sm:inline text-slate-400">İpucu: Sayım adedine dokunarak doğrudan sayı girebilirsiniz</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Örnek Veri / Boş Supabase Bilgilendirme Şeridi -->
+  <div id="sampleBanner" class="hidden max-w-7xl mx-auto px-3 sm:px-6 mt-3">
+    <div class="rounded-2xl bg-amber-50 border border-amber-200 p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs sm:text-sm text-amber-900 shadow-xs">
+      <div class="flex items-start gap-2.5">
+        <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <p id="sampleBannerText" class="leading-snug">
+          Örnek 16 kayıt yüklü — <strong class="font-semibold">'Excel / CSV Yükle'</strong> butonuyla <strong>sivas_depo_kky_temiz.csv</strong> veya <strong>güncel depo kky.XLSX</strong> dosyanızın 1.376 kaydının tamamını yükleyebilirsiniz.
+        </p>
+      </div>
+      <button id="btnBannerUpload" type="button" class="self-start sm:self-auto shrink-0 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition touch-btn">
+        Excel / CSV Yükle
+      </button>
+    </div>
+  </div>
+
+  <!-- Ana İçerik -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 mt-3 sm:mt-4">
+    <!-- Yükleniyor Durumu -->
+    <div id="loadingState" class="py-16 flex flex-col items-center justify-center text-slate-500 gap-3">
+      <div class="w-9 h-9 border-4 border-sky-200 border-t-[#0f2942] rounded-full animate-spin"></div>
+      <p class="text-sm font-medium">Depo listesi hazırlanıyor...</p>
+    </div>
+
+    <!-- Boş Sonuç Durumu -->
+    <div id="emptyState" class="hidden py-16 px-4 flex flex-col items-center justify-center text-center bg-white rounded-2xl border border-dashed border-slate-300">
+      <div class="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+      </div>
+      <h3 class="text-base font-bold text-slate-800">Eşleşen malzeme bulunamadı</h3>
+      <p class="text-xs sm:text-sm text-slate-500 mt-1 max-w-sm">Arama kelimesini değiştirebilir veya aktif filtreleri sıfırlayabilirsiniz.</p>
+      <button id="btnResetFilters" type="button" class="mt-4 px-4 py-2 rounded-xl bg-[#0f2942] hover:bg-sky-900 text-white text-xs sm:text-sm font-semibold transition touch-btn">
+        Filtreleri Sıfırla
+      </button>
+    </div>
+
+    <!-- Kart Izgarası -->
+    <div id="cardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4"></div>
+
+    <!-- Sayfalama / Daha Fazla Göster -->
+    <div id="loadMoreWrap" class="hidden mt-6 mb-4 flex flex-col items-center gap-2">
+      <p id="paginationText" class="text-xs text-slate-500"></p>
+      <button id="btnLoadMore" type="button" class="px-6 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold shadow-xs transition touch-btn">
+        Daha Fazla Göster
+      </button>
+    </div>
+  </main>
+
+  <!-- Mobil Alt Gezinti Çubuğu -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 safe-bottom shadow-[0_-4px_20px_rgba(15,41,66,0.08)]">
+    <div class="grid grid-cols-5 px-1 pt-1.5 pb-1">
+      <button id="navSearch" type="button" class="flex flex-col items-center justify-center py-1 text-slate-600 active:text-[#0f2942] touch-btn">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        <span class="text-[10px] font-medium mt-0.5">Ara</span>
+      </button>
+      <button id="navUpload" type="button" class="flex flex-col items-center justify-center py-1 text-slate-600 active:text-[#0f2942] touch-btn">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+        </svg>
+        <span class="text-[10px] font-medium mt-0.5">Yükle</span>
+      </button>
+      <button id="navAdd" type="button" class="flex flex-col items-center justify-center py-1 text-white touch-btn">
+        <span class="w-10 h-10 -mt-5 rounded-full bg-sky-500 active:bg-sky-600 shadow-lg border-4 border-white flex items-center justify-center">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+        </span>
+        <span class="text-[10px] font-semibold text-[#0f2942] mt-0.5">Ekle</span>
+      </button>
+      <button id="navExport" type="button" class="flex flex-col items-center justify-center py-1 text-emerald-700 active:text-emerald-900 touch-btn">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+        </svg>
+        <span class="text-[10px] font-medium mt-0.5">İndir</span>
+      </button>
+      <button id="navSettings" type="button" class="flex flex-col items-center justify-center py-1 text-slate-600 active:text-[#0f2942] touch-btn">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+        </svg>
+        <span class="text-[10px] font-medium mt-0.5">Ayarlar</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Gizli Dosya Seçiciler -->
+  <input id="excelFileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+  <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+  <input id="galleryInput" type="file" accept="image/*" class="hidden" />
+
+  <!-- Malzeme Ekleme / Düzenleme Modalı -->
+  <div id="itemModal" class="hidden fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-[2px] p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 bg-[#0f2942] text-white shrink-0">
+        <h2 id="modalTitle" class="text-base sm:text-lg font-bold">Malzeme Düzenle</h2>
+        <button id="btnCloseModal" type="button" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-lg font-bold leading-none touch-btn">×</button>
+      </div>
+
+      <form id="itemForm" class="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1 text-sm">
+        <input id="editId" type="hidden" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="editTasnif" class="block text-xs font-semibold text-slate-600 mb-1">Tasnif No *</label>
+            <input id="editTasnif" type="text" required placeholder="Örn: 47.02.001.0003" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div>
+            <label for="editBirim" class="block text-xs font-semibold text-slate-600 mb-1">Birim</label>
+            <input id="editBirim" type="text" list="birimList" placeholder="ADT" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 uppercase text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            <datalist id="birimList">
+              <option value="ADT"></option>
+              <option value="M"></option>
+              <option value="KG"></option>
+              <option value="L"></option>
+              <option value="TAK"></option>
+              <option value="PKT"></option>
+              <option value="KTU"></option>
+              <option value="CFT"></option>
+              <option value="TOP"></option>
+              <option value="TUP"></option>
+            </datalist>
+          </div>
+        </div>
+
+        <div>
+          <label for="editSistemAdi" class="block text-xs font-semibold text-slate-600 mb-1">Sistem Adı (SAP Malzeme Adı) *</label>
+          <input id="editSistemAdi" type="text" required placeholder="Resmi malzeme adı" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+
+        <div>
+          <label for="editIsciDili" class="block text-xs font-semibold text-slate-600 mb-1">İşçi Dili (Sahada Bilinen Adı)</label>
+          <input id="editIsciDili" type="text" placeholder="Örn: Sarı keçe, ince diş somun..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="editSistemSayisi" class="block text-xs font-semibold text-slate-600 mb-1">Sistem Sayısı</label>
+            <input id="editSistemSayisi" type="text" inputmode="decimal" placeholder="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div>
+            <label for="editFizikiSayisi" class="block text-xs font-semibold text-sky-700 mb-1">Fiziki Sayısı</label>
+            <input id="editFizikiSayisi" type="text" inputmode="decimal" placeholder="0" class="w-full px-3 py-2.5 rounded-xl border-2 border-sky-400 bg-sky-50/50 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="editRafAdresi" class="block text-xs font-semibold text-slate-600 mb-1">Raf Adresi</label>
+            <input id="editRafAdresi" type="text" placeholder="Örn: A-03 / 2. Kat" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div>
+            <label for="editDepoBolgesi" class="block text-xs font-semibold text-slate-600 mb-1">Depo Bölgesi</label>
+            <select id="editDepoBolgesi" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="">Seçiniz / Belirtilmedi</option>
+              <option value="İç Ambar">İç Ambar</option>
+              <option value="Dış Ambar">Dış Ambar</option>
+              <option value="Sundurma">Sundurma</option>
+              <option value="Yağ Deposu">Yağ Deposu</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="editNotAciklama" class="block text-xs font-semibold text-slate-600 mb-1">Not / Açıklama</label>
+          <textarea id="editNotAciklama" rows="2" placeholder="Varsa ek bilgi veya sayım notu..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 resize-none"></textarea>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex items-center justify-between gap-2">
+          <button id="btnDeleteItem" type="button" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-semibold transition touch-btn">
+            Sil
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="btnCancelModal" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition touch-btn">
+              İptal
+            </button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#0f2942] hover:bg-sky-900 text-white text-xs sm:text-sm font-semibold transition shadow-sm touch-btn">
+              Kaydet
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bağlantı & Veri Ayarları Modalı (Supabase + Yerel Hafıza) -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-[65] flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-[2px] p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 bg-[#0f2942] text-white shrink-0">
+        <h2 class="text-base sm:text-lg font-bold">Bağlantı & Veri Ayarları</h2>
+        <button id="btnCloseSettings" type="button" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-lg font-bold leading-none touch-btn">×</button>
+      </div>
+
+      <div class="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 text-sm">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Aktif Depolama</span>
+          <span id="settingsModeBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-900">Yerel Hafıza</span>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Supabase Ortak Veritabanı (Çoklu Telefon)</h3>
+            <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
+              Tüm telefonların aynı canlı listeyi ve fotoğrafları görmesi için Supabase Paneli → <strong>Project Settings → API</strong> bölümündeki bilgileri girin.
+            </p>
+          </div>
+          <div>
+            <label for="cfgSupabaseUrl" class="block text-xs font-semibold text-slate-600 mb-1">Project URL</label>
+            <input id="cfgSupabaseUrl" type="url" placeholder="https://xxxxxx.supabase.co" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div>
+            <label for="cfgSupabaseKey" class="block text-xs font-semibold text-slate-600 mb-1">Anon Public Key</label>
+            <input id="cfgSupabaseKey" type="text" placeholder="eyJhbGciOiJIUzI1NiIs..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnConnectSupabase" type="button" class="flex-1 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition touch-btn">
+              Supabase'e Bağlan
+            </button>
+            <button id="btnSwitchLocal" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition touch-btn">
+              Yerel Moda Dön
+            </button>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 space-y-2.5">
+          <p class="text-xs text-slate-500 leading-relaxed">
+            Kullanılan tablo: <code class="px-1 py-0.5 bg-slate-100 rounded font-mono text-[11px]">public.malzemeler</code> · Fotoğraf alanı: <code class="px-1 py-0.5 bg-slate-100 rounded font-mono text-[11px]">malzeme-fotograflari</code>
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button id="btnPushToSupabase" type="button" class="px-3.5 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-xs font-semibold transition touch-btn">
+              Listedekileri Supabase'e Aktar
+            </button>
+            <button id="btnClearLocalData" type="button" class="px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition touch-btn">
+              Cihaz Hafızasını Sıfırla
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Büyük Fotoğraf Önizleme (Lightbox) -->
+  <div id="lightbox" class="hidden fixed inset-0 z-[75] bg-slate-950/90 flex flex-col items-center justify-center p-4">
+    <button id="btnCloseLightbox" type="button" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white text-2xl font-bold flex items-center justify-center touch-btn" aria-label="Kapat">×</button>
+    <img id="lightboxImg" src="" alt="Malzeme fotoğrafı" class="max-w-full max-h-[80vh] rounded-2xl object-contain shadow-2xl border border-white/10" />
+    <p id="lightboxCaption" class="mt-3 text-sm text-white/90 text-center max-w-xl font-medium"></p>
+  </div>
+
+  <!-- Özel Onay Modalı (alert/confirm yerine) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-5 space-y-3">
+      <h3 id="confirmTitle" class="text-base font-bold text-slate-900">Onay</h3>
+      <p id="confirmMessage" class="text-sm text-slate-600 leading-relaxed"></p>
+      <div class="pt-2 flex items-center justify-end gap-2">
+        <button id="btnConfirmCancel" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition touch-btn">Vazgeç</button>
+        <button id="btnConfirmOk" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition touch-btn">Onayla</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- İlerleme Çubuğu (Excel / Supabase aktarımı sırasında) -->
+  <div id="progressOverlay" class="hidden fixed inset-0 z-[85] bg-slate-900/65 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-5 space-y-3">
+      <div class="flex items-center gap-3">
+        <div class="w-7 h-7 border-4 border-sky-200 border-t-[#0f2942] rounded-full animate-spin shrink-0"></div>
+        <div class="min-w-0">
+          <h3 id="progressTitle" class="text-sm font-bold text-slate-900 truncate">İşlem Yapılıyor...</h3>
+          <p id="progressText" class="text-xs text-slate-500 truncate mt-0.5"></p>
+        </div>
+      </div>
+      <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+        <div id="progressBar" class="h-full bg-[#0f2942] rounded-full transition-all duration-200" style="width: 10%;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bildirim Toast -->
+  <div id="toast" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-[90] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-xl max-w-[92vw] text-center"></div>
+
+  <!-- Uygulama Mantığı (Supabase / Firebase Önizleme / Kalıcı IndexedDB) -->
+  <script>
+    // İsteğe bağlı sabit Supabase ayarı (elle dosyaya yazmak isterseniz burayı doldurabilirsiniz)
+    const DEFAULT_SUPABASE_URL = "";
+    const DEFAULT_SUPABASE_ANON_KEY = "";
+    const SUPABASE_CFG_KEY = "sivas_depo_supabase_cfg_v1";
+    const SUPABASE_TABLE = "malzemeler";
+    const SUPABASE_BUCKET = "malzeme-fotograflari";
+
+    // Başlangıç Örnek Verileri (Excel veya CSV yüklenene kadar uygulamayı test etmek için)
+    const SAMPLE_ITEMS = [
+      { tasnif_no: "01.04.001.0012", sistem_adi: "CİVATA M12X40 ALTIKÖŞE 8.8", isci_dili: "12'lik kısa cıvata", sistem_sayisi: 250, fiziki_sayisi: 250, birim: "ADT", raf_adresi: "A-01 / 1. Kat", depo_bolgesi: "İç Ambar", not_aciklama: "Örnek kayıt", foto_url: "" },
+      { tasnif_no: "01.04.002.0045", sistem_adi: "SOMUN M12 FİBERLİ GALVANİZ", isci_dili: "12'lik kilitli somun", sistem_sayisi: 300, fiziki_sayisi: 285, birim: "ADT", raf_adresi: "A-01 / 2. Kat", depo_bolgesi: "İç Ambar", not_aciklama: "15 adet eksik sayıldı", foto_url: "" },
+      { tasnif_no: "02.08.015.0007", sistem_adi: "RULMAN 6205 2RS SKF", isci_dili: "Kapalı bilyalı rulman", sistem_sayisi: 24, fiziki_sayisi: 24, birim: "ADT", raf_adresi: "B-03 / 2. Kat", depo_bolgesi: "İç Ambar", not_aciklama: "", foto_url: "" },
+      { tasnif_no: "05.01.003.0088", sistem_adi: "HİDROLİK YAĞ ISO VG 46", isci_dili: "46 numara yağ", sistem_sayisi: 180, fiziki_sayisi: 200, birim: "L", raf_adresi: "Y-01", depo_bolgesi: "Dış Ambar", not_aciklama: "1 bidon fazla çıktı", foto_url: "" },
+      { tasnif_no: "07.12.004.0021", sistem_adi: "SİLİNDİR KAPAK CONTASI TİP-B", isci_dili: "Üst kapak contası", sistem_sayisi: 6, fiziki_sayisi: 6, birim: "ADT", raf_adresi: "C-02 / 3. Kat", depo_bolgesi: "İç Ambar", not_aciklama: "", foto_url: "" },
+      { tasnif_no: "11.03.009.0014", sistem_adi: "NYAF KABLO 2.5 MM2 SİYAH", isci_dili: "2.5'luk esnek kablo", sistem_sayisi: 150, fiziki_sayisi: 140, birim: "M", raf_adresi: "E-04 / Alt", depo_bolgesi: "İç Ambar", not_aciklama: "Yarım kangal açılmış", foto_url: "" },
+      { tasnif_no: "14.06.002.0033", sistem_adi: "KÜRESEL VANA DN50 PN16", isci_dili: "2 parmak sarı vana", sistem_sayisi: 12, fiziki_sayisi: 12, birim: "ADT", raf_adresi: "D-01 / 1. Kat", depo_bolgesi: "İç Ambar", not_aciklama: "", foto_url: "" },
+      { tasnif_no: "18.02.011.0005", sistem_adi: "ELEKTROT E6013 3.25 MM", isci_dili: "Rutil kaynak çubuğu", sistem_sayisi: 40, fiziki_sayisi: 45, birim: "PKT", raf_adresi: "K-02", depo_bolgesi: "İç Ambar", not_aciklama: "", foto_url: "" },
+      { tasnif_no: "22.05.008.0061", sistem_adi: "BASINÇLI HAVA HORTUMU 10 MM", isci_dili: "Mavi kompresör hortumu", sistem_sayisi: 75, fiziki_sayisi: 75, birim: "M", raf_adresi: "D-05 / Üst", depo_bolgesi: "Dış Ambar", not_aciklama: "", foto_url: "" },
+      { tasnif_no: "26.01.007.0019", sistem_adi: "YAĞ KEÇESİ 40X62X7", isci_dili: "Mil keçesi", sistem_sayisi: 18, fiziki_sayisi: 15, birim: "ADT", raf_adresi: "B-04 / Çekmece 2", depo_bolgesi: "İç Ambar", not_aciklama: "", foto_url: "" },
+      { tasnif_no: "31.04.002.0009", sistem_adi: "V-KAYIŞI SPA 1250", isci_dili: "İnce profil kayış", sistem_sayisi: 10, fiziki_sayisi: 10, birim: "ADT", raf_adresi: "C-07 / Askı", depo_bolgesi: "İç Ambar", not_aciklama: "", foto_url: "" },
+      { tasnif_no: "35.09.001.0040", sistem_adi: "OTOMAT SİGORTA 3X32A C TİPİ", isci_dili: "Üçlü şalter 32 amper", sistem_sayisi: 8, fiziki_sayisi: 8, birim: "ADT", raf_adresi: "E-01 / 2. Kat", depo_bolgesi: "İç Ambar", not_aciklama: "", foto_url: "" },
+      { tasnif_no: "41.02.006.0015", sistem_adi: "HAVA FİLTRESİ ELEMANI K-22", isci_dili: "Büyük hava filtresi", sistem_sayisi: 14, fiziki_sayisi: 12, birim: "ADT", raf_adresi: "F-02 / 1. Kat", depo_bolgesi: "Dış Ambar", not_aciklama: "2 tanesi atölyeye verildi", foto_url: "" },
+      { tasnif_no: "44.08.003.0004", sistem_adi: "SENTETİK ANTİPAS BOYA GRİ", isci_dili: "Gri astar boya", sistem_sayisi: 36, fiziki_sayisi: 36, birim: "KG", raf_adresi: "Y-03", depo_bolgesi: "Dış Ambar", not_aciklama: "", foto_url: "" },
+      { tasnif_no: "47.02.001.0003", sistem_adi: "FREN PABUCU DÖKÜM TİP-A", isci_dili: "Standart döküm pabuç", sistem_sayisi: 80, fiziki_sayisi: 80, birim: "ADT", raf_adresi: "S-01 / Palet 4", depo_bolgesi: "Dış Ambar", not_aciklama: "Çift tasnif no örneği", foto_url: "" },
+      { tasnif_no: "49.11.005.0027", sistem_adi: "İŞ ELDİVENİ NİTRİL KAPLI", isci_dili: "Sarı nitril eldiven", sistem_sayisi: 120, fiziki_sayisi: 132, birim: "CFT", raf_adresi: "G-01 / 2. Kat", depo_bolgesi: "İç Ambar", not_aciklama: "Yeni koli açıldı", foto_url: "" }
+    ];
+
+    const PAGE_SIZE = 40;
+
+    // Uygulama Durumu
+    let backendMode = "local"; // "supabase" | "firebase" | "local" | "memory"
+    let supabaseClient = null;
+    let supabaseChannel = null;
+    let fbDb = null, fbColRef = null, fbFns = null;
+    let idbPromise = null;
+    let allItems = [];
+    let activeFilter = "all";
+    let searchQuery = "";
+    let sortBy = "tasnif";
+    let visibleCount = PAGE_SIZE;
+    let activePhotoItemId = null;
+    let confirmCallback = null;
+    let toastTimer = null;
+    let searchTimer = null;
+
+    // DOM Referansları
+    const els = {
+      cardsGrid: document.getElementById("cardsGrid"),
+      loadingState: document.getElementById("loadingState"),
+      emptyState: document.getElementById("emptyState"),
+      filterContainer: document.getElementById("filterContainer"),
+      searchInput: document.getElementById("searchInput"),
+      btnClearSearch: document.getElementById("btnClearSearch"),
+      sortSelect: document.getElementById("sortSelect"),
+      btnResetFilters: document.getElementById("btnResetFilters"),
+      totalCountBadge: document.getElementById("totalCountBadge"),
+      filteredInfo: document.getElementById("filteredInfo"),
+      sampleBanner: document.getElementById("sampleBanner"),
+      sampleBannerText: document.getElementById("sampleBannerText"),
+      syncStatus: document.getElementById("syncStatus"),
+      loadMoreWrap: document.getElementById("loadMoreWrap"),
+      btnLoadMore: document.getElementById("btnLoadMore"),
+      paginationText: document.getElementById("paginationText"),
+      itemModal: document.getElementById("itemModal"),
+      itemForm: document.getElementById("itemForm"),
+      modalTitle: document.getElementById("modalTitle"),
+      btnDeleteItem: document.getElementById("btnDeleteItem"),
+      excelFileInput: document.getElementById("excelFileInput"),
+      cameraInput: document.getElementById("cameraInput"),
+      galleryInput: document.getElementById("galleryInput"),
+      lightbox: document.getElementById("lightbox"),
+      lightboxImg: document.getElementById("lightboxImg"),
+      lightboxCaption: document.getElementById("lightboxCaption"),
+      confirmModal: document.getElementById("confirmModal"),
+      confirmTitle: document.getElementById("confirmTitle"),
+      confirmMessage: document.getElementById("confirmMessage"),
+      progressOverlay: document.getElementById("progressOverlay"),
+      progressTitle: document.getElementById("progressTitle"),
+      progressText: document.getElementById("progressText"),
+      progressBar: document.getElementById("progressBar"),
+      toast: document.getElementById("toast"),
+      settingsModal: document.getElementById("settingsModal"),
+      settingsModeBadge: document.getElementById("settingsModeBadge"),
+      cfgSupabaseUrl: document.getElementById("cfgSupabaseUrl"),
+      cfgSupabaseKey: document.getElementById("cfgSupabaseKey"),
+      btnPushToSupabase: document.getElementById("btnPushToSupabase"),
+      btnClearLocalData: document.getElementById("btnClearLocalData")
+    };
+
+    // XSS Koruması için HTML kaçış fonksiyonu
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // Görsel URL doğrulaması (yalnızca güvenli şemaları kabul eder)
+    function isSafeImageUrl(url) {
+      const s = String(url || "").trim();
+      return s.startsWith("data:image/") || s.startsWith("https://") || s.startsWith("http://");
+    }
+
+    // Türkçe uyumlu arama normalizasyonu
+    function normalizeTR(str) {
+      return String(str || "")
+        .replace(/İ/g, "i")
+        .replace(/I/g, "i")
+        .replace(/ı/g, "i")
+        .replace(/Ğ/g, "g").replace(/ğ/g, "g")
+        .replace(/Ü/g, "u").replace(/ü/g, "u")
+        .replace(/Ş/g, "s").replace(/ş/g, "s")
+        .replace(/Ö/g, "o").replace(/ö/g, "o")
+        .replace(/Ç/g, "c").replace(/ç/g, "c")
+        .toLowerCase()
+        .trim();
+    }
+
+    // Birim standartlaştırma
+    function normalizeBirim(b) {
+      const raw = String(b || "").trim();
+      if (!raw) return "ADT";
+      const n = normalizeTR(raw);
+      if (["adet", "ad", "adt", "pcs", "pc"].includes(n)) return "ADT";
+      if (["metre", "mt", "mtr", "m"].includes(n)) return "M";
+      if (["kilogram", "kilo", "kgs", "kg"].includes(n)) return "KG";
+      if (["litre", "lt", "ltr", "l"].includes(n)) return "L";
+      if (["takim", "tkm", "tak", "set"].includes(n)) return "TAK";
+      if (["paket", "pkt"].includes(n)) return "PKT";
+      if (["kutu", "ktu"].includes(n)) return "KTU";
+      if (["cift", "cft"].includes(n)) return "CFT";
+      return raw.toUpperCase();
+    }
+
+    // Sayı parse (virgüllü Türkçe ve noktalı ondalık sayıları destekler)
+    function parseNum(v) {
+      if (typeof v === "number") return isNaN(v) ? 0 : Math.round(v * 1000) / 1000;
+      let s = String(v || "").trim().replace(/\s/g, "");
+      if (!s) return 0;
+      if (s.includes(",") && s.includes(".")) {
+        if (s.lastIndexOf(",") > s.lastIndexOf(".")) {
+          s = s.replace(/\./g, "").replace(",", ".");
+        } else {
+          s = s.replace(/,/g, "");
+        }
+      } else if (s.includes(",")) {
+        s = s.replace(",", ".");
+      }
+      const n = parseFloat(s);
+      return isNaN(n) ? 0 : Math.round(n * 1000) / 1000;
+    }
+
+    // Sayıyı Türkçe formatında sade göster (ör. 12 veya 12,5)
+    function formatNum(v) {
+      const n = Math.round((Number(v) || 0) * 1000) / 1000;
+      if (Number.isInteger(n)) return n.toLocaleString("tr-TR");
+      return n.toLocaleString("tr-TR", { minimumFractionDigits: 0, maximumFractionDigits: 3 });
+    }
+
+    // Toast bildirim
+    function showToast(msg, isError = false) {
+      if (toastTimer) clearTimeout(toastTimer);
+      els.toast.textContent = msg;
+      els.toast.className = `fixed top-20 left-1/2 -translate-x-1/2 z-[90] px-4 py-2.5 rounded-xl text-white text-sm font-medium shadow-xl max-w-[92vw] text-center ${
+        isError ? "bg-rose-600" : "bg-slate-900"
+      }`;
+      els.toast.classList.remove("hidden");
+      toastTimer = setTimeout(() => {
+        els.toast.classList.add("hidden");
+      }, isError ? 4200 : 2800);
+    }
+
+    // İlerleme çubuğu göster / gizle
+    function showProgress(title, text, pct = 10) {
+      els.progressTitle.textContent = title || "İşlem Yapılıyor...";
+      els.progressText.textContent = text || "";
+      els.progressBar.style.width = `${Math.max(4, Math.min(100, pct))}%`;
+      els.progressOverlay.classList.remove("hidden");
+    }
+
+    function hideProgress() {
+      els.progressOverlay.classList.add("hidden");
+    }
+
+    // Özel onay penceresi
+    function openConfirm(title, message, onConfirm) {
+      els.confirmTitle.textContent = title;
+      els.confirmMessage.textContent = message;
+      confirmCallback = onConfirm;
+      els.confirmModal.classList.remove("hidden");
+    }
+
+    function closeConfirm() {
+      els.confirmModal.classList.add("hidden");
+      confirmCallback = null;
+    }
+
+    // Supabase tablo şemasına birebir uyan 10 sütunluk nesne üretimi
+    function toSupabaseRow(item) {
+      return {
+        tasnif_no: String(item.tasnif_no || "").trim(),
+        sistem_adi: String(item.sistem_adi || "").trim(),
+        isci_dili: String(item.isci_dili || "").trim(),
+        sistem_sayisi: parseNum(item.sistem_sayisi),
+        fiziki_sayisi: parseNum(item.fiziki_sayisi),
+        birim: normalizeBirim(item.birim),
+        raf_adresi: String(item.raf_adresi || "").trim(),
+        depo_bolgesi: String(item.depo_bolgesi || "").trim(),
+        not_aciklama: String(item.not_aciklama || "").trim(),
+        foto_url: String(item.foto_url || "")
+      };
+    }
+
+    // Bağlantı rozetini güncelle
+    function updateSyncBadge() {
+      const cfg = {
+        supabase: { dot: "bg-emerald-400", label: "Supabase", badge: "Supabase (Canlı Ortak)", cls: "bg-emerald-100 text-emerald-800" },
+        firebase: { dot: "bg-emerald-400", label: "Canlı", badge: "Önizleme Bulutu", cls: "bg-emerald-100 text-emerald-800" },
+        local: { dot: "bg-sky-300", label: "Cihazda", badge: "Yerel Hafıza (Kalıcı)", cls: "bg-sky-100 text-sky-900" },
+        memory: { dot: "bg-amber-400", label: "Geçici", badge: "Geçici Bellek", cls: "bg-amber-100 text-amber-800" }
+      }[backendMode];
+      els.syncStatus.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${cfg.dot}"></span> ${cfg.label}`;
+      els.settingsModeBadge.textContent = cfg.badge;
+      els.settingsModeBadge.className = `px-2.5 py-1 rounded-full text-xs font-bold ${cfg.cls}`;
+      els.btnPushToSupabase.disabled = backendMode !== "supabase";
+      els.btnPushToSupabase.classList.toggle("opacity-50", backendMode !== "supabase");
+    }
+
+    // Yerel Supabase ayar okuma
+    function getSavedSupabaseConfig() {
+      if (DEFAULT_SUPABASE_URL && DEFAULT_SUPABASE_ANON_KEY) {
+        return { url: DEFAULT_SUPABASE_URL.trim(), key: DEFAULT_SUPABASE_ANON_KEY.trim() };
+      }
+      try {
+        const raw = localStorage.getItem(SUPABASE_CFG_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.url && parsed.key) return parsed;
+      } catch (e) {
+        console.warn("localStorage okunamadı:", e);
+      }
+      return null;
+    }
+
+    // Kalıcı yerel veritabanı (IndexedDB: 1.376+ kayıt ve fotoğrafları yenilemede korur)
+    function idbOpen() {
+      if (idbPromise) return idbPromise;
+      idbPromise = new Promise((resolve, reject) => {
+        if (!window.indexedDB) {
+          reject(new Error("IndexedDB desteklenmiyor"));
+          return;
+        }
+        const req = indexedDB.open("SivasDepoDB", 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains("malzemeler")) {
+            db.createObjectStore("malzemeler", { keyPath: "id" });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error("IndexedDB açılamadı"));
+      });
+      return idbPromise;
+    }
+
+    async function idbGetAll() {
+      const db = await idbOpen();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("malzemeler", "readonly");
+        const req = tx.objectStore("malzemeler").getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbPut(item) {
+      const db = await idbOpen();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("malzemeler", "readwrite");
+        tx.objectStore("malzemeler").put(item);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function idbPutMany(items) {
+      const db = await idbOpen();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("malzemeler", "readwrite");
+        const store = tx.objectStore("malzemeler");
+        items.forEach((it) => store.put(it));
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function idbDelete(id) {
+      const db = await idbOpen();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("malzemeler", "readwrite");
+        tx.objectStore("malzemeler").delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function idbClear() {
+      const db = await idbOpen();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("malzemeler", "readwrite");
+        tx.objectStore("malzemeler").clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    // Supabase tüm kayıtları 1000'lik sayfalarla çek (1.376+ kayıt eksiksiz gelsin)
+    async function fetchAllSupabaseRows() {
+      const rows = [];
+      const STEP = 1000;
+      let from = 0;
+      while (true) {
+        const { data, error } = await supabaseClient
+          .from(SUPABASE_TABLE)
+          .select("*")
+          .order("id", { ascending: true })
+          .range(from, from + STEP - 1);
+        if (error) throw error;
+        if (!data || data.length === 0) break;
+        rows.push(...data);
+        if (data.length < STEP) break;
+        from += STEP;
+      }
+      return rows;
+    }
+
+    // Supabase başlatma ve gerçek zamanlı abonelik
+    async function startSupabase(url, key) {
+      if (!window.supabase || !window.supabase.createClient) {
+        throw new Error("Supabase kütüphanesi yüklenemedi (internet bağlantınızı kontrol edin).");
+      }
+      if (supabaseChannel && supabaseClient) {
+        try { await supabaseClient.removeChannel(supabaseChannel); } catch (_) {}
+        supabaseChannel = null;
+      }
+      supabaseClient = window.supabase.createClient(url.trim(), key.trim());
+      const rows = await fetchAllSupabaseRows();
+      backendMode = "supabase";
+      allItems = rows.map((r) => ({ ...r, is_sample: false }));
+      els.loadingState.classList.add("hidden");
+      updateSyncBadge();
+      render();
+
+      supabaseChannel = supabaseClient
+        .channel("sivas-depo-realtime")
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: SUPABASE_TABLE },
+          (payload) => {
+            if (payload.eventType === "INSERT" && payload.new) {
+              const exists = allItems.some((x) => String(x.id) === String(payload.new.id));
+              if (!exists) allItems.unshift({ ...payload.new, is_sample: false });
+            } else if (payload.eventType === "UPDATE" && payload.new) {
+              const idx = allItems.findIndex((x) => String(x.id) === String(payload.new.id));
+              if (idx !== -1) allItems[idx] = { ...allItems[idx], ...payload.new, is_sample: false };
+              else allItems.unshift({ ...payload.new, is_sample: false });
+            } else if (payload.eventType === "DELETE" && payload.old) {
+              allItems = allItems.filter((x) => String(x.id) !== String(payload.old.id));
+            }
+            render();
+          }
+        )
+        .subscribe();
+    }
+
+    // Yerel (IndexedDB) modu başlat
+    async function startLocalMode() {
+      try {
+        let rows = await idbGetAll();
+        if (!rows || rows.length === 0) {
+          rows = SAMPLE_ITEMS.map((item, idx) => ({
+            id: "loc_sample_" + idx,
+            ...item,
+            is_sample: true,
+            updated_at: Date.now()
+          }));
+          await idbPutMany(rows);
+        }
+        backendMode = "local";
+        allItems = rows;
+      } catch (err) {
+        console.warn("IndexedDB kullanılamıyor, geçici belleğe geçildi:", err);
+        backendMode = "memory";
+        allItems = SAMPLE_ITEMS.map((item, idx) => ({
+          id: "mem_" + idx + "_" + Math.random().toString(36).slice(2, 7),
+          ...item,
+          is_sample: true,
+          updated_at: Date.now()
+        }));
+      }
+      els.loadingState.classList.add("hidden");
+      updateSyncBadge();
+      render();
+    }
+
+    // Fotoğrafı canvas ile sıkıştır (max 700px genişlik, JPEG 0.72)
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Dosya okunamadı"));
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Görsel yüklenemedi"));
+          img.onload = () => {
+            const maxW = 700;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxW) {
+              h = Math.round((h * maxW) / w);
+              w = maxW;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+            canvas.toBlob((blob) => resolve({ dataUrl, blob }), "image/jpeg", 0.72);
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Backend başlatma sırası: 1) Supabase (kayıtlıysa) 2) Firebase önizleme 3) Kalıcı IndexedDB
+    async function initBackend() {
+      const sbCfg = getSavedSupabaseConfig();
+      if (sbCfg) {
+        els.cfgSupabaseUrl.value = sbCfg.url;
+        els.cfgSupabaseKey.value = sbCfg.key;
+        try {
+          await startSupabase(sbCfg.url, sbCfg.key);
+          return;
+        } catch (err) {
+          console.error("Supabase bağlantı hatası:", err);
+          showToast("Supabase bağlanamadı, yerel hafızaya geçildi.", true);
+        }
+      }
+
+      if (typeof __firebase_config !== "undefined") {
+        try {
+          const [{ initializeApp }, authMod, fsMod] = await Promise.all([
+            import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+            import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
+            import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
+          ]);
+          const firebaseConfig = JSON.parse(__firebase_config);
+          const appId = typeof __app_id !== "undefined" ? __app_id : "sivas-depo-mobil";
+          const app = initializeApp(firebaseConfig);
+          const auth = authMod.getAuth(app);
+          fbDb = fsMod.getFirestore(app);
+          fbFns = fsMod;
+
+          if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+            await authMod.signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await authMod.signInAnonymously(auth);
+          }
+
+          fbColRef = fsMod.collection(fbDb, "artifacts", appId, "public", "data", "sivas_depo_items");
+          const initialSnap = await fsMod.getDocs(fbColRef);
+          if (initialSnap.empty) {
+            const batch = fsMod.writeBatch(fbDb);
+            SAMPLE_ITEMS.forEach((item, idx) => {
+              batch.set(fsMod.doc(fbColRef), { ...item, is_sample: true, order_idx: idx, updated_at: Date.now() });
+            });
+            await batch.commit();
+          }
+
+          backendMode = "firebase";
+          updateSyncBadge();
+          fsMod.onSnapshot(
+            fbColRef,
+            (snapshot) => {
+              allItems = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+              els.loadingState.classList.add("hidden");
+              render();
+            },
+            (err) => {
+              console.error("Firestore dinleme hatası:", err);
+              showToast("Bağlantı kesildi, yeniden deneniyor...", true);
+            }
+          );
+          return;
+        } catch (err) {
+          console.warn("Firebase başlatılamadı, IndexedDB kullanılıyor:", err);
+        }
+      }
+
+      await startLocalMode();
+    }
+
+    // CRUD İşlemleri (tüm modlarla uyumlu)
+    async function saveNewItem(data) {
+      try {
+        if (backendMode === "supabase") {
+          const { data: inserted, error } = await supabaseClient
+            .from(SUPABASE_TABLE)
+            .insert(toSupabaseRow(data))
+            .select()
+            .single();
+          if (error) {
+            showToast("Kayıt eklenemedi: " + error.message, true);
+            return;
+          }
+          if (inserted && !allItems.some((x) => String(x.id) === String(inserted.id))) {
+            allItems.unshift({ ...inserted, is_sample: false });
+            render();
+          }
+          showToast("Yeni malzeme eklendi.");
+          return;
+        }
+
+        const payload = { ...data, is_sample: false, updated_at: Date.now() };
+        if (backendMode === "firebase") {
+          await fbFns.addDoc(fbColRef, payload);
+          showToast("Yeni malzeme eklendi.");
+          return;
+        }
+
+        const newItem = { id: "loc_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6), ...payload };
+        if (backendMode === "local") await idbPut(newItem);
+        allItems.unshift(newItem);
+        render();
+        showToast("Yeni malzeme eklendi.");
+      } catch (err) {
+        console.error(err);
+        showToast("Kayıt eklenirken hata: " + err.message, true);
+      }
+    }
+
+    async function updateItem(id, partial) {
+      try {
+        if (backendMode === "supabase") {
+          const { error } = await supabaseClient
+            .from(SUPABASE_TABLE)
+            .update(partial)
+            .eq("id", id);
+          if (error) {
+            showToast("Güncellenemedi: " + error.message, true);
+            return;
+          }
+          const idx = allItems.findIndex((x) => String(x.id) === String(id));
+          if (idx !== -1) allItems[idx] = { ...allItems[idx], ...partial };
+          render();
+          return;
+        }
+
+        const payload = { ...partial, updated_at: Date.now() };
+        if (backendMode === "firebase") {
+          await fbFns.updateDoc(fbFns.doc(fbColRef, id), payload);
+          return;
+        }
+
+        const idx = allItems.findIndex((x) => String(x.id) === String(id));
+        if (idx !== -1) {
+          allItems[idx] = { ...allItems[idx], ...payload };
+          if (backendMode === "local") await idbPut(allItems[idx]);
+        }
+        render();
+      } catch (err) {
+        console.error(err);
+        showToast("Güncelleme hatası: " + err.message, true);
+      }
+    }
+
+    async function removeItem(id) {
+      try {
+        if (backendMode === "supabase") {
+          const { error } = await supabaseClient.from(SUPABASE_TABLE).delete().eq("id", id);
+          if (error) {
+            showToast("Silinemedi: " + error.message, true);
+            return;
+          }
+          allItems = allItems.filter((x) => String(x.id) !== String(id));
+          render();
+          showToast("Malzeme silindi.");
+          return;
+        }
+
+        if (backendMode === "firebase") {
+          await fbFns.deleteDoc(fbFns.doc(fbColRef, id));
+          showToast("Malzeme silindi.");
+          return;
+        }
+
+        if (backendMode === "local") await idbDelete(id);
+        allItems = allItems.filter((x) => String(x.id) !== String(id));
+        render();
+        showToast("Malzeme silindi.");
+      } catch (err) {
+        console.error(err);
+        showToast("Silme hatası: " + err.message, true);
+      }
+    }
+
+    // Filtre tanımları ve sayaçlar
+    function matchesFilter(item, filterKey) {
+      const sis = parseNum(item.sistem_sayisi);
+      const fiz = parseNum(item.fiziki_sayisi);
+      const diff = Math.round((fiz - sis) * 1000) / 1000;
+      const bolge = normalizeTR(item.depo_bolgesi);
+      const hasPhoto = isSafeImageUrl(item.foto_url);
+
+      switch (filterKey) {
+        case "diff": return diff !== 0;
+        case "deficit": return diff < 0;
+        case "surplus": return diff > 0;
+        case "no_photo": return !hasPhoto;
+        case "has_photo": return hasPhoto;
+        case "ic_ambar": return bolge.includes("ic ambar");
+        case "dis_ambar": return bolge.includes("dis ambar");
+        default: return true;
+      }
+    }
+
+    function renderFilters() {
+      const defs = [
+        { key: "all", label: "Tümü" },
+        { key: "diff", label: "Farklı" },
+        { key: "deficit", label: "Eksik" },
+        { key: "surplus", label: "Fazla" },
+        { key: "ic_ambar", label: "İç Ambar" },
+        { key: "dis_ambar", label: "Dış Ambar" },
+        { key: "no_photo", label: "Fotoğrafsız" },
+        { key: "has_photo", label: "Fotoğraflı" }
+      ];
+
+      els.filterContainer.innerHTML = defs.map((d) => {
+        const count = d.key === "all" ? allItems.length : allItems.filter((i) => matchesFilter(i, d.key)).length;
+        const active = activeFilter === d.key;
+        return `
+          <button
+            type="button"
+            data-filter="${d.key}"
+            class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition touch-btn ${
+              active
+                ? "bg-[#0f2942] text-white border-[#0f2942] shadow-xs"
+                : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200"
+            }"
+          >
+            <span>${d.label}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] ${
+              active ? "bg-white/20 text-white" : "bg-slate-200/80 text-slate-600"
+            }">${count}</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    // Filtrelenmiş ve sıralanmış listeyi getir
+    function getFilteredItems() {
+      const q = normalizeTR(searchQuery);
+      const terms = q ? q.split(/\s+/).filter(Boolean) : [];
+
+      const list = allItems.filter((item) => {
+        if (!matchesFilter(item, activeFilter)) return false;
+        if (terms.length === 0) return true;
+        const haystack = normalizeTR([
+          item.tasnif_no,
+          item.sistem_adi,
+          item.isci_dili,
+          item.raf_adresi,
+          item.depo_bolgesi,
+          item.not_aciklama
+        ].join(" "));
+        return terms.every((t) => haystack.includes(t));
+      });
+
+      list.sort((a, b) => {
+        if (sortBy === "name") {
+          return String(a.sistem_adi || "").localeCompare(String(b.sistem_adi || ""), "tr");
+        }
+        if (sortBy === "raf") {
+          return String(a.raf_adresi || "ZZZ").localeCompare(String(b.raf_adresi || "ZZZ"), "tr");
+        }
+        if (sortBy === "diff_desc") {
+          const da = Math.abs(parseNum(a.fiziki_sayisi) - parseNum(a.sistem_sayisi));
+          const db = Math.abs(parseNum(b.fiziki_sayisi) - parseNum(b.sistem_sayisi));
+          return db - da;
+        }
+        if (sortBy === "recent") {
+          return (Number(b.updated_at) || 0) - (Number(a.updated_at) || 0);
+        }
+        return String(a.tasnif_no || "").localeCompare(String(b.tasnif_no || ""), "tr", { numeric: true });
+      });
+
+      return list;
+    }
+
+    // Kart HTML üretimi
+    function buildCardHtml(item) {
+      const idEsc = escapeHtml(item.id);
+      const tasnif = escapeHtml(item.tasnif_no);
+      const isim = escapeHtml(item.sistem_adi);
+      const isci = escapeHtml(item.isci_dili);
+      const raf = escapeHtml(item.raf_adresi);
+      const bolge = escapeHtml(item.depo_bolgesi);
+      const notTxt = escapeHtml(item.not_aciklama);
+      const birim = escapeHtml(normalizeBirim(item.birim));
+      const sis = parseNum(item.sistem_sayisi);
+      const fiz = parseNum(item.fiziki_sayisi);
+      const diff = Math.round((fiz - sis) * 1000) / 1000;
+      const hasPhoto = isSafeImageUrl(item.foto_url);
+
+      let badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Eşit</span>`;
+      if (diff > 0) {
+        badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200">+${formatNum(diff)} Fazla</span>`;
+      } else if (diff < 0) {
+        badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">${formatNum(diff)} Eksik</span>`;
+      }
+
+      const normBolge = normalizeTR(item.depo_bolgesi);
+      const bolgeBadge = item.depo_bolgesi
+        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+            normBolge.includes("dis")
+              ? "bg-teal-50 text-teal-800 border border-teal-200"
+              : "bg-indigo-50 text-indigo-800 border border-indigo-200"
+          }">${bolge}</span>`
+        : "";
+
+      return `
+        <article class="bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md transition flex flex-col overflow-hidden">
+          <div class="p-3.5 flex-1 flex flex-col gap-2.5">
+            <!-- Üst Kısım: Fotoğraf + Tasnif No + Durum -->
+            <div class="flex gap-3 items-start">
+              <div class="relative w-16 h-16 sm:w-[70px] sm:h-[70px] rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                ${hasPhoto ? `
+                  <img
+                    src="${escapeHtml(item.foto_url)}"
+                    alt="${isim}"
+                    data-action="lightbox"
+                    data-id="${idEsc}"
+                    loading="lazy"
+                    class="w-full h-full object-cover cursor-pointer"
+                    onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');"
+                  />
+                  <div class="hidden w-full h-full flex items-center justify-center text-slate-300">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                  </div>
+                ` : `
+                  <svg class="w-7 h-7 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                  </svg>
+                `}
+              </div>
+
+              <div class="flex-1 min-w-0">
+                <div class="flex items-start justify-between gap-1.5">
+                  <span class="font-mono text-[11px] font-bold text-[#0f2942] bg-slate-100 px-2 py-0.5 rounded-md truncate">${tasnif}</span>
+                  ${badgeHtml}
+                </div>
+                <h3 class="text-sm font-bold text-slate-900 mt-1.5 leading-snug line-clamp-2">${isim}</h3>
+              </div>
+            </div>
+
+            <!-- İşçi Dili -->
+            ${item.isci_dili ? `
+              <div class="px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200/70 text-xs text-amber-900 font-medium flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 8h10M7 12h6m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"/>
+                </svg>
+                <span class="truncate">${isci}</span>
+              </div>
+            ` : ""}
+
+            <!-- Bölge ve Raf Bilgisi -->
+            ${(item.depo_bolgesi || item.raf_adresi) ? `
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${bolgeBadge}
+                ${item.raf_adresi ? `
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                    <svg class="w-3 h-3 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                    ${raf}
+                  </span>
+                ` : ""}
+              </div>
+            ` : ""}
+
+            <!-- Not / Açıklama -->
+            ${item.not_aciklama ? `
+              <p class="text-[11px] text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100 italic line-clamp-2">${notTxt}</p>
+            ` : ""}
+
+            <!-- Hızlı Fotoğraf Butonları -->
+            <div class="flex items-center gap-1.5 pt-1 mt-auto">
+              <button type="button" data-action="camera" data-id="${idEsc}" class="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 active:bg-slate-200 border border-slate-200 text-slate-700 text-[11px] font-semibold transition touch-btn">
+                <svg class="w-3.5 h-3.5 text-sky-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                </svg>
+                Çek
+              </button>
+              <button type="button" data-action="gallery" data-id="${idEsc}" class="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 active:bg-slate-200 border border-slate-200 text-slate-700 text-[11px] font-semibold transition touch-btn">
+                <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+                Galeri
+              </button>
+              ${hasPhoto ? `
+                <button type="button" data-action="remove-photo" data-id="${idEsc}" class="inline-flex items-center justify-center px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-[11px] font-semibold transition touch-btn" title="Fotoğrafı sil" aria-label="Fotoğrafı sil">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7h6m-7 0V5a1 1 0 011-1h4a1 1 0 011 1v2"/>
+                  </svg>
+                </button>
+              ` : ""}
+              <button type="button" data-action="edit" data-id="${idEsc}" class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-semibold transition touch-btn" title="Düzenle">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                </svg>
+                Düzenle
+              </button>
+            </div>
+          </div>
+
+          <!-- Alt Sayım Şeridi -->
+          <div class="px-3.5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[10px] uppercase tracking-wide font-semibold text-slate-400">Sistem</div>
+              <div class="text-sm font-bold text-slate-700 leading-tight truncate">${formatNum(sis)} <span class="text-[11px] font-semibold text-slate-500">${birim}</span></div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-action="dec" data-id="${idEsc}" class="w-10 h-10 rounded-xl bg-white hover:bg-rose-50 active:bg-rose-100 border border-slate-300 text-slate-800 text-lg font-bold flex items-center justify-center shadow-2xs transition touch-btn" aria-label="Fiziki sayıyı azalt">−</button>
+              <button type="button" data-action="edit-count" data-id="${idEsc}" class="min-w-[60px] px-2 h-10 rounded-xl bg-white border-2 border-[#0f2942]/20 hover:border-sky-500 flex flex-col items-center justify-center leading-none touch-btn" title="Doğrudan sayı girmek için dokunun">
+                <span class="text-[9px] uppercase font-semibold text-sky-700">Fiziki</span>
+                <span class="text-sm font-extrabold text-[#0f2942] mt-0.5">${formatNum(fiz)}</span>
+              </button>
+              <button type="button" data-action="inc" data-id="${idEsc}" class="w-10 h-10 rounded-xl bg-[#0f2942] hover:bg-sky-900 active:bg-sky-950 text-white text-lg font-bold flex items-center justify-center shadow-xs transition touch-btn" aria-label="Fiziki sayıyı artır">+</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    // Ekranı yeniden çiz
+    function render() {
+      // Toplam sayı ve bilgilendirme şeridi kontrolü
+      els.totalCountBadge.textContent = `${allItems.length} malzeme`;
+      const onlySample = allItems.length > 0 && allItems.length <= 20 && allItems.every((i) => i.is_sample === true);
+      const emptySupabase = backendMode === "supabase" && allItems.length === 0;
+      if (emptySupabase) {
+        els.sampleBannerText.innerHTML = `Supabase bağlantısı hazır ancak tablo boş — <strong class="font-semibold">'Excel / CSV Yükle'</strong> butonuyla <strong>sivas_depo_kky_temiz.csv</strong> dosyanızı doğrudan aktarabilirsiniz.`;
+      } else {
+        els.sampleBannerText.innerHTML = `Örnek 16 kayıt yüklü — <strong class="font-semibold">'Excel / CSV Yükle'</strong> butonuyla <strong>sivas_depo_kky_temiz.csv</strong> veya <strong>güncel depo kky.XLSX</strong> dosyanızın 1.376 kaydının tamamını yükleyebilirsiniz.`;
+      }
+      els.sampleBanner.classList.toggle("hidden", !(onlySample || emptySupabase));
+
+      renderFilters();
+
+      const filtered = getFilteredItems();
+      const slice = filtered.slice(0, visibleCount);
+      els.filteredInfo.textContent = `Bulunan: ${filtered.length} malzeme${filtered.length !== allItems.length ? ` (Toplam ${allItems.length})` : ""}`;
+
+      if (filtered.length === 0) {
+        els.cardsGrid.innerHTML = "";
+        els.emptyState.classList.remove("hidden");
+        els.loadMoreWrap.classList.add("hidden");
+        return;
+      }
+
+      els.emptyState.classList.add("hidden");
+      els.cardsGrid.innerHTML = slice.map(buildCardHtml).join("");
+
+      if (filtered.length > visibleCount) {
+        els.paginationText.textContent = `${slice.length} / ${filtered.length} malzeme gösteriliyor`;
+        els.loadMoreWrap.classList.remove("hidden");
+      } else {
+        els.loadMoreWrap.classList.add("hidden");
+      }
+    }
+
+    // Excel / CSV Sütun Başlığı Eşleştirme (hem SAP XLSX hem temiz snake_case CSV uyumlu)
+    function cleanHeader(k) {
+      return normalizeTR(String(k).replace(/_+/g, " ").replace(/\n|\r/g, " ").replace(/\s+/g, " "));
+    }
+
+    function findHeaderKey(rowKeys, exactList, partialList = []) {
+      for (const k of rowKeys) {
+        const clean = cleanHeader(k);
+        if (exactList.includes(clean)) return k;
+      }
+      for (const k of rowKeys) {
+        const clean = cleanHeader(k);
+        for (const p of partialList) {
+          if (clean.includes(p)) return k;
+        }
+      }
+      return null;
+    }
+
+    async function handleExcelUpload(file) {
+      if (!file) return;
+      if (typeof XLSX === "undefined") {
+        showToast("Excel kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edin.", true);
+        return;
+      }
+      showProgress("Dosya Okunuyor...", file.name, 10);
+
+      try {
+        // UTF-8 veya Windows-1254 CSV dosyalarını ve ayraç (; / , / Tab) tipini otomatik algıla
+        let wb;
+        if (file.name.toLowerCase().endsWith(".csv")) {
+          const buf = await file.arrayBuffer();
+          let text = "";
+          try {
+            text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
+          } catch (_) {
+            try {
+              text = new TextDecoder("windows-1254").decode(buf);
+            } catch (__) {
+              text = new TextDecoder("utf-8").decode(buf);
+            }
+          }
+          text = text.replace(/^\uFEFF/, "");
+          const firstLine = text.split(/\r?\n/)[0] || "";
+          const semiCount = (firstLine.match(/;/g) || []).length;
+          const commaCount = (firstLine.match(/,/g) || []).length;
+          const tabCount = (firstLine.match(/\t/g) || []).length;
+          const fs = tabCount > semiCount && tabCount > commaCount ? "\t" : (semiCount > commaCount ? ";" : ",");
+          wb = XLSX.read(text, { type: "string", raw: true, FS: fs });
+        } else {
+          const buf = await file.arrayBuffer();
+          wb = XLSX.read(buf, { type: "array" });
+        }
+
+        const wsName = wb.SheetNames[0];
+        const ws = wb.Sheets[wsName];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: "", raw: true });
+
+        if (!rows || rows.length === 0) {
+          hideProgress();
+          showToast("Dosyada veri bulunamadı.", true);
+          return;
+        }
+
+        const keys = Object.keys(rows[0]);
+        const kTasnif = findHeaderKey(keys, ["tasnif no", "tasnif"], ["tasnif", "malzeme/"]);
+        const kIsim = findHeaderKey(keys, ["sistem adi", "malzeme adi", "malzeme kisa metni"], ["kisa met", "sistem adi", "malzeme adi"]);
+        const kIsci = findHeaderKey(keys, ["isci dili"], ["isci"]);
+        const kSistem = findHeaderKey(keys, ["sistem sayisi", "tahditsiz"], ["tahditsiz", "sistem sayisi", "sistem stok"]);
+        const kBirim = findHeaderKey(keys, ["birim", "temel olcu birimi"], ["birim"]);
+        const kFiziki = findHeaderKey(keys, ["fiziki sayisi", "fiziki sayi", "fiziki"], ["fiziki"]);
+        const kAdres = findHeaderKey(keys, ["raf adresi", "adres", "raf"], ["raf", "adres"]);
+        const kBolge = findHeaderKey(keys, ["depo bolgesi", "bolge"], ["bolge"]);
+        const kNot = findHeaderKey(keys, ["not aciklama", "not", "aciklama"], ["not", "aciklama"]);
+        const kFoto = findHeaderKey(keys, ["foto url", "fotograf url"], ["foto url"]);
+
+        if (!kTasnif || !kIsim) {
+          hideProgress();
+          showToast("Sütun başlıkları tanınamadı (Tasnif No / Malzeme Adı gerekli).", true);
+          return;
+        }
+
+        // Mevcut kayıtları eşleştirme için tasnif_no + sıra indeksine göre grupla
+        const existingByTasnif = new Map();
+        for (const item of allItems) {
+          const tKey = String(item.tasnif_no || "").trim();
+          if (!existingByTasnif.has(tKey)) existingByTasnif.set(tKey, []);
+          existingByTasnif.get(tKey).push(item);
+        }
+
+        const seenCountByTasnif = new Map();
+        const toCreate = [];
+        const toUpdate = [];
+
+        for (const r of rows) {
+          const tasnif = String(r[kTasnif] || "").trim().replace(/^'+|'+$/g, "");
+          if (!tasnif) continue;
+
+          const isim = String(r[kIsim] || "").trim().replace(/^'+|'+$/g, "").replace(/\s+/g, " ");
+          const isciDili = kIsci ? String(r[kIsci] || "").trim() : "";
+          const sistemSayisi = kSistem ? parseNum(r[kSistem]) : 0;
+          const fizikiSayisi = kFiziki ? parseNum(r[kFiziki]) : sistemSayisi;
+          const birim = kBirim ? normalizeBirim(r[kBirim]) : "ADT";
+          const raf = kAdres ? String(r[kAdres] || "").replace(/\r?\n/g, " / ").trim() : "";
+          const rawBolge = kBolge ? String(r[kBolge] || "").trim() : "";
+          const rawNot = kNot ? String(r[kNot] || "").replace(/\r?\n/g, " ").trim() : "";
+          const fotoUrl = kFoto ? String(r[kFoto] || "").trim() : "";
+
+          let depoBolgesi = rawBolge;
+          let notAciklama = rawNot;
+          if (!depoBolgesi && rawNot) {
+            const normNot = normalizeTR(rawNot);
+            if (normNot.includes("ic ambar")) {
+              depoBolgesi = "İç Ambar";
+              notAciklama = rawNot.replace(/iç\s*ambar|ic\s*ambar/gi, "").replace(/^[-,\s]+|[-,\s]+$/g, "").trim();
+            } else if (normNot.includes("dis ambar")) {
+              depoBolgesi = "Dış Ambar";
+              notAciklama = rawNot.replace(/dış\s*ambar|dis\s*ambar/gi, "").replace(/^[-,\s]+|[-,\s]+$/g, "").trim();
+            }
+          }
+
+          // Çift tasnif no'lu satırları koru (ör. 47.02.001.0003)
+          const idx = seenCountByTasnif.get(tasnif) || 0;
+          seenCountByTasnif.set(tasnif, idx + 1);
+
+          const group = existingByTasnif.get(tasnif) || [];
+          const matchedExisting = group[idx];
+
+          if (matchedExisting && !matchedExisting.is_sample) {
+            // Mevcut kayıtta YALNIZCA sistem sayısını güncelle (fotoğraf, işçi dili, fiziki sayı korunur)
+            toUpdate.push({ id: matchedExisting.id, sistem_sayisi: sistemSayisi });
+          } else {
+            toCreate.push({
+              tasnif_no: tasnif,
+              sistem_adi: isim,
+              isci_dili: isciDili,
+              sistem_sayisi: sistemSayisi,
+              fiziki_sayisi: fizikiSayisi,
+              birim,
+              raf_adresi: raf,
+              depo_bolgesi: depoBolgesi,
+              not_aciklama: notAciklama,
+              foto_url: fotoUrl,
+              is_sample: false,
+              updated_at: Date.now()
+            });
+          }
+        }
+
+        const sampleIds = allItems.filter((x) => x.is_sample).map((x) => x.id);
+
+        if (backendMode === "supabase") {
+          const totalOps = toCreate.length + toUpdate.length;
+          let doneOps = 0;
+
+          for (let i = 0; i < toUpdate.length; i += 20) {
+            const chunk = toUpdate.slice(i, i + 20);
+            await Promise.all(
+              chunk.map((u) =>
+                supabaseClient.from(SUPABASE_TABLE).update({ sistem_sayisi: u.sistem_sayisi }).eq("id", u.id)
+              )
+            );
+            doneOps += chunk.length;
+            showProgress("Sistem Sayıları Güncelleniyor...", `${doneOps} / ${totalOps}`, (doneOps / Math.max(1, totalOps)) * 100);
+          }
+
+          for (let i = 0; i < toCreate.length; i += 200) {
+            const chunk = toCreate.slice(i, i + 200).map(toSupabaseRow);
+            const { error } = await supabaseClient.from(SUPABASE_TABLE).insert(chunk);
+            if (error) throw error;
+            doneOps += chunk.length;
+            showProgress("Supabase'e Aktarılıyor...", `${doneOps} / ${totalOps}`, (doneOps / Math.max(1, totalOps)) * 100);
+          }
+
+          allItems = (await fetchAllSupabaseRows()).map((r) => ({ ...r, is_sample: false }));
+          hideProgress();
+          render();
+          showToast(`Tamamlandı! ${toCreate.length} yeni eklendi, ${toUpdate.length} sistem stoğu güncellendi.`);
+          return;
+        }
+
+        if (backendMode === "local" || backendMode === "memory") {
+          let nextItems = allItems.filter((x) => !x.is_sample);
+          for (const u of toUpdate) {
+            const it = nextItems.find((x) => String(x.id) === String(u.id));
+            if (it) it.sistem_sayisi = u.sistem_sayisi;
+          }
+          const createdWithIds = toCreate.map((item, i) => ({
+            id: "loc_xl_" + Date.now() + "_" + i,
+            ...item
+          }));
+          nextItems = nextItems.concat(createdWithIds);
+          if (backendMode === "local") {
+            showProgress("Cihaz Hafızasına Kaydediliyor...", `${nextItems.length} kayıt`, 80);
+            await idbClear();
+            await idbPutMany(nextItems);
+          }
+          allItems = nextItems;
+          hideProgress();
+          render();
+          showToast(`${toCreate.length} yeni eklendi, ${toUpdate.length} sistem stoğu güncellendi.`);
+          return;
+        }
+
+        // Firebase önizleme modu
+        const totalOps = sampleIds.length + toCreate.length + toUpdate.length;
+        let doneOps = 0;
+        const CHUNK = 400;
+
+        for (let i = 0; i < sampleIds.length; i += CHUNK) {
+          const batch = fbFns.writeBatch(fbDb);
+          sampleIds.slice(i, i + CHUNK).forEach((sid) => batch.delete(fbFns.doc(fbColRef, sid)));
+          await batch.commit();
+          doneOps += Math.min(CHUNK, sampleIds.length - i);
+          showProgress("Örnek Kayıtlar Temizleniyor...", `${doneOps} / ${totalOps}`, (doneOps / Math.max(1, totalOps)) * 100);
+        }
+
+        for (let i = 0; i < toUpdate.length; i += CHUNK) {
+          const batch = fbFns.writeBatch(fbDb);
+          toUpdate.slice(i, i + CHUNK).forEach((u) =>
+            batch.update(fbFns.doc(fbColRef, u.id), { sistem_sayisi: u.sistem_sayisi, updated_at: Date.now() })
+          );
+          await batch.commit();
+          doneOps += Math.min(CHUNK, toUpdate.length - i);
+          showProgress("Sistem Sayıları Güncelleniyor...", `${doneOps} / ${totalOps}`, (doneOps / Math.max(1, totalOps)) * 100);
+        }
+
+        for (let i = 0; i < toCreate.length; i += CHUNK) {
+          const batch = fbFns.writeBatch(fbDb);
+          toCreate.slice(i, i + CHUNK).forEach((item) => batch.set(fbFns.doc(fbColRef), item));
+          await batch.commit();
+          doneOps += Math.min(CHUNK, toCreate.length - i);
+          showProgress("Yeni Malzemeler Aktarılıyor...", `${doneOps} / ${totalOps}`, (doneOps / Math.max(1, totalOps)) * 100);
+        }
+
+        hideProgress();
+        showToast(`Tamamlandı! ${toCreate.length} yeni kayıt eklendi, ${toUpdate.length} sistem stoğu güncellendi.`);
+      } catch (err) {
+        console.error(err);
+        hideProgress();
+        showToast("Dosya yüklenirken hata oluştu: " + err.message, true);
+      } finally {
+        els.excelFileInput.value = "";
+      }
+    }
+
+    // Excel olarak dışa aktar
+    function exportToExcel() {
+      if (typeof XLSX === "undefined") {
+        showToast("Excel kütüphanesi yüklenemedi.", true);
+        return;
+      }
+      if (allItems.length === 0) {
+        showToast("Dışa aktarılacak kayıt yok.", true);
+        return;
+      }
+      try {
+        const exportRows = allItems.map((item) => {
+          const sis = parseNum(item.sistem_sayisi);
+          const fiz = parseNum(item.fiziki_sayisi);
+          const fotoRaw = String(item.foto_url || "");
+          // Excel hücre sınırı (32.767 karakter) taşmaması için base64 yerine özet metin yaz
+          const fotoVal = fotoRaw.startsWith("data:") ? "Cihazda Fotoğraf Var" : fotoRaw;
+          return {
+            tasnif_no: String(item.tasnif_no || ""),
+            sistem_adi: String(item.sistem_adi || ""),
+            isci_dili: String(item.isci_dili || ""),
+            sistem_sayisi: sis,
+            fiziki_sayisi: fiz,
+            fark: Math.round((fiz - sis) * 1000) / 1000,
+            birim: normalizeBirim(item.birim),
+            raf_adresi: String(item.raf_adresi || ""),
+            depo_bolgesi: String(item.depo_bolgesi || ""),
+            not_aciklama: String(item.not_aciklama || ""),
+            foto_url: fotoVal
+          };
+        });
+
+        const ws = XLSX.utils.json_to_sheet(exportRows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Depo Sayim");
+        const today = new Date().toISOString().slice(0, 10);
+        XLSX.writeFile(wb, `sivas_depo_sayim_${today}.xlsx`);
+        showToast(`${exportRows.length} kayıt Excel olarak indirildi.`);
+      } catch (err) {
+        console.error(err);
+        showToast("Excel oluşturulamadı: " + err.message, true);
+      }
+    }
+
+    // Fotoğraf işleme (Supabase Storage yükleme destekli)
+    async function handlePhotoSelected(file) {
+      if (!file || !activePhotoItemId) return;
+      const targetId = activePhotoItemId;
+      try {
+        showToast("Fotoğraf sıkıştırılıp yükleniyor...");
+        const { dataUrl, blob } = await compressImage(file);
+        let finalUrl = dataUrl;
+
+        if (backendMode === "supabase" && blob) {
+          const path = `malzeme_${targetId}_${Date.now()}.jpg`;
+          const { error: upErr } = await supabaseClient.storage
+            .from(SUPABASE_BUCKET)
+            .upload(path, blob, { contentType: "image/jpeg", upsert: true });
+          if (!upErr) {
+            const { data: pubData } = supabaseClient.storage.from(SUPABASE_BUCKET).getPublicUrl(path);
+            if (pubData && pubData.publicUrl) finalUrl = pubData.publicUrl;
+          } else {
+            console.warn("Storage yükleme başarısız, base64 kaydediliyor:", upErr.message);
+          }
+        }
+
+        await updateItem(targetId, { foto_url: finalUrl });
+        showToast("Fotoğraf kaydedildi.");
+      } catch (err) {
+        console.error(err);
+        showToast("Fotoğraf kaydedilemedi.", true);
+      } finally {
+        els.cameraInput.value = "";
+        els.galleryInput.value = "";
+        activePhotoItemId = null;
+      }
+    }
+
+    // Ekle / Düzenle Modalı Yönetimi
+    function openAddModal() {
+      els.itemForm.reset();
+      document.getElementById("editId").value = "";
+      document.getElementById("editBirim").value = "ADT";
+      document.getElementById("editSistemSayisi").value = "0";
+      document.getElementById("editFizikiSayisi").value = "0";
+      els.modalTitle.textContent = "Yeni Malzeme Ekle";
+      els.btnDeleteItem.classList.add("hidden");
+      els.itemModal.classList.remove("hidden");
+      setTimeout(() => document.getElementById("editTasnif").focus(), 100);
+    }
+
+    function openEditModal(item, focusFieldId = null) {
+      document.getElementById("editId").value = String(item.id);
+      document.getElementById("editTasnif").value = item.tasnif_no || "";
+      document.getElementById("editSistemAdi").value = item.sistem_adi || "";
+      document.getElementById("editIsciDili").value = item.isci_dili || "";
+      document.getElementById("editSistemSayisi").value = String(parseNum(item.sistem_sayisi));
+      document.getElementById("editFizikiSayisi").value = String(parseNum(item.fiziki_sayisi));
+      document.getElementById("editBirim").value = normalizeBirim(item.birim);
+      document.getElementById("editRafAdresi").value = item.raf_adresi || "";
+      document.getElementById("editDepoBolgesi").value = item.depo_bolgesi || "";
+      document.getElementById("editNotAciklama").value = item.not_aciklama || "";
+      els.modalTitle.textContent = "Malzeme Düzenle";
+      els.btnDeleteItem.classList.remove("hidden");
+      els.itemModal.classList.remove("hidden");
+      if (focusFieldId) {
+        setTimeout(() => {
+          const el = document.getElementById(focusFieldId);
+          if (el) { el.focus(); el.select?.(); }
+        }, 120);
+      }
+    }
+
+    function closeEditModal() {
+      els.itemModal.classList.add("hidden");
+    }
+
+    // Ayarlar Modalı
+    function openSettingsModal() {
+      const saved = getSavedSupabaseConfig();
+      if (saved) {
+        els.cfgSupabaseUrl.value = saved.url;
+        els.cfgSupabaseKey.value = saved.key;
+      }
+      updateSyncBadge();
+      els.settingsModal.classList.remove("hidden");
+    }
+
+    // --- OLAY DİNLEYİCİLERİ ---
+
+    // Arama
+    els.searchInput.addEventListener("input", (e) => {
+      const val = e.target.value;
+      els.btnClearSearch.classList.toggle("hidden", !val);
+      if (searchTimer) clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        searchQuery = val;
+        visibleCount = PAGE_SIZE;
+        render();
+      }, 80);
+    });
+
+    els.btnClearSearch.addEventListener("click", () => {
+      els.searchInput.value = "";
+      searchQuery = "";
+      els.btnClearSearch.classList.add("hidden");
+      visibleCount = PAGE_SIZE;
+      render();
+      els.searchInput.focus();
+    });
+
+    // Sıralama ve Filtre
+    els.sortSelect.addEventListener("change", (e) => {
+      sortBy = e.target.value;
+      visibleCount = PAGE_SIZE;
+      render();
+    });
+
+    els.filterContainer.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-filter]");
+      if (!btn) return;
+      activeFilter = btn.dataset.filter;
+      visibleCount = PAGE_SIZE;
+      render();
+    });
+
+    els.btnResetFilters.addEventListener("click", () => {
+      activeFilter = "all";
+      searchQuery = "";
+      els.searchInput.value = "";
+      els.btnClearSearch.classList.add("hidden");
+      visibleCount = PAGE_SIZE;
+      render();
+    });
+
+    els.btnLoadMore.addEventListener("click", () => {
+      visibleCount += PAGE_SIZE;
+      render();
+    });
+
+    // Dosya yükleme ve indirme tetikleyicileri
+    ["btnDesktopExcelUpload", "btnBannerUpload", "navUpload"].forEach((id) => {
+      document.getElementById(id)?.addEventListener("click", () => els.excelFileInput.click());
+    });
+    ["btnDesktopExport", "navExport"].forEach((id) => {
+      document.getElementById(id)?.addEventListener("click", exportToExcel);
+    });
+    ["btnDesktopAdd", "btnHeaderAddMobile", "navAdd"].forEach((id) => {
+      document.getElementById(id)?.addEventListener("click", openAddModal);
+    });
+
+    els.excelFileInput.addEventListener("change", (e) => handleExcelUpload(e.target.files?.[0]));
+    els.cameraInput.addEventListener("change", (e) => handlePhotoSelected(e.target.files?.[0]));
+    els.galleryInput.addEventListener("change", (e) => handlePhotoSelected(e.target.files?.[0]));
+
+    // Kart içi tıklama delegasyonu
+    els.cardsGrid.addEventListener("click", async (e) => {
+      const target = e.target.closest("[data-action]");
+      if (!target) return;
+      const action = target.dataset.action;
+      const id = target.dataset.id;
+      const item = allItems.find((x) => String(x.id) === String(id));
+      if (!item) return;
+
+      if (action === "inc" || action === "dec") {
+        const cur = Number(item.fiziki_sayisi) || 0;
+        const next = Math.max(0, Math.round((cur + (action === "inc" ? 1 : -1)) * 1000) / 1000);
+        await updateItem(item.id, { fiziki_sayisi: next });
+      } else if (action === "edit") {
+        openEditModal(item);
+      } else if (action === "edit-count") {
+        openEditModal(item, "editFizikiSayisi");
+      } else if (action === "camera") {
+        activePhotoItemId = item.id;
+        els.cameraInput.click();
+      } else if (action === "gallery") {
+        activePhotoItemId = item.id;
+        els.galleryInput.click();
+      } else if (action === "remove-photo") {
+        openConfirm("Fotoğrafı Sil", "Bu malzemeye ait fotoğraf kaldırılacak.", async () => {
+          await updateItem(item.id, { foto_url: "" });
+          showToast("Fotoğraf silindi.");
+        });
+      } else if (action === "lightbox") {
+        if (!isSafeImageUrl(item.foto_url)) return;
+        els.lightboxImg.src = item.foto_url;
+        els.lightboxCaption.textContent = `${item.tasnif_no} — ${item.sistem_adi}`;
+        els.lightbox.classList.remove("hidden");
+      }
+    });
+
+    // Alt gezinti Ara & Ayarlar
+    document.getElementById("navSearch")?.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      setTimeout(() => els.searchInput.focus(), 200);
+    });
+    ["btnDesktopSettings", "btnHeaderSettingsMobile", "navSettings", "syncStatus"].forEach((id) => {
+      document.getElementById(id)?.addEventListener("click", openSettingsModal);
+    });
+
+    // Ayarlar modalı olayları
+    document.getElementById("btnCloseSettings").addEventListener("click", () => els.settingsModal.classList.add("hidden"));
+    els.settingsModal.addEventListener("click", (e) => {
+      if (e.target === els.settingsModal) els.settingsModal.classList.add("hidden");
+    });
+
+    document.getElementById("btnConnectSupabase").addEventListener("click", async () => {
+      const url = els.cfgSupabaseUrl.value.trim();
+      const key = els.cfgSupabaseKey.value.trim();
+      if (!url || !key) {
+        showToast("Lütfen Project URL ve Anon Key girin.", true);
+        return;
+      }
+      try {
+        showProgress("Supabase'e Bağlanılıyor...", url, 40);
+        await startSupabase(url, key);
+        localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify({ url, key }));
+        hideProgress();
+        els.settingsModal.classList.add("hidden");
+        showToast(`Supabase bağlandı! (${allItems.length} kayıt)`);
+      } catch (err) {
+        hideProgress();
+        showToast("Bağlantı hatası: " + err.message, true);
+      }
+    });
+
+    document.getElementById("btnSwitchLocal").addEventListener("click", async () => {
+      try { localStorage.removeItem(SUPABASE_CFG_KEY); } catch (_) {}
+      if (supabaseChannel && supabaseClient) {
+        try { await supabaseClient.removeChannel(supabaseChannel); } catch (_) {}
+        supabaseChannel = null;
+      }
+      await startLocalMode();
+      els.settingsModal.classList.add("hidden");
+      showToast("Yerel cihaz hafızasına geçildi.");
+    });
+
+    els.btnPushToSupabase.addEventListener("click", async () => {
+      if (backendMode !== "supabase") {
+        showToast("Önce Supabase bağlantısını kurun.", true);
+        return;
+      }
+      let localRows = [];
+      try { localRows = (await idbGetAll()).filter((x) => !x.is_sample); } catch (_) {}
+      if (localRows.length === 0) {
+        showToast("Cihaz hafızasında aktarılacak veri yok.", true);
+        return;
+      }
+      openConfirm(
+        "Supabase'e Toplu Aktarım",
+        `Cihazınızdaki ${localRows.length} kayıt Supabase tablosuna eklenecek. Tablo zaten doluysa mükerrer kayıt oluşabilir.`,
+        async () => {
+          try {
+            showProgress("Aktarılıyor...", `0 / ${localRows.length}`, 5);
+            for (let i = 0; i < localRows.length; i += 200) {
+              const chunk = localRows.slice(i, i + 200).map(toSupabaseRow);
+              const { error } = await supabaseClient.from(SUPABASE_TABLE).insert(chunk);
+              if (error) throw error;
+              const done = Math.min(i + 200, localRows.length);
+              showProgress("Aktarılıyor...", `${done} / ${localRows.length}`, (done / localRows.length) * 100);
+            }
+            allItems = (await fetchAllSupabaseRows()).map((r) => ({ ...r, is_sample: false }));
+            hideProgress();
+            render();
+            els.settingsModal.classList.add("hidden");
+            showToast(`${localRows.length} kayıt Supabase'e aktarıldı.`);
+          } catch (err) {
+            hideProgress();
+            showToast("Aktarım hatası: " + err.message, true);
+          }
+        }
+      );
+    });
+
+    els.btnClearLocalData.addEventListener("click", () => {
+      openConfirm("Cihaz Hafızasını Sıfırla", "Sadece bu telefondaki yerel kayıtlar silinip örnek veriler geri yüklenecek.", async () => {
+        try {
+          await idbClear();
+          if (backendMode === "local") await startLocalMode();
+          els.settingsModal.classList.add("hidden");
+          showToast("Cihaz hafızası sıfırlandı.");
+        } catch (err) {
+          showToast("Sıfırlanamadı: " + err.message, true);
+        }
+      });
+    });
+
+    // Malzeme modalı olayları
+    document.getElementById("btnCloseModal").addEventListener("click", closeEditModal);
+    document.getElementById("btnCancelModal").addEventListener("click", closeEditModal);
+    els.itemModal.addEventListener("click", (e) => {
+      if (e.target === els.itemModal) closeEditModal();
+    });
+
+    els.itemForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("editId").value;
+      const tasnif_no = document.getElementById("editTasnif").value.trim();
+      const sistem_adi = document.getElementById("editSistemAdi").value.trim();
+      if (!tasnif_no || !sistem_adi) {
+        showToast("Tasnif No ve Sistem Adı zorunludur.", true);
+        return;
+      }
+
+      const payload = {
+        tasnif_no,
+        sistem_adi,
+        isci_dili: document.getElementById("editIsciDili").value.trim(),
+        sistem_sayisi: parseNum(document.getElementById("editSistemSayisi").value),
+        fiziki_sayisi: parseNum(document.getElementById("editFizikiSayisi").value),
+        birim: normalizeBirim(document.getElementById("editBirim").value),
+        raf_adresi: document.getElementById("editRafAdresi").value.trim(),
+        depo_bolgesi: document.getElementById("editDepoBolgesi").value.trim(),
+        not_aciklama: document.getElementById("editNotAciklama").value.trim()
+      };
+
+      if (id) {
+        const existing = allItems.find((x) => String(x.id) === String(id));
+        await updateItem(existing ? existing.id : id, payload);
+        showToast("Değişiklikler kaydedildi.");
+      } else {
+        await saveNewItem({ ...payload, foto_url: "" });
+      }
+      closeEditModal();
+    });
+
+    els.btnDeleteItem.addEventListener("click", () => {
+      const id = document.getElementById("editId").value;
+      if (!id) return;
+      const existing = allItems.find((x) => String(x.id) === String(id));
+      openConfirm("Malzemeyi Sil", "Bu malzeme kaydı kalıcı olarak silinecek.", async () => {
+        await removeItem(existing ? existing.id : id);
+        closeEditModal();
+      });
+    });
+
+    // Lightbox & Onay penceresi olayları
+    document.getElementById("btnCloseLightbox").addEventListener("click", () => els.lightbox.classList.add("hidden"));
+    els.lightbox.addEventListener("click", (e) => {
+      if (e.target === els.lightbox) els.lightbox.classList.add("hidden");
+    });
+
+    document.getElementById("btnConfirmCancel").addEventListener("click", closeConfirm);
+    els.confirmModal.addEventListener("click", (e) => {
+      if (e.target === els.confirmModal) closeConfirm();
+    });
+    document.getElementById("btnConfirmOk").addEventListener("click", async () => {
+      const fn = confirmCallback;
+      closeConfirm();
+      if (fn) await fn();
+    });
+
+    // ESC tuşu ile açık pencereleri kapat
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      els.lightbox.classList.add("hidden");
+      closeConfirm();
+      closeEditModal();
+      els.settingsModal.classList.add("hidden");
+    });
+
+    // Uygulamayı başlat
+    window.addEventListener("load", () => {
+      initBackend();
+    });
+  </script>
+</body>
+</html>
