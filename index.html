@@ -322,7 +322,7 @@
             <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
             </svg>
-            <input id="searchInput" type="search" placeholder="Tasnif no, malzeme, işçi dili, raf veya not ara..."
+            <input id="searchInput" type="search" placeholder="Tasnif no, malzeme, işçi dili, raf, not veya makine no ara..."
               class="w-full h-10 pl-10 pr-9 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm focus:ring-2 focus:ring-depot-600 dark:focus:ring-sky-500 focus:outline-none" />
             <button id="btnClearSearch" type="button" aria-label="Aramayı temizle"
               class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-700 dark:hover:text-white flex items-center justify-center text-sm font-bold">
@@ -375,6 +375,7 @@
             <button type="button" data-status-filter="surplus" class="px-3 py-1.5 rounded-full text-xs font-semibold transition border">Fazla (Sarı)</button>
             <button type="button" data-status-filter="deficit" class="px-3 py-1.5 rounded-full text-xs font-semibold transition border">Eksik (Kırmızı)</button>
             <button type="button" data-status-filter="photo" class="px-3 py-1.5 rounded-full text-xs font-semibold transition border">Fotoğraflı</button>
+            <button id="btnMachineFilter" type="button" data-status-filter="machine" class="px-3 py-1.5 rounded-full text-xs font-semibold transition border">Makine Notlu</button>
             <button id="btnZeroFilter" type="button" data-status-filter="zero" class="px-3 py-1.5 rounded-full text-xs font-semibold transition border">Biten (0/0)</button>
           </div>
           <p id="resultInfo" class="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">0 sonuç</p>
@@ -424,6 +425,7 @@
                 <th class="px-3 py-2.5 text-center border-r border-white/10 whitespace-nowrap">Fiziki Sayım</th>
                 <th class="px-3 py-2.5 text-center border-r border-white/10">Fark</th>
                 <th class="px-3 py-2.5 border-r border-white/10 whitespace-nowrap">Depo / Raf</th>
+                <th class="px-3 py-2.5 border-r border-white/10 whitespace-nowrap">Makine No</th>
                 <th class="px-2 py-2.5 text-center">İşlem</th>
               </tr>
             </thead>
@@ -508,19 +510,23 @@
           </div>
         </div>
 
-        <!-- Hızlı Malzeme Çıkışı -->
-        <div id="quickIssueWrap" class="hidden rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 p-3 flex flex-wrap items-center justify-between gap-2">
+        <!-- Hızlı Malzeme Çıkışı + Makine No -->
+        <div id="quickIssueWrap" class="hidden rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 p-3 space-y-2.5">
           <div>
             <p class="text-xs font-bold text-amber-900 dark:text-amber-300">Hızlı Malzeme Çıkışı</p>
             <p class="text-[11px] text-amber-800/80 dark:text-amber-400/80">Hem Tahditsiz hem Fiziki sayıdan birlikte düşer (0 altına inmez).</p>
           </div>
-          <div class="flex items-center gap-1.5">
-            <input id="quickIssueQty" type="number" step="any" min="0.001" value="1"
-              class="w-20 h-9 px-2 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 text-center text-sm font-bold tabular-nums focus:outline-none" />
-            <button id="btnQuickIssue" type="button"
-              class="h-9 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition">
-              Çıkış Düş
-            </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="quickIssueMachine" type="text" placeholder="Makine No (ör. 24255)"
+              class="flex-1 min-w-[140px] h-9 px-3 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 text-xs font-semibold placeholder:font-normal focus:ring-2 focus:ring-amber-400 focus:outline-none" />
+            <div class="flex items-center gap-1.5 ml-auto">
+              <input id="quickIssueQty" type="number" step="any" min="0.001" value="1"
+                class="w-16 h-9 px-2 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 text-center text-sm font-bold tabular-nums focus:outline-none" />
+              <button id="btnQuickIssue" type="button"
+                class="h-9 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition whitespace-nowrap">
+                Çıkış Düş
+              </button>
+            </div>
           </div>
         </div>
 
@@ -542,10 +548,25 @@
           </div>
         </div>
 
+        <!-- Not / Açıklama -->
         <div>
           <label for="fNote" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Not / Açıklama</label>
           <textarea id="fNote" rows="2" placeholder="Sayım veya malzeme notu..."
             class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm focus:ring-2 focus:ring-depot-600 focus:outline-none resize-none"></textarea>
+        </div>
+
+        <!-- Makine No (Çıkış Bekleyen) -->
+        <div class="space-y-1">
+          <label for="fMakineNo" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Makine No (Çıkış Bekleyen)</label>
+          <div class="flex items-center gap-2">
+            <input id="fMakineNo" type="text" placeholder="ör. 24255 (1), 22015 (2)"
+              class="flex-1 h-10 px-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/70 text-xs sm:text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+            <button id="btnClearMakineNo" type="button"
+              class="h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold transition shrink-0">
+              Temizle
+            </button>
+          </div>
+          <p id="fMakineDbHint" class="hidden text-[11px] font-medium"></p>
         </div>
 
         <!-- Fotoğraf Alanı -->
@@ -614,7 +635,7 @@
 
         <!-- Ekip Yetki Kısıtlama Bilgisi -->
         <div id="sNonAdminBox" class="rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/60 p-3.5 space-y-1.5 text-slate-700 dark:text-slate-200 leading-relaxed">
-          <p><strong>Yetki Kısıtlaması:</strong> Fotoğraf çekme/ekleme, sayım, düzenleme ve yeni malzeme kaydı açıktır; yalnızca <strong>silme</strong> ve tüm listeyi temizleme işlemleri Yönetici hesabına aittir.</p>
+          <p><strong>Yetki Kısıtlaması:</strong> Fotoğraf çekme/ekleme, sayım, makine notu ekleme, düzenleme ve yeni malzeme kaydı açıktır; yalnızca <strong>silme</strong> ve tüm listeyi temizleme işlemleri Yönetici hesabına aittir.</p>
           <p><strong>PC Excel Eşitleme:</strong> Bilgisayarınızdaki <span class="font-mono">güncel depo kky.XLSX</span> dosyasını doğrudan güncellemek için <span class="font-mono">supabase_excel_esitle.py</span> dosyasını yalnızca kendi bilgisayarınızda çalıştırın (asla GitHub'a yüklemeyin).</p>
         </div>
 
@@ -711,11 +732,22 @@
     </div>
   </div>
 
-  <!-- ===================== ÖZEL ONAY MODALI ===================== -->
+  <!-- ===================== ÖZEL ONAY MODALI (STOK DÜŞERKEN MAKİNE NO SORAR) ===================== -->
   <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4">
       <h3 id="confirmTitle" class="text-base font-extrabold text-slate-900 dark:text-white">Onay</h3>
       <p id="confirmMessage" class="text-xs leading-relaxed text-slate-600 dark:text-slate-300"></p>
+
+      <!-- Stok düşme işlemlerinde açılan isteğe bağlı Makine No girişi -->
+      <div id="confirmMachineWrap" class="hidden rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 p-3 space-y-1.5">
+        <label for="confirmMachineInput" class="block text-xs font-bold text-indigo-900 dark:text-indigo-200">
+          Makine No <span class="font-normal opacity-80">(isteğe bağlı)</span>
+        </label>
+        <input id="confirmMachineInput" type="text" autocomplete="off" placeholder="ör. 24255, 22015..."
+          class="w-full h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-sm font-semibold text-slate-900 dark:text-white placeholder:font-normal placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        <p id="confirmMachineHint" class="text-[11px] leading-snug text-indigo-800/90 dark:text-indigo-300/90"></p>
+      </div>
+
       <div class="flex items-center justify-end gap-2">
         <button id="btnConfirmCancel" type="button" class="h-9 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold">Vazgeç</button>
         <button id="btnConfirmOk" type="button" class="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Onayla</button>
@@ -798,7 +830,8 @@
 alter table public.malzemeler
   add column if not exists isci_adi text default '',
   add column if not exists birim text default 'AD',
-  add column if not exists foto_data text default '';
+  add column if not exists foto_data text default '',
+  add column if not exists makine_no text default '';
 
 -- 2) Yönetici tablosu (Silme yetkisini sınırlar)
 create table if not exists public.depo_admins (
@@ -893,6 +926,7 @@ end $$;`;
     let failedLoginAttempts = 0;
     let loginCooldownTimer = null;
     let confirmResolver = null;
+    let confirmAskMachine = false;
     const inlineTimers = new Map();
     let pollTimer = null;
     let realtimeClient = null;
@@ -910,14 +944,14 @@ end $$;`;
         "btnRefresh", "btnTheme", "btnOpenSettings", "roleBadge", "btnLogout",
         "kpiTotal", "kpiEqual", "kpiSurplus", "kpiDeficit",
         "searchInput", "btnClearSearch", "regionFilter", "sortSelect",
-        "btnViewCards", "btnViewTable", "statusFilterBar", "btnZeroFilter", "resultInfo",
+        "btnViewCards", "btnViewTable", "statusFilterBar", "btnMachineFilter", "btnZeroFilter", "resultInfo",
         "loadingState", "zeroArchiveBar", "btnPurgeZeroItems", "emptyState", "emptyStateDesc",
         "cardsGrid", "tableWrap", "tableBody", "paginationBar", "btnLoadMore", "btnShowAll",
         "itemModal", "itemModalTitle", "btnCloseItemModal", "itemForm", "fItemId",
         "fTasnif", "fSystemName", "fWorkerName", "fUnit", "fSystemQty", "fPhysicalQty",
-        "fDiffPreview", "quickIssueWrap", "quickIssueQty", "btnQuickIssue",
-        "fRegion", "fRegionCustom", "fShelf", "fNote", "fPhotoInput",
-        "fPhotoPreviewWrap", "fPhotoPreview", "fPhotoDbHint", "btnRemovePhoto",
+        "fDiffPreview", "quickIssueWrap", "quickIssueMachine", "quickIssueQty", "btnQuickIssue",
+        "fRegion", "fRegionCustom", "fShelf", "fNote", "fMakineNo", "btnClearMakineNo", "fMakineDbHint",
+        "fPhotoInput", "fPhotoPreviewWrap", "fPhotoPreview", "fPhotoDbHint", "btnRemovePhoto",
         "btnDeleteItem", "btnCancelItemModal", "btnSaveItem",
         "settingsModal", "btnCloseSettings", "sUserEmail", "sUserRoleBadge",
         "sServerUrl", "sRecordCount", "sSchemaStatus", "sAdminNotice", "sNonAdminBox",
@@ -927,7 +961,8 @@ end $$;`;
         "clearAllModal", "btnCloseClearAll", "clearAllCountText", "clearAllForm",
         "clearAllPassword", "clearAllConfirmWord", "clearAllError",
         "btnCancelClearAll", "btnConfirmClearAll",
-        "confirmModal", "confirmTitle", "confirmMessage", "btnConfirmCancel", "btnConfirmOk",
+        "confirmModal", "confirmTitle", "confirmMessage", "confirmMachineWrap",
+        "confirmMachineInput", "confirmMachineHint", "btnConfirmCancel", "btnConfirmOk",
         "photoZoomModal", "btnClosePhotoZoom", "photoZoomImg",
         "progressOverlay", "progressTitle", "progressBar", "progressSub",
         "toastContainer",
@@ -1012,6 +1047,86 @@ end $$;`;
       return Math.abs(cleanNum(item.sistem_sayisi)) < 1e-9 && Math.abs(cleanNum(item.fiziki_sayisi)) < 1e-9;
     }
 
+    /**
+     * Makine No birleştirme yardımcısı:
+     * - Aynı makine numarası tekrar girilirse adetleri toplar: "24255 (1)" + "24255", 2 -> "24255 (3)"
+     * - Farklı makine girilirse yanına ekler: "24255 (1), 22015 (2)"
+     * - Giriş boş bırakılırsa mevcut kaydı korur.
+     */
+    function mergeMachineNo(existingStr, machineInput, qty) {
+      const prevRaw = String(existingStr || "").trim();
+      const inputRaw = String(machineInput || "").trim();
+      if (!inputRaw) return prevRaw;
+
+      const qtyVal = Math.max(0, cleanNum(qty));
+      const qtyPlain = String(qtyVal);
+
+      // Mevcut kayıtları ayrıştır
+      const entries = [];
+      if (prevRaw) {
+        for (const part of prevRaw.split(",")) {
+          const t = part.trim();
+          if (!t) continue;
+          const m = t.match(/^(.+?)\s*\(\s*(\d+(?:[.,]\d+)?)\s*\)\s*$/);
+          if (m) {
+            entries.push({
+              key: normTr(m[1]),
+              label: m[1].trim(),
+              qty: cleanNum(m[2]),
+              hasQty: true,
+            });
+          } else {
+            entries.push({
+              key: normTr(t),
+              label: t,
+              qty: null,
+              hasQty: false,
+            });
+          }
+        }
+      }
+
+      // Virgülle birden fazla giriş yapıldıysa her parçayı sırayla ekle
+      const parts = inputRaw.split(",").map((p) => p.trim()).filter(Boolean);
+      const isSinglePart = parts.length === 1;
+
+      for (const p of parts) {
+        const m = p.match(/^(.+?)\s*\(\s*(\d+(?:[.,]\d+)?)\s*\)\s*$/);
+        if (m) {
+          const base = m[1].trim();
+          const key = normTr(base);
+          const explicitQty = cleanNum(m[2]);
+          const found = entries.find((e) => e.hasQty && e.key === key);
+          if (found) {
+            found.qty = cleanNum(found.qty + explicitQty);
+          } else {
+            entries.push({ key, label: base, qty: explicitQty, hasQty: true });
+          }
+          continue;
+        }
+
+        const key = normTr(p);
+        if (isSinglePart && qtyVal > 0) {
+          const found = entries.find((e) => e.hasQty && e.key === key);
+          if (found) {
+            found.qty = cleanNum(found.qty + qtyVal);
+          } else {
+            entries.push({ key, label: p, qty: qtyVal, hasQty: true });
+          }
+        } else {
+          // Birden fazla makine adı virgülle yazıldıysa adet tahmin etmeden ekle
+          const alreadyPlain = entries.some((e) => !e.hasQty && e.key === key);
+          if (!alreadyPlain) {
+            entries.push({ key, label: p, qty: null, hasQty: false });
+          }
+        }
+      }
+
+      return entries
+        .map((e) => (e.hasQty ? `${e.label} (${String(cleanNum(e.qty))})` : e.label))
+        .join(", ");
+    }
+
     function resolveEmail(rawId) {
       const clean = String(rawId || "").trim().toLowerCase();
       if (!clean) return "";
@@ -1065,32 +1180,61 @@ end $$;`;
         el.style.opacity = "0";
         el.style.transition = "opacity 0.2s ease";
         setTimeout(() => el.remove(), 220);
-      }, isError ? 4200 : 2800);
+      }, isError ? 4200 : 3200);
     }
 
-    function openConfirm(title, message, okLabel = "Onayla", cancelLabel = "Vazgeç", tone = "danger") {
+    /**
+     * Özel onay penceresi:
+     * - opts.askMachine verilmezse boolean (true/false) döndürür.
+     * - opts.askMachine === true ise { ok: boolean, machineNo: string } döndürür.
+     */
+    function openConfirm(title, message, okLabel = "Onayla", cancelLabel = "Vazgeç", tone = "danger", opts = null) {
       return new Promise((resolve) => {
         confirmResolver = resolve;
+        confirmAskMachine = Boolean(opts && opts.askMachine);
         els.confirmTitle.textContent = title;
         els.confirmMessage.textContent = message;
         els.btnConfirmOk.textContent = okLabel;
         els.btnConfirmCancel.textContent = cancelLabel;
+
         const okToneCls = {
           danger: "h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition",
           warning: "h-9 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition",
           primary: "h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition",
         };
         els.btnConfirmOk.className = okToneCls[tone] || okToneCls.danger;
+
+        if (confirmAskMachine) {
+          els.confirmMachineWrap.classList.remove("hidden");
+          els.confirmMachineInput.value = String(opts.initialMachine || "");
+          const existingTxt = String(opts.existingMachine || "").trim();
+          const decQty = cleanNum(opts.decreaseQty || 0);
+          const previewPart = decQty > 0 ? `Yazarsanız "(${formatNum(decQty)})" adediyle kaydedilir.` : "";
+          els.confirmMachineHint.textContent = existingTxt
+            ? `Mevcut: ${existingTxt} • Boş bırakırsanız değişmez. ${previewPart}`
+            : `Boş bırakırsanız makine notu eklenmez. ${previewPart}`;
+          setTimeout(() => els.confirmMachineInput.focus(), 60);
+        } else {
+          els.confirmMachineWrap.classList.add("hidden");
+          els.confirmMachineInput.value = "";
+          els.confirmMachineHint.textContent = "";
+        }
+
         els.confirmModal.classList.remove("hidden");
       });
     }
 
     function closeConfirm(result) {
+      const ok = Boolean(result);
+      const askMachine = confirmAskMachine;
+      const typedMachine = askMachine ? els.confirmMachineInput.value.trim() : "";
+      confirmAskMachine = false;
       els.confirmModal.classList.add("hidden");
+      els.confirmMachineWrap.classList.add("hidden");
       if (confirmResolver) {
         const fn = confirmResolver;
         confirmResolver = null;
-        fn(Boolean(result));
+        fn(askMachine ? { ok, machineNo: ok ? typedMachine : "" } : ok);
       }
     }
 
@@ -1140,6 +1284,7 @@ end $$;`;
       if (!detectedColumns.has("isci_adi") && meta.isci_adi !== undefined) out.isci_adi = meta.isci_adi;
       if (!detectedColumns.has("birim") && meta.birim !== undefined) out.birim = meta.birim;
       if (!detectedColumns.has("foto_data") && meta.foto_data !== undefined) out.foto_data = meta.foto_data;
+      if (!detectedColumns.has("makine_no") && meta.makine_no !== undefined) out.makine_no = meta.makine_no;
       return out;
     }
 
@@ -1376,6 +1521,7 @@ end $$;`;
         if (!detectedColumns.has("foto_data")) missingCols.push("foto_data");
         if (!detectedColumns.has("isci_adi")) missingCols.push("isci_adi");
         if (!detectedColumns.has("birim")) missingCols.push("birim");
+        if (!detectedColumns.has("makine_no")) missingCols.push("makine_no");
       }
 
       if (els.sSchemaStatus) {
@@ -1383,14 +1529,26 @@ end $$;`;
           els.sSchemaStatus.textContent = "Ek sütun kontrolü: Kayıtlar yüklendikten sonra görünür.";
           els.sSchemaStatus.className = "text-[11px] font-medium text-slate-500 dark:text-slate-400";
         } else if (missingCols.length === 0 && !adminTableMissing) {
-          els.sSchemaStatus.textContent = "Veritabanı SQL durumu: Tamam (Fotoğraf, İşçi Dili, Birim ve Yetki tablosu tüm cihazlarda aktif).";
+          els.sSchemaStatus.textContent = "Veritabanı SQL durumu: Tamam (Fotoğraf, İşçi Dili, Birim, Makine No ve Yetki tablosu aktif).";
           els.sSchemaStatus.className = "text-[11px] font-semibold text-emerald-700 dark:text-emerald-400";
         } else {
           const parts = [];
           if (adminTableMissing) parts.push("depo_admins");
           if (missingCols.length > 0) parts.push(missingCols.join(", "));
-          els.sSchemaStatus.textContent = `Veritabanı SQL eksik: ${parts.join(" / ")}. Fotoğraf ve işçi dili şu an sadece bu cihazda saklanır; aşağıdaki SQL kodunu Supabase SQL Editor'de çalıştırın.`;
+          els.sSchemaStatus.textContent = `Veritabanı SQL eksik: ${parts.join(" / ")}. Eksik alanlar şu an sadece bu cihazda saklanır; aşağıdaki SQL kodunu Supabase SQL Editor'de çalıştırın.`;
           els.sSchemaStatus.className = "text-[11px] font-semibold text-amber-700 dark:text-amber-300";
+        }
+      }
+
+      if (els.fMakineDbHint) {
+        if (!hasData) {
+          els.fMakineDbHint.classList.add("hidden");
+        } else if (detectedColumns.has("makine_no")) {
+          els.fMakineDbHint.textContent = "Supabase 'makine_no' aktif; Excel'deki H ('Makine No') sütunuyla çift yönlü eşitlenir.";
+          els.fMakineDbHint.className = "text-[11px] font-medium text-emerald-700 dark:text-emerald-400";
+        } else {
+          els.fMakineDbHint.textContent = "Uyarı: Supabase'de 'makine_no' sütunu henüz yok. Şu an sadece bu cihazda saklanır.";
+          els.fMakineDbHint.className = "text-[11px] font-medium text-amber-700 dark:text-amber-300";
         }
       }
 
@@ -1450,7 +1608,8 @@ end $$;`;
     function updateSettingsCounts() {
       const activeCount = allItems.filter((it) => !isZeroedItem(it)).length;
       const zeroCount = allItems.length - activeCount;
-      els.sRecordCount.textContent = `${activeCount} aktif${zeroCount > 0 ? `, ${zeroCount} biten (0/0)` : ""} malzeme`;
+      const machineCount = allItems.filter((it) => String(it.makine_no || "").trim() !== "").length;
+      els.sRecordCount.textContent = `${activeCount} aktif${zeroCount > 0 ? `, ${zeroCount} biten (0/0)` : ""}${machineCount > 0 ? ` • ${machineCount} makine notlu` : ""} malzeme`;
       els.clearAllCountText.textContent = `${allItems.length} malzemenin`;
     }
 
@@ -1512,6 +1671,9 @@ end $$;`;
           photo: active
             ? "bg-indigo-600 text-white border-indigo-600"
             : "bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-900/60",
+          machine: active
+            ? "bg-orange-600 text-white border-orange-600"
+            : "bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-900/60",
           zero: active
             ? "bg-slate-700 text-white border-slate-700 dark:bg-slate-200 dark:text-slate-900"
             : "bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700",
@@ -1527,8 +1689,10 @@ end $$;`;
       let surplusCnt = 0;
       let deficitCnt = 0;
       let zeroCnt = 0;
+      let machineCnt = 0;
 
       for (const it of allItems) {
+        if (String(it.makine_no || "").trim() !== "") machineCnt++;
         if (isZeroedItem(it)) {
           zeroCnt++;
           continue;
@@ -1544,6 +1708,9 @@ end $$;`;
       els.kpiEqual.textContent = formatNum(equalCnt);
       els.kpiSurplus.textContent = formatNum(surplusCnt);
       els.kpiDeficit.textContent = formatNum(deficitCnt);
+      if (els.btnMachineFilter) {
+        els.btnMachineFilter.textContent = machineCnt > 0 ? `Makine Notlu • ${machineCnt}` : "Makine Notlu";
+      }
       if (els.btnZeroFilter) {
         els.btnZeroFilter.textContent = zeroCnt > 0 ? `Biten (0/0) • ${zeroCnt}` : "Biten (0/0)";
       }
@@ -1553,8 +1720,11 @@ end $$;`;
 
       filteredItems = allItems.filter((it) => {
         const zeroed = isZeroedItem(it);
+        const hasMachine = String(it.makine_no || "").trim() !== "";
         if (statusFilter === "zero") {
           if (!zeroed) return false;
+        } else if (statusFilter === "machine") {
+          if (!hasMachine) return false;
         } else {
           if (zeroed) return false;
           const diff = getDiff(it);
@@ -1576,6 +1746,7 @@ end $$;`;
             it.depo_bolgesi,
             it.raf_adresi,
             it.not_aciklama,
+            it.makine_no,
             it.birim,
           ].join(" "));
           for (const tok of qTokens) {
@@ -1619,7 +1790,9 @@ end $$;`;
         els.paginationBar.classList.add("hidden");
         els.emptyStateDesc.textContent = statusFilter === "zero"
           ? "Biten (0/0) listesinde kayıt bulunmuyor."
-          : "Arama veya filtreleri temizleyin, ya da yeni bir malzeme ekleyin.";
+          : statusFilter === "machine"
+            ? "Makine numarası bekleyen kayıt bulunmuyor."
+            : "Arama veya filtreleri temizleyin, ya da yeni bir malzeme ekleyin.";
         return;
       }
 
@@ -1654,6 +1827,7 @@ end $$;`;
         const loc = [String(it.depo_bolgesi || "").trim(), String(it.raf_adresi || "").trim()].filter(Boolean).join(" / ");
         const worker = String(it.isci_adi || "").trim();
         const note = String(it.not_aciklama || "").trim();
+        const makine = String(it.makine_no || "").trim();
         const unit = String(it.birim || "").trim().toUpperCase();
         const photo = String(it.foto_data || "").trim();
 
@@ -1698,10 +1872,11 @@ end $$;`;
                 : ""}
             </div>
 
-            ${(loc || note) ? `
-              <div class="pl-1.5 space-y-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+            ${(loc || note || makine) ? `
+              <div class="pl-1.5 space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
                 ${loc ? `<p class="font-medium truncate">📍 ${escapeHtml(loc)}</p>` : ""}
                 ${note ? `<p class="italic text-slate-500 dark:text-slate-400 line-clamp-2">${escapeHtml(note)}</p>` : ""}
+                ${makine ? `<p class="inline-flex items-center gap-1 max-w-full px-2 py-0.5 rounded-lg bg-indigo-100 dark:bg-indigo-950/60 border border-indigo-300/80 dark:border-indigo-700/70 text-[11px] font-bold text-indigo-900 dark:text-indigo-200 truncate"><span>🚆</span><span class="truncate">${escapeHtml(makine)}</span></p>` : ""}
               </div>
             ` : ""}
 
@@ -1737,6 +1912,7 @@ end $$;`;
         const zeroed = isZeroedItem(it);
         const loc = [String(it.depo_bolgesi || "").trim(), String(it.raf_adresi || "").trim()].filter(Boolean).join(" / ");
         const worker = String(it.isci_adi || "").trim();
+        const makine = String(it.makine_no || "").trim();
 
         let rowStyle = "background:#70AD47;color:#0f172a;";
         if (zeroed) rowStyle = "background:#e2e8f0;color:#0f172a;";
@@ -1763,6 +1939,11 @@ end $$;`;
             </td>
             <td class="px-3 py-2 border-r border-black/15 text-center tabular-nums font-extrabold whitespace-nowrap">${diff > 0 ? `+${formatNum(diff)}` : formatNum(diff)}</td>
             <td class="px-3 py-2 border-r border-black/15 whitespace-nowrap">${escapeHtml(loc || "-")}</td>
+            <td class="px-3 py-2 border-r border-black/15 whitespace-nowrap">
+              ${makine
+                ? `<span class="inline-block px-2 py-0.5 rounded-md bg-slate-900/85 text-amber-200 text-[10px] font-bold">🚆 ${escapeHtml(makine)}</span>`
+                : `<span class="opacity-60">-</span>`}
+            </td>
             <td class="px-2 py-1.5 text-center whitespace-nowrap">
               <button type="button" data-edit-item="${idStr}"
                 class="h-7 px-2.5 rounded-lg bg-slate-900/90 hover:bg-slate-900 text-white text-[11px] font-bold">Düzenle</button>
@@ -1841,6 +2022,7 @@ end $$;`;
             .channel("malzemeler-live")
             .on("postgres_changes", { event: "*", schema: "public", table: TABLE_NAME }, () => {
               if (!els.itemModal.classList.contains("hidden")) return;
+              if (!els.confirmModal.classList.contains("hidden")) return;
               if (inlineTimers.size > 0) return;
               loadMaterials(false);
             })
@@ -1851,29 +2033,48 @@ end $$;`;
       }
     }
 
-    // --- Kart / Tablo Üzerinde Evet/Hayır Onaylı Fiziki Güncelleme ---
-    async function applyInlineFizikiImmediate(idStr, parsed) {
+    // --- Kart / Tablo Üzerinde Onaylı ve Makine No Destekli Fiziki Güncelleme ---
+    async function applyInlineFizikiImmediate(idStr, parsed, nextMachine = null) {
       const item = allItems.find((x) => String(x.id) === String(idStr));
       if (!item) return;
 
       const prevVal = cleanNum(item.fiziki_sayisi);
+      const prevMachine = String(item.makine_no || "");
       const wasZeroed = isZeroedItem(item);
+
       item.fiziki_sayisi = parsed;
+      if (nextMachine !== null) item.makine_no = nextMachine;
       const nowZeroed = isZeroedItem(item);
       applyFiltersAndRender();
+
+      const patch = { fiziki_sayisi: parsed };
+      if (nextMachine !== null && detectedColumns.has("makine_no")) {
+        patch.makine_no = nextMachine;
+      }
 
       inlineTimers.set(idStr, true);
       setConnectionStatus("sync", "Kaydediliyor...");
       try {
-        await patchMaterial(item.id, { fiziki_sayisi: parsed });
+        await patchMaterial(item.id, patch);
+        if (nextMachine !== null && !detectedColumns.has("makine_no")) {
+          const existingLocal = localMetaMap[idStr] || {};
+          existingLocal.makine_no = nextMachine;
+          localMetaMap[idStr] = existingLocal;
+          saveLocalMeta();
+        }
+        updateSettingsCounts();
         setConnectionStatus("live", "Canlı");
+        const machineSuffix = nextMachine !== null && nextMachine !== prevMachine && nextMachine
+          ? ` • Makine: ${nextMachine}`
+          : "";
         if (!wasZeroed && nowZeroed) {
-          showToast("Tahditsiz ve Fiziki 0 oldu — kalem aktif listeden kaldırıldı (Biten 0/0'da saklanır).");
+          showToast(`Tahditsiz ve Fiziki 0 oldu — kalem Biten 0/0'da saklanır.${machineSuffix}`);
         } else {
-          showToast(`${item.tasnif_no} fiziki stok güncellendi (${formatNum(prevVal)} → ${formatNum(parsed)}).`);
+          showToast(`${item.tasnif_no} fiziki stok güncellendi (${formatNum(prevVal)} → ${formatNum(parsed)}).${machineSuffix}`);
         }
       } catch (err) {
         item.fiziki_sayisi = prevVal;
+        item.makine_no = prevMachine;
         applyFiltersAndRender();
         setConnectionStatus("error", "Kayıt Hatası");
         showToast(err.message || "Sayı kaydedilemedi.", true);
@@ -1913,12 +2114,36 @@ end $$;`;
         ? " (Tahditsiz ve Fiziki 0 olacağı için aktif listeden Biten 0/0 sekmesine taşınır.)"
         : "";
 
+      if (diff < 0) {
+        const res = await openConfirm(
+          "Stok Düşme Onayı",
+          `${tasnif} tasnifli malzeme${name} ${actionText} (${formatNum(oldVal)} → ${formatNum(parsed)}).${zeroWarn} Emin misiniz?`,
+          "Evet",
+          "Hayır",
+          "warning",
+          {
+            askMachine: true,
+            existingMachine: String(item.makine_no || "").trim(),
+            decreaseQty: Math.abs(diff),
+          }
+        );
+        if (!res.ok) {
+          if (inputEl) inputEl.value = oldVal;
+          return;
+        }
+        const nextMachine = res.machineNo
+          ? mergeMachineNo(item.makine_no, res.machineNo, Math.abs(diff))
+          : null;
+        await applyInlineFizikiImmediate(idStr, parsed, nextMachine);
+        return;
+      }
+
       const ok = await openConfirm(
-        diff < 0 ? "Stok Düşme Onayı" : "Stok Ekleme Onayı",
-        `${tasnif} tasnifli malzeme${name} ${actionText} (${formatNum(oldVal)} → ${formatNum(parsed)}).${zeroWarn} Emin misiniz?`,
+        "Stok Ekleme Onayı",
+        `${tasnif} tasnifli malzeme${name} ${actionText} (${formatNum(oldVal)} → ${formatNum(parsed)}). Emin misiniz?`,
         "Evet",
         "Hayır",
-        diff < 0 ? "warning" : "primary"
+        "primary"
       );
 
       if (!ok) {
@@ -1926,7 +2151,7 @@ end $$;`;
         return;
       }
 
-      await applyInlineFizikiImmediate(idStr, parsed);
+      await applyInlineFizikiImmediate(idStr, parsed, null);
     }
 
     // --- Malzeme Ekle / Düzenle Modalı ---
@@ -1954,6 +2179,7 @@ end $$;`;
       removePhotoFlag = false;
       confirmedModalQty = null;
       els.fPhotoInput.value = "";
+      els.quickIssueMachine.value = "";
       updateRegionsDropdown();
 
       if (item) {
@@ -1967,6 +2193,7 @@ end $$;`;
         els.fPhysicalQty.value = cleanNum(item.fiziki_sayisi);
         els.fShelf.value = String(item.raf_adresi || "");
         els.fNote.value = String(item.not_aciklama || "");
+        els.fMakineNo.value = String(item.makine_no || "");
 
         const reg = String(item.depo_bolgesi || "").trim();
         if (!reg) {
@@ -2011,6 +2238,7 @@ end $$;`;
         els.fRegionCustom.value = "";
         els.fShelf.value = "";
         els.fNote.value = "";
+        els.fMakineNo.value = "";
         els.fPhotoPreview.src = "";
         els.fPhotoPreviewWrap.classList.add("hidden");
         els.fPhotoPreviewWrap.classList.remove("flex");
@@ -2084,6 +2312,7 @@ end $$;`;
 
       const workerVal = els.fWorkerName.value.trim();
       const unitVal = els.fUnit.value.trim().toUpperCase();
+      let makineVal = els.fMakineNo.value.trim();
 
       if (id) {
         const existing = allItems.find((x) => String(x.id) === id);
@@ -2120,14 +2349,37 @@ end $$;`;
             const zeroWarn = Math.abs(sysQty) < 1e-9 && Math.abs(fizQty) < 1e-9
               ? " (Tahditsiz ve Fiziki 0 olacağı için aktif listeden Biten 0/0 sekmesine taşınır.)"
               : "";
-            const ok = await openConfirm(
-              isDecrease ? "Stok Düşme Onayı" : "Stok Değişikliği Onayı",
-              `${tasnif} tasnifli malzeme (${name}) için ${changes.join(" ve ")}.${zeroWarn} Emin misiniz?`,
-              "Evet",
-              "Hayır",
-              isDecrease ? "warning" : "primary"
-            );
-            if (!ok) return;
+
+            if (isDecrease) {
+              const decQty = (fChanged && fizQty < oldF)
+                ? cleanNum(oldF - fizQty)
+                : cleanNum(oldS - sysQty);
+              const res = await openConfirm(
+                "Stok Düşme Onayı",
+                `${tasnif} tasnifli malzeme (${name}) için ${changes.join(" ve ")}.${zeroWarn} Emin misiniz?`,
+                "Evet",
+                "Hayır",
+                "warning",
+                {
+                  askMachine: true,
+                  existingMachine: makineVal,
+                  decreaseQty: decQty,
+                }
+              );
+              if (!res.ok) return;
+              if (res.machineNo) {
+                makineVal = mergeMachineNo(makineVal, res.machineNo, decQty);
+              }
+            } else {
+              const ok = await openConfirm(
+                "Stok Değişikliği Onayı",
+                `${tasnif} tasnifli malzeme (${name}) için ${changes.join(" ve ")}.${zeroWarn} Emin misiniz?`,
+                "Evet",
+                "Hayır",
+                "primary"
+              );
+              if (!ok) return;
+            }
           }
         }
       }
@@ -2144,6 +2396,7 @@ end $$;`;
 
       if (detectedColumns.has("isci_adi")) payload.isci_adi = workerVal;
       if (detectedColumns.has("birim")) payload.birim = unitVal || "AD";
+      if (detectedColumns.has("makine_no")) payload.makine_no = makineVal;
       if (detectedColumns.has("foto_data")) {
         if (removePhotoFlag) payload.foto_data = "";
         else if (pendingPhotoData !== null) payload.foto_data = pendingPhotoData;
@@ -2163,6 +2416,7 @@ end $$;`;
         const existingLocal = localMetaMap[sid] || {};
         if (!detectedColumns.has("isci_adi")) existingLocal.isci_adi = workerVal;
         if (!detectedColumns.has("birim")) existingLocal.birim = unitVal || "AD";
+        if (!detectedColumns.has("makine_no")) existingLocal.makine_no = makineVal;
         if (!detectedColumns.has("foto_data")) {
           if (removePhotoFlag) existingLocal.foto_data = "";
           else if (pendingPhotoData !== null) existingLocal.foto_data = pendingPhotoData;
@@ -2286,6 +2540,7 @@ end $$;`;
         };
 
         const cTasnif = findCol((h) => h.includes("tasnif") || h.includes("malzeme kodu") || h === "kod", 0);
+        const cMakine = findCol((h) => h.includes("makine") || h.includes("makina") || h.includes("lokomotif") || h.includes("loko no") || h.includes("arac no"));
         const cName = findCol((h) => (
           h.includes("malzeme adi")
           || h.includes("sistem adi")
@@ -2335,6 +2590,7 @@ end $$;`;
 
           if (cUnit >= 0 && detectedColumns.has("birim")) record.birim = String(row[cUnit] ?? "").trim().toUpperCase();
           if (cNote >= 0) record.not_aciklama = String(row[cNote] ?? "").trim();
+          if (cMakine >= 0 && detectedColumns.has("makine_no")) record.makine_no = String(row[cMakine] ?? "").trim();
           if (cWorker >= 0 && detectedColumns.has("isci_adi")) record.isci_adi = String(row[cWorker] ?? "").trim();
           if (cLoc >= 0) {
             const locStr = String(row[cLoc] ?? "").trim();
@@ -2426,6 +2682,7 @@ end $$;`;
           { header: "Depo / Raf", key: "loc", width: 26 },
           { header: "Not / Açıklama", key: "not", width: 32 },
           { header: "İşçi Dili", key: "isci", width: 24 },
+          { header: "Makine No", key: "makine_no", width: 24 },
         ];
 
         const headerRow = ws.getRow(1);
@@ -2464,18 +2721,19 @@ end $$;`;
             loc,
             not: String(it.not_aciklama || ""),
             isci: String(it.isci_adi || ""),
+            makine_no: String(it.makine_no || ""),
           });
 
           const fill = Math.abs(diff) < 1e-9 ? fillEq : diff > 0 ? fillSur : fillDef;
           const fontColor = Math.abs(diff) >= 1e-9 && diff < 0 ? "FFFFFFFF" : "FF0F172A";
-          for (let c = 1; c <= 9; c++) {
+          for (let c = 1; c <= 10; c++) {
             const cell = row.getCell(c);
             cell.fill = fill;
             cell.font = { name: "Calibri", size: 10, bold: c === 1 || c === 5, color: { argb: fontColor } };
             cell.alignment = {
               vertical: "middle",
               horizontal: c >= 3 && c <= 6 ? "center" : "left",
-              wrapText: c === 2 || c === 8,
+              wrapText: c === 2 || c === 8 || c === 10,
             };
             cell.border = {
               top: { style: "thin", color: { argb: "FF334155" } },
@@ -2487,7 +2745,7 @@ end $$;`;
         });
 
         ws.views = [{ state: "frozen", ySplit: 1 }];
-        ws.autoFilter = { from: "A1", to: `I${exportList.length + 1}` };
+        ws.autoFilter = { from: "A1", to: `J${exportList.length + 1}` };
 
         const buf = await wb.xlsx.writeBuffer();
         const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
@@ -2712,6 +2970,12 @@ end $$;`;
 
       els.btnConfirmCancel.addEventListener("click", () => closeConfirm(false));
       els.btnConfirmOk.addEventListener("click", () => closeConfirm(true));
+      els.confirmMachineInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          closeConfirm(true);
+        }
+      });
 
       els.btnPurgeZeroItems.addEventListener("click", handlePurgeZeroItems);
 
@@ -2825,6 +3089,10 @@ end $$;`;
       els.btnDeleteItem.addEventListener("click", handleDeleteCurrentItem);
       els.fSystemQty.addEventListener("input", updateModalDiffPreview);
       els.fPhysicalQty.addEventListener("input", updateModalDiffPreview);
+      els.btnClearMakineNo.addEventListener("click", () => {
+        els.fMakineNo.value = "";
+        els.fMakineNo.focus();
+      });
 
       els.fRegion.addEventListener("change", () => {
         const custom = els.fRegion.value === "__CUSTOM__";
@@ -2839,29 +3107,43 @@ end $$;`;
         const curF = cleanNum(els.fPhysicalQty.value);
         const nextS = Math.max(0, cleanNum(curS - qty));
         const nextF = Math.max(0, cleanNum(curF - qty));
+        const actualDec = Math.max(cleanNum(curS - nextS), cleanNum(curF - nextF));
         const clamped = (curS - qty < 0) || (curF - qty < 0);
         const tasnif = els.fTasnif.value.trim() || "-";
         const name = els.fSystemName.value.trim();
         const unitTxt = formatUnitWord(els.fUnit.value);
-        const ok = await openConfirm(
+        const typedMachine = els.quickIssueMachine.value.trim();
+
+        const res = await openConfirm(
           "Hızlı Malzeme Çıkışı Onayı",
           `${tasnif} tasnifli malzeme${name ? ` (${name})` : ""} için Tahditsiz stoktan (${formatNum(curS)} → ${formatNum(nextS)}) ve fiziki stoktan (${formatNum(curF)} → ${formatNum(nextF)}) ${formatNum(qty)} ${unitTxt} düşecek. Emin misiniz?`,
           "Evet",
           "Hayır",
-          "warning"
+          "warning",
+          {
+            askMachine: true,
+            initialMachine: typedMachine,
+            existingMachine: els.fMakineNo.value.trim(),
+            decreaseQty: actualDec || qty,
+          }
         );
-        if (!ok) return;
+        if (!res.ok) return;
 
         els.fSystemQty.value = nextS;
         els.fPhysicalQty.value = nextF;
+        if (res.machineNo) {
+          els.fMakineNo.value = mergeMachineNo(els.fMakineNo.value, res.machineNo, actualDec || qty);
+          els.quickIssueMachine.value = "";
+        }
         confirmedModalQty = { id: els.fItemId.value.trim(), s: nextS, f: nextF };
         updateModalDiffPreview();
+        const mNote = res.machineNo ? ` (Makine: ${els.fMakineNo.value})` : "";
         if (nextS === 0 && nextF === 0) {
-          showToast("Tahditsiz ve Fiziki 0 oldu. Kaydet'e basınca aktif listeden otomatik kalkar.");
+          showToast(`Tahditsiz ve Fiziki 0 oldu${mNote}. Kaydet'e basınca aktif listeden otomatik kalkar.`);
         } else if (clamped) {
-          showToast("0'ın altına düşmeyecek şekilde uygulandı. Kaydet'e basın.");
+          showToast(`0'ın altına düşmeyecek şekilde uygulandı${mNote}. Kaydet'e basın.`);
         } else {
-          showToast(`${formatNum(qty)} ${unitTxt} çıkış uygulandı. Kaydet'e basın.`);
+          showToast(`${formatNum(qty)} ${unitTxt} çıkış uygulandı${mNote}. Kaydet'e basın.`);
         }
       });
 
