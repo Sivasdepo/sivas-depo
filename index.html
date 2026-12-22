@@ -45,6 +45,7 @@
             depot: {
               50: "#f0f6fc",
               100: "#dceaf8",
+              200: "#bfdaf4",
               500: "#2b6cb0",
               600: "#1d4ed8",
               700: "#1e3a8a",
@@ -564,6 +565,7 @@
               <button id="btnRemovePhoto" type="button" class="text-xs font-semibold text-rose-600 hover:underline">Kaldır</button>
             </div>
           </div>
+          <p id="fPhotoDbHint" class="hidden text-[11px] font-medium"></p>
         </div>
 
         <!-- Alt Butonlar -->
@@ -606,6 +608,7 @@
           <p id="sUserEmail" class="font-mono font-semibold text-slate-900 dark:text-white break-all">-</p>
           <p class="text-slate-600 dark:text-slate-300">Sunucu: <span id="sServerUrl" class="font-mono break-all">-</span></p>
           <p class="text-slate-600 dark:text-slate-300">Kayıt: <span id="sRecordCount" class="font-bold">0 malzeme</span></p>
+          <p id="sSchemaStatus" class="text-[11px] font-medium text-slate-600 dark:text-slate-300"></p>
           <p id="sAdminNotice" class="hidden mt-1 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 px-3 py-2 text-amber-800 dark:text-amber-200 font-medium leading-relaxed"></p>
         </div>
 
@@ -615,7 +618,7 @@
           <p><strong>PC Excel Eşitleme:</strong> Bilgisayarınızdaki <span class="font-mono">güncel depo kky.XLSX</span> dosyasını doğrudan güncellemek için <span class="font-mono">supabase_excel_esitle.py</span> dosyasını yalnızca kendi bilgisayarınızda çalıştırın (asla GitHub'a yüklemeyin).</p>
         </div>
 
-        <!-- Güvenlik & RLS Kurulum SQL'i (depo_admins yoksa veya Yönetici ise görünür) -->
+        <!-- Güvenlik & RLS Kurulum SQL'i -->
         <details id="sqlSetupDetails" class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 overflow-hidden">
           <summary class="px-4 py-3 font-bold cursor-pointer select-none flex items-center justify-between text-slate-800 dark:text-slate-100">
             <span>Güvenlik &amp; RLS Kurulum SQL'i (Supabase SQL Editor)</span>
@@ -751,6 +754,9 @@
     const TABLE_NAME = "malzemeler";
     const DEFAULT_REGIONS = ["İç Ambar", "Dış Ambar", "Açık Saha", "Sundurma", "Takımhane"];
     const PAGE_SIZE = 60;
+    const POLL_INTERVAL_MS = 15000;
+    const MAX_LOGIN_ATTEMPTS = 5;
+    const LOGIN_COOLDOWN_SEC = 15;
 
     // --- Güvenli Depolama Yardımcısı ---
     const memoryStorage = new Map();
@@ -787,10 +793,85 @@
       localMeta: "sivas_depo_local_meta_v2",
     };
 
+    const SQL_SETUP_TEXT = `-- Sivas Depo Mobil - Ek Sütunlar ve RLS Güvenlik Kurulumu
+-- 1) İsteğe bağlı alanları ekler (varsa dokunmaz)
+alter table public.malzemeler
+  add column if not exists isci_adi text default '',
+  add column if not exists birim text default 'AD',
+  add column if not exists foto_data text default '';
+
+-- 2) Yönetici tablosu (Silme yetkisini sınırlar)
+create table if not exists public.depo_admins (
+  email text primary key,
+  created_at timestamptz default now()
+);
+
+alter table public.depo_admins enable row level security;
+
+drop policy if exists "admins_read_own" on public.depo_admins;
+create policy "admins_read_own"
+  on public.depo_admins for select
+  to authenticated
+  using (lower(email) = lower(auth.jwt() ->> 'email'));
+
+-- Yönetici e-postanızı buraya yazın:
+insert into public.depo_admins (email)
+values ('BURAYA_KENDI_YONETICI_EPOSTANIZ')
+on conflict (email) do nothing;
+
+-- 3) malzemeler tablosu RLS kuralları
+alter table public.malzemeler enable row level security;
+
+drop policy if exists "malzemeler_read_auth" on public.malzemeler;
+create policy "malzemeler_read_auth"
+  on public.malzemeler for select
+  to authenticated
+  using (true);
+
+drop policy if exists "malzemeler_insert_auth" on public.malzemeler;
+create policy "malzemeler_insert_auth"
+  on public.malzemeler for insert
+  to authenticated
+  with check (true);
+
+drop policy if exists "malzemeler_update_auth" on public.malzemeler;
+create policy "malzemeler_update_auth"
+  on public.malzemeler for update
+  to authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists "malzemeler_delete_admin" on public.malzemeler;
+create policy "malzemeler_delete_admin"
+  on public.malzemeler for delete
+  to authenticated
+  using (
+    exists (
+      select 1 from public.depo_admins a
+      where lower(a.email) = lower(auth.jwt() ->> 'email')
+    )
+  );
+
+-- 4) Canlı güncelleme (Realtime) etkinleştirme
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'malzemeler'
+  ) then
+    alter publication supabase_realtime add table public.malzemeler;
+  end if;
+exception when others then
+  null;
+end $$;`;
+
     // --- Uygulama Durumu ---
-    let supabaseUrl = safeStorageGet("local", KEYS.connUrl) || DEFAULT_SUPABASE_URL;
+    let supabaseUrl = (safeStorageGet("local", KEYS.connUrl) || DEFAULT_SUPABASE_URL).replace(/\/+$/, "");
     let supabaseAnonKey = safeStorageGet("local", KEYS.connKey) || DEFAULT_SUPABASE_ANON_KEY;
     let authSession = null;
+    let sessionStoreType = "local";
     let isAdmin = false;
     let adminTableMissing = false;
 
@@ -808,134 +889,79 @@
 
     let pendingPhotoData = null;
     let removePhotoFlag = false;
+    let confirmedModalQty = null;
     let failedLoginAttempts = 0;
-    let loginCooldownUntil = 0;
     let loginCooldownTimer = null;
-
+    let confirmResolver = null;
     const inlineTimers = new Map();
     let pollTimer = null;
     let realtimeClient = null;
     let realtimeChannel = null;
-    let confirmResolver = null;
-    let els = {};
+    let isFetching = false;
 
-    // --- Güvenlik & Kurulum SQL Metni ---
-    const SQL_SETUP_TEMPLATE = `-- Sivas Depo Mobil — Veritabanı Güvenlik & Yetki Kurulumu
--- 'BURAYA_KENDI_YONETICI_EPOSTANIZ' yerine kendi yönetici e-postanızı yazın (ör. yonetici@sivasdepo.local)
-
--- 1) İsteğe bağlı ek sütunları güvenle ekle
-alter table public.malzemeler add column if not exists isci_adi text;
-alter table public.malzemeler add column if not exists foto_data text;
-alter table public.malzemeler add column if not exists birim text;
-
--- 2) Yönetici tablosu
-create table if not exists public.depo_admins (
-  email text primary key,
-  created_at timestamptz default now()
-);
-
-insert into public.depo_admins (email)
-values (lower('BURAYA_KENDI_YONETICI_EPOSTANIZ'))
-on conflict (email) do nothing;
-
--- 3) Yönetici kontrol fonksiyonu
-create or replace function public.is_depo_admin()
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select exists (
-    select 1
-    from public.depo_admins a
-    where lower(a.email) = lower(coalesce(auth.jwt() ->> 'email', ''))
-  );
-$$;
-
--- 4) RLS kilidini etkinleştir ve şifresiz (anon) erişimi tamamen kapat
-alter table public.depo_admins enable row level security;
-alter table public.malzemeler enable row level security;
-
-revoke all on public.malzemeler from anon;
-revoke all on public.depo_admins from anon;
-grant select on public.depo_admins to authenticated;
-grant select, insert, update, delete on public.malzemeler to authenticated;
-
-drop policy if exists "depo_admins_read_self" on public.depo_admins;
-create policy "depo_admins_read_self"
-  on public.depo_admins for select
-  to authenticated
-  using (lower(email) = lower(coalesce(auth.jwt() ->> 'email', '')));
-
--- Eski açık politikalar varsa temizle
-drop policy if exists "Enable read access for all users" on public.malzemeler;
-drop policy if exists "Enable insert for all users" on public.malzemeler;
-drop policy if exists "Enable update for all users" on public.malzemeler;
-drop policy if exists "Enable delete for all users" on public.malzemeler;
-drop policy if exists "malzemeler_read_auth" on public.malzemeler;
-drop policy if exists "malzemeler_insert_auth" on public.malzemeler;
-drop policy if exists "malzemeler_update_auth" on public.malzemeler;
-drop policy if exists "malzemeler_delete_admin" on public.malzemeler;
-
--- Yalnızca giriş yapmış kullanıcılar okuyabilir, ekleyebilir ve sayım güncelleyebilir
-create policy "malzemeler_read_auth"
-  on public.malzemeler for select
-  to authenticated
-  using (true);
-
-create policy "malzemeler_insert_auth"
-  on public.malzemeler for insert
-  to authenticated
-  with check (true);
-
-create policy "malzemeler_update_auth"
-  on public.malzemeler for update
-  to authenticated
-  using (true)
-  with check (true);
-
--- SİLME yetkisi yalnızca depo_admins tablosundaki Yöneticiye aittir
-create policy "malzemeler_delete_admin"
-  on public.malzemeler for delete
-  to authenticated
-  using (public.is_depo_admin());`;
-
-    // --- Yardımcı Fonksiyonlar ---
+    // --- DOM Referansları ---
+    const els = {};
     function cacheElements() {
       const ids = [
-        "loginScreen", "loginForm", "loginId", "loginPassword", "btnToggleLoginPw",
-        "iconPwEyeOpen", "iconPwEyeClosed", "loginRemember", "loginError", "btnLoginSubmit",
-        "loginSubmitText", "loginCooldownNote", "btnLoginTheme",
-        "appShell", "connDot", "connText", "btnExportExcel", "btnNewItem", "btnRefresh",
-        "btnTheme", "btnOpenSettings", "roleBadge", "btnLogout",
+        "loginScreen", "btnLoginTheme", "loginForm", "loginId", "loginPassword",
+        "btnToggleLoginPw", "iconPwEyeOpen", "iconPwEyeClosed", "loginRemember",
+        "loginError", "btnLoginSubmit", "loginSubmitText", "loginCooldownNote",
+        "appShell", "connDot", "connText", "btnExportExcel", "btnNewItem",
+        "btnRefresh", "btnTheme", "btnOpenSettings", "roleBadge", "btnLogout",
         "kpiTotal", "kpiEqual", "kpiSurplus", "kpiDeficit",
         "searchInput", "btnClearSearch", "regionFilter", "sortSelect",
         "btnViewCards", "btnViewTable", "statusFilterBar", "btnZeroFilter", "resultInfo",
-        "loadingState", "emptyState", "emptyStateDesc", "zeroArchiveBar", "btnPurgeZeroItems",
+        "loadingState", "zeroArchiveBar", "btnPurgeZeroItems", "emptyState", "emptyStateDesc",
         "cardsGrid", "tableWrap", "tableBody", "paginationBar", "btnLoadMore", "btnShowAll",
         "itemModal", "itemModalTitle", "btnCloseItemModal", "itemForm", "fItemId",
-        "fTasnif", "fSystemName", "fWorkerName", "fSystemQty", "fPhysicalQty", "fDiffPreview",
-        "quickIssueWrap", "quickIssueQty", "btnQuickIssue", "fRegion", "fRegionCustom",
-        "fShelf", "fUnit", "fNote", "fPhotoInput", "fPhotoPreviewWrap", "fPhotoPreview",
-        "btnRemovePhoto", "btnDeleteItem", "btnCancelItemModal", "btnSaveItem",
-        "settingsModal", "btnCloseSettings", "sUserEmail", "sUserRoleBadge", "sServerUrl",
-        "sRecordCount", "sAdminNotice", "sNonAdminBox", "sqlSetupDetails", "sqlSetupCode",
-        "btnCopySql", "adminToolsBox", "excelFileInput", "btnClearAllTrigger",
-        "connSettingsDetails", "sSupabaseUrl", "sSupabaseKey", "btnSaveConnSettings", "btnResetConnSettings",
+        "fTasnif", "fSystemName", "fWorkerName", "fUnit", "fSystemQty", "fPhysicalQty",
+        "fDiffPreview", "quickIssueWrap", "quickIssueQty", "btnQuickIssue",
+        "fRegion", "fRegionCustom", "fShelf", "fNote", "fPhotoInput",
+        "fPhotoPreviewWrap", "fPhotoPreview", "fPhotoDbHint", "btnRemovePhoto",
+        "btnDeleteItem", "btnCancelItemModal", "btnSaveItem",
+        "settingsModal", "btnCloseSettings", "sUserEmail", "sUserRoleBadge",
+        "sServerUrl", "sRecordCount", "sSchemaStatus", "sAdminNotice", "sNonAdminBox",
+        "sqlSetupDetails", "sqlSetupCode", "btnCopySql", "adminToolsBox",
+        "excelFileInput", "btnClearAllTrigger", "connSettingsDetails",
+        "sSupabaseUrl", "sSupabaseKey", "btnSaveConnSettings", "btnResetConnSettings",
         "clearAllModal", "btnCloseClearAll", "clearAllCountText", "clearAllForm",
-        "clearAllPassword", "clearAllConfirmWord", "clearAllError", "btnCancelClearAll", "btnConfirmClearAll",
+        "clearAllPassword", "clearAllConfirmWord", "clearAllError",
+        "btnCancelClearAll", "btnConfirmClearAll",
         "confirmModal", "confirmTitle", "confirmMessage", "btnConfirmCancel", "btnConfirmOk",
-        "photoZoomModal", "photoZoomImg", "btnClosePhotoZoom",
-        "progressOverlay", "progressTitle", "progressBar", "progressSub", "toastContainer",
+        "photoZoomModal", "btnClosePhotoZoom", "photoZoomImg",
+        "progressOverlay", "progressTitle", "progressBar", "progressSub",
+        "toastContainer",
       ];
-      ids.forEach((id) => {
+      for (const id of ids) {
         els[id] = document.getElementById(id);
-      });
+      }
     }
 
-    function escapeHtml(str) {
-      return String(str ?? "")
+    // --- Yardımcı Fonksiyonlar ---
+    function normTr(val) {
+      return String(val ?? "")
+        .trim()
+        .replace(/İ/g, "i")
+        .replace(/I/g, "i")
+        .replace(/ı/g, "i")
+        .replace(/Ğ/g, "g")
+        .replace(/ğ/g, "g")
+        .replace(/Ü/g, "u")
+        .replace(/ü/g, "u")
+        .replace(/Ş/g, "s")
+        .replace(/ş/g, "s")
+        .replace(/Ö/g, "o")
+        .replace(/ö/g, "o")
+        .replace(/Ç/g, "c")
+        .replace(/ç/g, "c")
+        .toLowerCase()
+        .replace(/i\u0307/g, "i")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function escapeHtml(val) {
+      return String(val ?? "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
@@ -943,30 +969,16 @@ create policy "malzemeler_delete_admin"
         .replace(/'/g, "&#39;");
     }
 
-    function normTr(val) {
-      return String(val || "")
-        .trim()
-        .replace(/İ/g, "i")
-        .replace(/I/g, "i")
-        .replace(/ı/g, "i")
-        .replace(/Ğ/g, "g").replace(/ğ/g, "g")
-        .replace(/Ü/g, "u").replace(/ü/g, "u")
-        .replace(/Ş/g, "s").replace(/ş/g, "s")
-        .replace(/Ö/g, "o").replace(/ö/g, "o")
-        .replace(/Ç/g, "c").replace(/ç/g, "c")
-        .toLowerCase()
-        .replace(/i\u0307/g, "i")
-        .replace(/\s+/g, " ");
-    }
-
     function toNum(val) {
       if (val === null || val === undefined || val === "") return 0;
       if (typeof val === "number") return Number.isFinite(val) ? val : 0;
       let s = String(val).trim().replace(/\s+/g, "");
       if (s.includes(",") && s.includes(".")) {
-        s = s.lastIndexOf(",") > s.lastIndexOf(".")
-          ? s.replace(/\./g, "").replace(",", ".")
-          : s.replace(/,/g, "");
+        if (s.lastIndexOf(",") > s.lastIndexOf(".")) {
+          s = s.replace(/\./g, "").replace(",", ".");
+        } else {
+          s = s.replace(/,/g, "");
+        }
       } else if (s.includes(",")) {
         s = s.replace(",", ".");
       }
@@ -975,132 +987,57 @@ create policy "malzemeler_delete_admin"
     }
 
     function cleanNum(val) {
-      const rounded = Math.round(toNum(val) * 1000) / 1000;
-      return Object.is(rounded, -0) ? 0 : rounded;
+      const n = Math.round(toNum(val) * 1000) / 1000;
+      return Math.abs(n) < 1e-9 ? 0 : n;
     }
 
-    function formatNum(val, showPlus = false) {
+    function formatNum(val) {
       const n = cleanNum(val);
-      const formatted = n.toLocaleString("tr-TR", { maximumFractionDigits: 3 });
-      return showPlus && n > 0 ? `+${formatted}` : formatted;
+      if (Math.abs(n - Math.round(n)) < 1e-9) {
+        return String(Math.round(n));
+      }
+      return n.toLocaleString("tr-TR", { maximumFractionDigits: 3 });
     }
 
-    function getItemStatus(item) {
-      const diff = cleanNum(cleanNum(item.fiziki_sayisi) - cleanNum(item.sistem_sayisi));
-      if (Math.abs(diff) < 1e-9) return { key: "equal", label: "Eşit", diff: 0 };
-      if (diff > 0) return { key: "surplus", label: "Fazla", diff };
-      return { key: "deficit", label: "Eksik", diff };
+    function formatUnitWord(unitVal) {
+      const u = String(unitVal || "").trim().toUpperCase();
+      return !u || u === "AD" || u === "ADET" ? "adet" : u;
+    }
+
+    function getDiff(item) {
+      return cleanNum(cleanNum(item.fiziki_sayisi) - cleanNum(item.sistem_sayisi));
     }
 
     function isZeroedItem(item) {
-      const s = cleanNum(item.sistem_sayisi);
-      const f = cleanNum(item.fiziki_sayisi);
-      return Math.abs(s) < 1e-9 && Math.abs(f) < 1e-9;
+      return Math.abs(cleanNum(item.sistem_sayisi)) < 1e-9 && Math.abs(cleanNum(item.fiziki_sayisi)) < 1e-9;
     }
 
-    function loadLocalMeta() {
-      try {
-        const raw = safeStorageGet("local", KEYS.localMeta);
-        localMetaMap = raw ? JSON.parse(raw) : {};
-      } catch {
-        localMetaMap = {};
-      }
-    }
-    function saveLocalMeta() {
-      try {
-        safeStorageSet("local", KEYS.localMeta, JSON.stringify(localMetaMap));
-      } catch {}
-    }
-    function getItemPhoto(item) {
-      if (item.foto_data) return item.foto_data;
-      const meta = localMetaMap[String(item.id)];
-      return meta && meta.foto_data ? meta.foto_data : "";
-    }
-    function getItemWorkerName(item) {
-      if (item.isci_adi) return item.isci_adi;
-      const meta = localMetaMap[String(item.id)];
-      return meta && meta.isci_adi ? meta.isci_adi : "";
+    function resolveEmail(rawId) {
+      const clean = String(rawId || "").trim().toLowerCase();
+      if (!clean) return "";
+      return clean.includes("@") ? clean : `${clean}@${DEFAULT_EMAIL_DOMAIN}`;
     }
 
-    function showToast(message, isError = false) {
-      if (!els.toastContainer) return;
-      const el = document.createElement("div");
-      el.className = `toast-anim pointer-events-auto rounded-2xl px-4 py-3 text-xs font-semibold shadow-xl border flex items-center gap-2 ${
-        isError
-          ? "bg-rose-600 text-white border-rose-500"
-          : "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-950 border-slate-800 dark:border-slate-300"
-      }`;
-      el.textContent = message;
-      els.toastContainer.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = "0";
-        el.style.transition = "opacity 0.25s ease";
-        setTimeout(() => el.remove(), 260);
-      }, isError ? 4200 : 2800);
-    }
-
-    function setConnectionStatus(state, text) {
-      if (!els.connDot || !els.connText) return;
-      const dotCls = {
-        live: "w-2 h-2 rounded-full bg-emerald-400 shrink-0",
-        sync: "w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0",
-        error: "w-2 h-2 rounded-full bg-rose-500 shrink-0",
-      };
-      els.connDot.className = dotCls[state] || dotCls.live;
-      els.connText.textContent = text;
-    }
-
-    function setProgress(show, title = "", pct = 0, sub = "") {
-      if (!els.progressOverlay) return;
-      els.progressOverlay.classList.toggle("hidden", !show);
-      if (show) {
-        els.progressTitle.textContent = title;
-        els.progressBar.style.width = `${Math.max(5, Math.min(100, pct))}%`;
-        els.progressSub.textContent = sub;
-      }
-    }
-
-    function openConfirm(title, message, okLabel = "Onayla") {
-      return new Promise((resolve) => {
-        confirmResolver = resolve;
-        els.confirmTitle.textContent = title;
-        els.confirmMessage.textContent = message;
-        els.btnConfirmOk.textContent = okLabel;
-        els.confirmModal.classList.remove("hidden");
-      });
-    }
-
-    function closeConfirm(result) {
-      els.confirmModal.classList.add("hidden");
-      if (confirmResolver) {
-        const r = confirmResolver;
-        confirmResolver = null;
-        r(result);
-      }
-    }
-
-    function copyTextSafe(text) {
-      if (navigator.clipboard && window.isSecureContext) {
-        return navigator.clipboard.writeText(text).catch(() => fallbackExecCopy(text));
-      }
-      return Promise.resolve(fallbackExecCopy(text));
-    }
-
-    function fallbackExecCopy(text) {
+    function copyTextFallback(text) {
       const ta = document.createElement("textarea");
       ta.value = text;
       ta.style.position = "fixed";
-      ta.style.left = "-9999px";
+      ta.style.top = "-9999px";
+      ta.style.opacity = "0";
       document.body.appendChild(ta);
       ta.focus();
       ta.select();
+      let ok = false;
       try {
-        document.execCommand("copy");
-      } finally {
-        ta.remove();
+        ok = document.execCommand("copy");
+      } catch {
+        ok = false;
       }
+      document.body.removeChild(ta);
+      return ok;
     }
 
+    // --- Tema ---
     function initTheme() {
       const saved = safeStorageGet("local", KEYS.theme);
       const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -1109,175 +1046,390 @@ create policy "malzemeler_delete_admin"
     }
 
     function toggleTheme() {
-      const isDark = document.documentElement.classList.toggle("dark");
-      safeStorageSet("local", KEYS.theme, isDark ? "dark" : "light");
+      const nextDark = !document.documentElement.classList.contains("dark");
+      document.documentElement.classList.toggle("dark", nextDark);
+      safeStorageSet("local", KEYS.theme, nextDark ? "dark" : "light");
     }
 
-    function resolveAuthEmail(raw) {
-      const clean = String(raw || "").trim().toLowerCase();
-      if (!clean) return "";
-      if (/\s/.test(clean)) throw new Error("Kullanıcı adı (ID) içinde boşluk olmamalıdır.");
-      return clean.includes("@") ? clean : `${clean}@${DEFAULT_EMAIL_DOMAIN}`;
+    // --- Bildirimler & Onay Modalları ---
+    function showToast(message, isError = false) {
+      const el = document.createElement("div");
+      el.className = `toast-anim pointer-events-auto rounded-2xl px-4 py-3 text-xs font-semibold shadow-xl border ${
+        isError
+          ? "bg-rose-600 text-white border-rose-500"
+          : "bg-slate-900 text-white border-slate-700 dark:bg-slate-800 dark:border-slate-600"
+      }`;
+      el.textContent = message;
+      els.toastContainer.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transition = "opacity 0.2s ease";
+        setTimeout(() => el.remove(), 220);
+      }, isError ? 4200 : 2800);
     }
 
-    function formatAuthError(rawMsg) {
-      const msg = String(rawMsg || "");
-      if (/Invalid login credentials/i.test(msg)) return "Kullanıcı adı (ID) veya şifre hatalı.";
-      if (/Email not confirmed/i.test(msg)) return "Hesap henüz onaylanmamış. Supabase'de kullanıcı eklerken 'Auto Confirm User' işaretli olmalıdır.";
-      if (/Failed to fetch/i.test(msg)) return "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.";
-      return msg || "Giriş işlemi başarısız.";
+    function openConfirm(title, message, okLabel = "Onayla", cancelLabel = "Vazgeç", tone = "danger") {
+      return new Promise((resolve) => {
+        confirmResolver = resolve;
+        els.confirmTitle.textContent = title;
+        els.confirmMessage.textContent = message;
+        els.btnConfirmOk.textContent = okLabel;
+        els.btnConfirmCancel.textContent = cancelLabel;
+        const okToneCls = {
+          danger: "h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition",
+          warning: "h-9 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition",
+          primary: "h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition",
+        };
+        els.btnConfirmOk.className = okToneCls[tone] || okToneCls.danger;
+        els.confirmModal.classList.remove("hidden");
+      });
     }
 
-    function saveAuthSession(sessionObj, remember) {
-      authSession = sessionObj ? { ...sessionObj, remember: !!remember } : null;
+    function closeConfirm(result) {
+      els.confirmModal.classList.add("hidden");
+      if (confirmResolver) {
+        const fn = confirmResolver;
+        confirmResolver = null;
+        fn(Boolean(result));
+      }
+    }
+
+    function showProgress(title, sub = "", pct = 15) {
+      els.progressTitle.textContent = title;
+      els.progressSub.textContent = sub;
+      els.progressBar.style.width = `${Math.max(5, Math.min(100, pct))}%`;
+      els.progressOverlay.classList.remove("hidden");
+    }
+
+    function hideProgress() {
+      els.progressOverlay.classList.add("hidden");
+    }
+
+    function setConnectionStatus(state, text) {
+      const colors = {
+        live: "bg-emerald-400",
+        sync: "bg-amber-400 animate-pulse",
+        error: "bg-rose-500",
+      };
+      els.connDot.className = `w-2 h-2 rounded-full shrink-0 ${colors[state] || colors.live}`;
+      els.connText.textContent = text;
+    }
+
+    // --- Yerel Ek Veri Fallback (SQL henüz çalıştırılmadıysa) ---
+    function loadLocalMeta() {
+      try {
+        const raw = safeStorageGet("local", KEYS.localMeta);
+        localMetaMap = raw ? JSON.parse(raw) || {} : {};
+      } catch {
+        localMetaMap = {};
+      }
+    }
+
+    function saveLocalMeta() {
+      try {
+        safeStorageSet("local", KEYS.localMeta, JSON.stringify(localMetaMap));
+      } catch {
+        // Depolama kotası dolarsa sessizce geç
+      }
+    }
+
+    function mergeLocalMeta(row) {
+      const meta = localMetaMap[String(row.id)];
+      if (!meta) return row;
+      const out = { ...row };
+      if (!detectedColumns.has("isci_adi") && meta.isci_adi !== undefined) out.isci_adi = meta.isci_adi;
+      if (!detectedColumns.has("birim") && meta.birim !== undefined) out.birim = meta.birim;
+      if (!detectedColumns.has("foto_data") && meta.foto_data !== undefined) out.foto_data = meta.foto_data;
+      return out;
+    }
+
+    // --- Oturum & Supabase REST Yardımcıları ---
+    function saveSession(session, remember) {
+      authSession = session;
+      sessionStoreType = remember ? "local" : "session";
       safeStorageRemove("local", KEYS.session);
       safeStorageRemove("session", KEYS.session);
-      if (authSession) {
-        safeStorageSet(remember ? "local" : "session", KEYS.session, JSON.stringify(authSession));
+      if (session) {
+        safeStorageSet(sessionStoreType, KEYS.session, JSON.stringify(session));
       }
     }
 
     function loadStoredSession() {
-      const raw = safeStorageGet("local", KEYS.session) || safeStorageGet("session", KEYS.session);
-      if (!raw) return null;
-      try {
-        const parsed = JSON.parse(raw);
-        return parsed && parsed.access_token ? parsed : null;
-      } catch {
-        return null;
+      for (const store of ["local", "session"]) {
+        const raw = safeStorageGet(store, KEYS.session);
+        if (!raw) continue;
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.access_token) {
+            sessionStoreType = store;
+            return parsed;
+          }
+        } catch {
+          safeStorageRemove(store, KEYS.session);
+        }
       }
+      return null;
     }
 
-    async function sbAuthLogin(rawId, password) {
-      const email = resolveAuthEmail(rawId);
+    function buildHeaders(isWrite = false, returnRepr = false) {
+      const headers = {
+        apikey: supabaseAnonKey,
+        Accept: "application/json",
+      };
+      if (authSession && authSession.access_token) {
+        headers.Authorization = `Bearer ${authSession.access_token}`;
+      } else if (supabaseAnonKey.startsWith("eyJ")) {
+        headers.Authorization = `Bearer ${supabaseAnonKey}`;
+      }
+      if (isWrite) {
+        headers["Content-Type"] = "application/json";
+        if (returnRepr) {
+          headers.Prefer = "return=representation";
+        }
+      }
+      return headers;
+    }
+
+    async function signInWithPassword(email, password) {
       const resp = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
         method: "POST",
-        headers: { apikey: supabaseAnonKey, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ email, password: String(password || "") }),
+        headers: {
+          apikey: supabaseAnonKey,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ email, password }),
       });
       const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) throw new Error(formatAuthError(data.error_description || data.msg || data.message));
+      if (!resp.ok || !data.access_token) {
+        const msg = data.error_description || data.msg || data.message || `HTTP ${resp.status}`;
+        if (/invalid login|invalid_credentials/i.test(msg)) {
+          throw new Error("Kullanıcı adı veya şifre hatalı.");
+        }
+        throw new Error(`Giriş başarısız: ${msg}`);
+      }
+      const expiresAt = data.expires_at
+        ? Number(data.expires_at) * 1000
+        : Date.now() + (Number(data.expires_in) || 3600) * 1000;
       return {
         access_token: data.access_token,
-        refresh_token: data.refresh_token,
-        expires_at: data.expires_at ? data.expires_at * 1000 : Date.now() + (data.expires_in || 3600) * 1000,
-        email: (data.user && data.user.email) || email,
+        refresh_token: data.refresh_token || "",
+        expires_at: expiresAt,
+        user: data.user || { email },
       };
     }
 
-    async function sbAuthRefresh() {
-      if (!authSession || !authSession.refresh_token) return false;
+    async function ensureValidSession() {
+      if (!authSession) return false;
+      const remaining = (authSession.expires_at || 0) - Date.now();
+      if (remaining > 60_000) return true;
+      if (!authSession.refresh_token) return false;
       try {
         const resp = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
           method: "POST",
-          headers: { apikey: supabaseAnonKey, "Content-Type": "application/json", Accept: "application/json" },
+          headers: {
+            apikey: supabaseAnonKey,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
           body: JSON.stringify({ refresh_token: authSession.refresh_token }),
         });
         if (!resp.ok) return false;
         const data = await resp.json();
-        saveAuthSession({
+        if (!data.access_token) return false;
+        const nextSession = {
           access_token: data.access_token,
           refresh_token: data.refresh_token || authSession.refresh_token,
-          expires_at: data.expires_at ? data.expires_at * 1000 : Date.now() + (data.expires_in || 3600) * 1000,
-          email: (data.user && data.user.email) || authSession.email,
-        }, authSession.remember);
+          expires_at: data.expires_at
+            ? Number(data.expires_at) * 1000
+            : Date.now() + (Number(data.expires_in) || 3600) * 1000,
+          user: data.user || authSession.user,
+        };
+        saveSession(nextSession, sessionStoreType === "local");
+        if (realtimeClient && realtimeClient.realtime) {
+          try { realtimeClient.realtime.setAuth(nextSession.access_token); } catch {}
+        }
         return true;
       } catch {
         return false;
       }
     }
 
-    async function sbAuthLogout() {
-      if (authSession && authSession.access_token) {
-        try {
-          await fetch(`${supabaseUrl}/auth/v1/logout`, {
-            method: "POST",
-            headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${authSession.access_token}` },
-          });
-        } catch {}
-      }
-      stopRealtimeAndPolling();
-      saveAuthSession(null, false);
+    async function checkAdminStatus() {
       isAdmin = false;
       adminTableMissing = false;
-      allItems = [];
-      filteredItems = [];
-      showLoginView();
-    }
-
-    function buildRestHeaders(isWrite = false, extra = {}) {
-      const headers = { apikey: supabaseAnonKey, Accept: "application/json", ...extra };
-      if (authSession && authSession.access_token) headers.Authorization = `Bearer ${authSession.access_token}`;
-      else if (supabaseAnonKey.startsWith("eyJ")) headers.Authorization = `Bearer ${supabaseAnonKey}`;
-      if (isWrite) headers["Content-Type"] = "application/json";
-      return headers;
-    }
-
-    async function authFetch(url, options = {}) {
-      if (authSession && authSession.expires_at && Date.now() > authSession.expires_at - 60000) {
-        await sbAuthRefresh();
-      }
-      const doFetch = () => fetch(url, {
-        ...options,
-        headers: { ...buildRestHeaders(Boolean(options.body)), ...(options.headers || {}) },
-      });
-      let resp = await doFetch();
-      if (resp.status === 401 && authSession && authSession.refresh_token) {
-        const refreshed = await sbAuthRefresh();
-        if (refreshed) {
-          resp = await doFetch();
-        } else {
-          showToast("Oturum süreniz doldu, lütfen tekrar giriş yapın.", true);
-          await sbAuthLogout();
-          throw new Error("Oturum sona erdi.");
-        }
-      }
-      return resp;
-    }
-
-    async function checkAdminRole() {
-      isAdmin = false;
-      adminTableMissing = false;
-      if (!authSession || !authSession.email) {
-        applyRoleUI();
-        return;
-      }
+      const email = String(authSession?.user?.email || "").trim().toLowerCase();
+      if (!email) return;
       try {
-        const encEmail = encodeURIComponent(authSession.email.toLowerCase());
-        const resp = await authFetch(`${supabaseUrl}/rest/v1/depo_admins?select=email&email=eq.${encEmail}&limit=1`);
-        if (resp.status === 404) adminTableMissing = true;
-        else if (!resp.ok) {
-          const errText = await resp.text().catch(() => "");
-          if (/depo_admins|PGRST205|does not exist|schema cache/i.test(errText)) adminTableMissing = true;
-        } else {
-          const rows = await resp.json();
-          isAdmin = Array.isArray(rows) && rows.length > 0;
+        const url = `${supabaseUrl}/rest/v1/depo_admins?select=email&email=eq.${encodeURIComponent(email)}`;
+        const resp = await fetch(url, { headers: buildHeaders(false) });
+        if (resp.status === 404) {
+          adminTableMissing = true;
+          return;
         }
+        const text = await resp.text();
+        if (!resp.ok) {
+          if (/PGRST205|depo_admins|does not exist|relation/i.test(text)) {
+            adminTableMissing = true;
+          }
+          return;
+        }
+        const rows = text ? JSON.parse(text) : [];
+        isAdmin = Array.isArray(rows) && rows.length > 0;
       } catch {
+        // Ağ hatasında güvenli varsayılan olarak Yönetici kapalı kalır
         isAdmin = false;
       }
-      applyRoleUI();
+    }
+
+    async function fetchAllMaterials() {
+      const valid = await ensureValidSession();
+      if (!valid) {
+        await handleLogout(true);
+        throw new Error("Oturum süresi doldu, lütfen yeniden giriş yapın.");
+      }
+
+      const rows = [];
+      const step = 1000;
+      let offset = 0;
+      while (true) {
+        const url = `${supabaseUrl}/rest/v1/${TABLE_NAME}?select=*&order=id.asc&limit=${step}&offset=${offset}`;
+        const resp = await fetch(url, { headers: buildHeaders(false) });
+        if (resp.status === 401) {
+          await handleLogout(true);
+          throw new Error("Oturum geçersiz. Lütfen tekrar giriş yapın.");
+        }
+        if (!resp.ok) {
+          const detail = await resp.text().catch(() => "");
+          throw new Error(`Kayıtlar alınamadı (HTTP ${resp.status}): ${detail}`);
+        }
+        const batch = await resp.json();
+        if (!Array.isArray(batch) || batch.length === 0) break;
+        rows.push(...batch);
+        if (batch.length < step) break;
+        offset += step;
+      }
+      return rows;
+    }
+
+    async function patchMaterial(id, patch) {
+      await ensureValidSession();
+      const url = `${supabaseUrl}/rest/v1/${TABLE_NAME}?id=eq.${encodeURIComponent(id)}`;
+      const resp = await fetch(url, {
+        method: "PATCH",
+        headers: buildHeaders(true, true),
+        body: JSON.stringify(patch),
+      });
+      if (!resp.ok) {
+        const detail = await resp.text().catch(() => "");
+        throw new Error(`Güncelleme başarısız (HTTP ${resp.status}): ${detail}`);
+      }
+      const updated = await resp.json().catch(() => []);
+      if (!Array.isArray(updated) || updated.length === 0) {
+        throw new Error("Kayıt güncellenemedi (RLS yetkisini kontrol edin).");
+      }
+      return updated[0];
+    }
+
+    async function insertMaterial(record) {
+      await ensureValidSession();
+      const url = `${supabaseUrl}/rest/v1/${TABLE_NAME}`;
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: buildHeaders(true, true),
+        body: JSON.stringify(record),
+      });
+      if (!resp.ok) {
+        const detail = await resp.text().catch(() => "");
+        throw new Error(`Yeni kayıt eklenemedi (HTTP ${resp.status}): ${detail}`);
+      }
+      const created = await resp.json().catch(() => []);
+      if (!Array.isArray(created) || created.length === 0) {
+        throw new Error("Yeni kayıt eklenemedi (RLS yetkisini kontrol edin).");
+      }
+      return created[0];
+    }
+
+    async function deleteMaterial(id) {
+      await ensureValidSession();
+      const url = `${supabaseUrl}/rest/v1/${TABLE_NAME}?id=eq.${encodeURIComponent(id)}`;
+      const resp = await fetch(url, {
+        method: "DELETE",
+        headers: buildHeaders(true, true),
+      });
+      if (!resp.ok) {
+        const detail = await resp.text().catch(() => "");
+        throw new Error(`Silme başarısız (HTTP ${resp.status}): ${detail}`);
+      }
+      const deleted = await resp.json().catch(() => []);
+      if (!Array.isArray(deleted) || deleted.length === 0) {
+        throw new Error("Silme reddedildi. Yalnızca Yönetici hesabı kayıt silebilir.");
+      }
+      return true;
+    }
+
+    // --- UI Güncellemeleri (Rol, Şema, Ayarlar, Filtreler) ---
+    function updateSchemaStatusUI() {
+      const hasData = allItems.length > 0;
+      const missingCols = [];
+      if (hasData) {
+        if (!detectedColumns.has("foto_data")) missingCols.push("foto_data");
+        if (!detectedColumns.has("isci_adi")) missingCols.push("isci_adi");
+        if (!detectedColumns.has("birim")) missingCols.push("birim");
+      }
+
+      if (els.sSchemaStatus) {
+        if (!hasData) {
+          els.sSchemaStatus.textContent = "Ek sütun kontrolü: Kayıtlar yüklendikten sonra görünür.";
+          els.sSchemaStatus.className = "text-[11px] font-medium text-slate-500 dark:text-slate-400";
+        } else if (missingCols.length === 0 && !adminTableMissing) {
+          els.sSchemaStatus.textContent = "Veritabanı SQL durumu: Tamam (Fotoğraf, İşçi Dili, Birim ve Yetki tablosu tüm cihazlarda aktif).";
+          els.sSchemaStatus.className = "text-[11px] font-semibold text-emerald-700 dark:text-emerald-400";
+        } else {
+          const parts = [];
+          if (adminTableMissing) parts.push("depo_admins");
+          if (missingCols.length > 0) parts.push(missingCols.join(", "));
+          els.sSchemaStatus.textContent = `Veritabanı SQL eksik: ${parts.join(" / ")}. Fotoğraf ve işçi dili şu an sadece bu cihazda saklanır; aşağıdaki SQL kodunu Supabase SQL Editor'de çalıştırın.`;
+          els.sSchemaStatus.className = "text-[11px] font-semibold text-amber-700 dark:text-amber-300";
+        }
+      }
+
+      if (els.fPhotoDbHint) {
+        if (!hasData) {
+          els.fPhotoDbHint.classList.add("hidden");
+        } else if (detectedColumns.has("foto_data")) {
+          els.fPhotoDbHint.textContent = "Ekip ve Yönetici dahil giriş yapan herkes fotoğraf yükleyebilir; tüm cihazlarda görünür.";
+          els.fPhotoDbHint.className = "text-[11px] font-medium text-emerald-700 dark:text-emerald-400";
+        } else {
+          els.fPhotoDbHint.textContent = "Uyarı: Supabase'de 'foto_data' sütunu henüz yok. Şu an eklenen fotoğraf sadece bu telefonda görünür; Ayarlar → SQL kurulumunu çalıştırın.";
+          els.fPhotoDbHint.className = "text-[11px] font-medium text-amber-700 dark:text-amber-300";
+        }
+      }
+
+      const schemaIncomplete = adminTableMissing || (hasData && missingCols.length > 0);
+      if (els.sqlSetupDetails) {
+        els.sqlSetupDetails.classList.toggle("hidden", !isAdmin && !schemaIncomplete);
+      }
     }
 
     function applyRoleUI() {
-      if (els.roleBadge) {
-        els.roleBadge.textContent = isAdmin ? "Yönetici" : "Ekip";
-        els.roleBadge.className = isAdmin
-          ? "hidden md:inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-400/20 text-amber-200 border border-amber-400/40"
-          : "hidden md:inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-500/20 text-sky-200 border border-sky-400/30";
-      }
-      if (els.sUserEmail) els.sUserEmail.textContent = authSession ? authSession.email : "-";
-      if (els.sUserRoleBadge) {
-        els.sUserRoleBadge.textContent = isAdmin ? "Yönetici (Tam Yetki)" : "Ekip (Silme Kapalı)";
-        els.sUserRoleBadge.className = isAdmin
-          ? "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300"
-          : "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300";
-      }
-      if (els.sServerUrl) els.sServerUrl.textContent = supabaseUrl;
+      const email = authSession?.user?.email || "-";
+      els.sUserEmail.textContent = email;
+      els.sServerUrl.textContent = supabaseUrl;
 
-      if (els.sAdminNotice) {
+      if (isAdmin) {
+        els.roleBadge.textContent = "Yönetici";
+        els.roleBadge.className = "hidden md:inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-400/20 text-amber-200 border border-amber-300/40";
+        els.sUserRoleBadge.textContent = "Yönetici (Tam Yetki)";
+        els.sUserRoleBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300";
+        els.sAdminNotice.classList.add("hidden");
+      } else {
+        els.roleBadge.textContent = "Ekip";
+        els.roleBadge.className = "hidden md:inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-500/20 text-sky-200 border border-sky-400/30";
+        els.sUserRoleBadge.textContent = "Ekip (Silme Kapalı)";
+        els.sUserRoleBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300";
         if (adminTableMissing) {
-          els.sAdminNotice.textContent = "Not: 'depo_admins' tablosu henüz kurulmamış görünüyor. Güvenlik için silme işlemleri kilitli; aşağıdaki SQL kodunu Supabase SQL Editor'de çalıştırın.";
+          els.sAdminNotice.textContent = "Supabase'de 'depo_admins' tablosu bulunamadı. Silme ve yönetici araçlarını açmak için aşağıdaki SQL kodunu çalıştırın.";
           els.sAdminNotice.classList.remove("hidden");
         } else {
           els.sAdminNotice.classList.add("hidden");
@@ -1287,7 +1439,7 @@ create policy "malzemeler_delete_admin"
       els.sNonAdminBox.classList.toggle("hidden", isAdmin);
       els.adminToolsBox.classList.toggle("hidden", !isAdmin);
       els.connSettingsDetails.classList.toggle("hidden", !isAdmin);
-      els.sqlSetupDetails.classList.toggle("hidden", !isAdmin && !adminTableMissing);
+      updateSchemaStatusUI();
 
       if (els.btnPurgeZeroItems) {
         const hasZero = allItems.some((it) => isZeroedItem(it));
@@ -1295,326 +1447,188 @@ create policy "malzemeler_delete_admin"
       }
     }
 
-    async function fetchAllMaterials() {
-      const rows = [];
-      const step = 1000;
-      let offset = 0;
-      while (true) {
-        const url = `${supabaseUrl}/rest/v1/${TABLE_NAME}?select=*&order=id.asc&limit=${step}&offset=${offset}`;
-        const resp = await authFetch(url);
-        if (!resp.ok) {
-          const detail = await resp.text().catch(() => "");
-          throw new Error(`Veriler çekilemedi (HTTP ${resp.status}): ${detail || resp.statusText}`);
-        }
-        const batch = await resp.json();
-        if (!Array.isArray(batch) || batch.length === 0) break;
-        rows.push(...batch);
-        if (batch.length < step) break;
-        offset += step;
-      }
-      if (rows.length > 0) {
-        detectedColumns = new Set();
-        rows.slice(0, 5).forEach((r) => Object.keys(r).forEach((k) => detectedColumns.add(k)));
-      }
-      return rows;
-    }
-
-    async function patchMaterial(id, patch) {
-      const encId = encodeURIComponent(String(id));
-      const resp = await authFetch(`${supabaseUrl}/rest/v1/${TABLE_NAME}?id=eq.${encId}`, {
-        method: "PATCH",
-        headers: { Prefer: "return=representation" },
-        body: JSON.stringify(patch),
-      });
-      if (!resp.ok) {
-        const detail = await resp.text().catch(() => "");
-        throw new Error(`Güncellenemedi (HTTP ${resp.status}): ${detail || resp.statusText}`);
-      }
-      const data = await resp.json().catch(() => []);
-      if (!Array.isArray(data) || data.length === 0) {
-        throw new Error("Kayıt güncellenemedi (yetki yok veya kayıt silinmiş).");
-      }
-      return data[0];
-    }
-
-    async function insertMaterials(records) {
-      const resp = await authFetch(`${supabaseUrl}/rest/v1/${TABLE_NAME}`, {
-        method: "POST",
-        headers: { Prefer: "return=representation" },
-        body: JSON.stringify(records),
-      });
-      if (!resp.ok) {
-        const detail = await resp.text().catch(() => "");
-        throw new Error(`Kayıt eklenemedi (HTTP ${resp.status}): ${detail || resp.statusText}`);
-      }
-      return resp.json();
-    }
-
-    async function deleteMaterialById(id) {
-      if (!isAdmin) throw new Error("Silme yetkisi yalnızca Yönetici hesabına aittir.");
-      const encId = encodeURIComponent(String(id));
-      const resp = await authFetch(`${supabaseUrl}/rest/v1/${TABLE_NAME}?id=eq.${encId}`, {
-        method: "DELETE",
-        headers: { Prefer: "return=representation" },
-      });
-      if (!resp.ok) {
-        const detail = await resp.text().catch(() => "");
-        throw new Error(`Silinemedi (HTTP ${resp.status}): ${detail || resp.statusText}`);
-      }
-      const data = await resp.json().catch(() => []);
-      if (!Array.isArray(data) || data.length === 0) {
-        throw new Error("Silme işlemi veritabanı tarafından reddedildi (RLS yetkisini kontrol edin).");
-      }
-    }
-
-    async function loadData(silent = false) {
-      if (!silent) {
-        els.loadingState.classList.remove("hidden");
-        els.cardsGrid.classList.add("hidden");
-        els.tableWrap.classList.add("hidden");
-        els.emptyState.classList.add("hidden");
-        els.paginationBar.classList.add("hidden");
-      }
-      setConnectionStatus("sync", silent ? "Eşitleniyor..." : "Yükleniyor...");
-      try {
-        const rows = await fetchAllMaterials();
-        if (silent && inlineTimers.size > 0) {
-          const pendingMap = new Map();
-          allItems.forEach((it) => {
-            if (inlineTimers.has(String(it.id))) pendingMap.set(String(it.id), it.fiziki_sayisi);
-          });
-          allItems = rows.map((r) => (
-            pendingMap.has(String(r.id))
-              ? { ...r, fiziki_sayisi: pendingMap.get(String(r.id)) }
-              : r
-          ));
-        } else {
-          allItems = rows;
-        }
-        updateRegionsDropdown();
-        updateSettingsCounts();
-        applyFiltersAndRender();
-        setConnectionStatus("live", "Canlı");
-      } catch (err) {
-        setConnectionStatus("error", "Bağlantı Hatası");
-        if (!silent) showToast(err.message || "Veriler yüklenemedi.", true);
-      } finally {
-        els.loadingState.classList.add("hidden");
-      }
-    }
-
     function updateSettingsCounts() {
-      const zeroCount = allItems.filter((it) => isZeroedItem(it)).length;
-      const activeCount = allItems.length - zeroCount;
-      if (els.sRecordCount) {
-        els.sRecordCount.textContent = zeroCount > 0
-          ? `${activeCount.toLocaleString("tr-TR")} aktif, ${zeroCount.toLocaleString("tr-TR")} biten (0/0)`
-          : `${activeCount.toLocaleString("tr-TR")} malzeme`;
-      }
+      const activeCount = allItems.filter((it) => !isZeroedItem(it)).length;
+      const zeroCount = allItems.length - activeCount;
+      els.sRecordCount.textContent = `${activeCount} aktif${zeroCount > 0 ? `, ${zeroCount} biten (0/0)` : ""} malzeme`;
+      els.clearAllCountText.textContent = `${allItems.length} malzemenin`;
     }
 
-    function collectRegionNames() {
-      const map = new Map();
-      const add = (r) => {
-        const clean = String(r || "").trim();
-        if (!clean) return;
-        const key = normTr(clean);
-        if (!map.has(key)) map.set(key, clean);
-      };
-      DEFAULT_REGIONS.forEach(add);
-      allItems.forEach((it) => add(it.depo_bolgesi));
-      return Array.from(map.values()).sort((a, b) => a.localeCompare(b, "tr"));
+    function getAllRegions() {
+      const set = new Set(DEFAULT_REGIONS);
+      for (const it of allItems) {
+        const r = String(it.depo_bolgesi || "").trim();
+        if (r) set.add(r);
+      }
+      return Array.from(set).sort((a, b) => a.localeCompare(b, "tr"));
     }
 
     function updateRegionsDropdown() {
-      const regions = collectRegionNames();
+      const regions = getAllRegions();
       const prevFilter = regionFilter;
-      els.regionFilter.innerHTML =
-        `<option value="all">Tüm Bölgeler</option>` +
-        `<option value="__empty__">Bölgesi Belirtilmemiş</option>` +
+      els.regionFilter.innerHTML = `<option value="all">Tüm Bölgeler</option>` +
         regions.map((r) => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("");
-      if ([...els.regionFilter.options].some((o) => o.value === prevFilter)) {
+      if (prevFilter === "all" || regions.includes(prevFilter)) {
         els.regionFilter.value = prevFilter;
       } else {
         regionFilter = "all";
         els.regionFilter.value = "all";
       }
-    }
 
-    function populateModalRegionSelect(selectedValue = "") {
-      const regions = collectRegionNames();
-      const cleanSel = String(selectedValue || "").trim();
-      if (cleanSel && !regions.some((r) => normTr(r) === normTr(cleanSel))) {
-        regions.push(cleanSel);
-      }
-      els.fRegion.innerHTML =
-        `<option value="">— Seçiniz —</option>` +
+      const prevModalReg = els.fRegion.value;
+      els.fRegion.innerHTML = `<option value="">— Seçiniz —</option>` +
         regions.map((r) => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("") +
-        `<option value="__custom__">+ Diğer / Yeni Bölge Yaz...</option>`;
-
-      const match = cleanSel ? regions.find((r) => normTr(r) === normTr(cleanSel)) : "";
-      els.fRegion.value = match || "";
-      els.fRegionCustom.value = "";
-      els.fRegionCustom.classList.add("hidden");
-    }
-
-    function startRealtimeAndPolling() {
-      stopRealtimeAndPolling();
-      pollTimer = setInterval(() => {
-        if (document.hidden || !authSession) return;
-        if (!els.itemModal.classList.contains("hidden")) return;
-        if (inlineTimers.size > 0) return;
-        loadData(true);
-      }, 15000);
-
-      if (window.supabase && typeof window.supabase.createClient === "function" && authSession) {
-        try {
-          realtimeClient = window.supabase.createClient(supabaseUrl, supabaseAnonKey, {
-            auth: { persistSession: false, autoRefreshToken: false },
-            global: { headers: { Authorization: `Bearer ${authSession.access_token}` } },
-          });
-          realtimeChannel = realtimeClient
-            .channel("malzemeler-live")
-            .on("postgres_changes", { event: "*", schema: "public", table: TABLE_NAME }, () => {
-              if (!els.itemModal.classList.contains("hidden") || inlineTimers.size > 0) return;
-              loadData(true);
-            })
-            .subscribe();
-        } catch {}
+        `<option value="__CUSTOM__">+ Yeni Bölge Ekle...</option>`;
+      if (prevModalReg && (prevModalReg === "__CUSTOM__" || regions.includes(prevModalReg))) {
+        els.fRegion.value = prevModalReg;
       }
     }
 
-    function stopRealtimeAndPolling() {
-      if (pollTimer) {
-        clearInterval(pollTimer);
-        pollTimer = null;
-      }
-      if (realtimeClient && realtimeChannel) {
-        try {
-          realtimeClient.removeChannel(realtimeChannel);
-        } catch {}
-      }
-      realtimeChannel = null;
-      realtimeClient = null;
+    function updateViewButtons() {
+      const activeCls = "flex-1 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 bg-white dark:bg-slate-900 text-depot-900 dark:text-white shadow-sm";
+      const idleCls = "flex-1 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white";
+      els.btnViewCards.className = viewMode === "cards" ? activeCls : idleCls;
+      els.btnViewTable.className = viewMode === "table" ? activeCls : idleCls;
     }
 
-    function showLoginView() {
-      els.appShell.classList.add("hidden");
-      els.loginScreen.classList.remove("hidden");
-      els.settingsModal.classList.add("hidden");
-      els.itemModal.classList.add("hidden");
-      els.clearAllModal.classList.add("hidden");
+    function updateStatusPillStyles() {
+      const buttons = els.statusFilterBar.querySelectorAll("[data-status-filter]");
+      buttons.forEach((btn) => {
+        const key = btn.dataset.statusFilter;
+        const active = key === statusFilter;
+        const styleMap = {
+          all: active
+            ? "bg-depot-800 text-white border-depot-800 dark:bg-sky-500 dark:text-slate-950 dark:border-sky-500"
+            : "bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700",
+          equal: active
+            ? "bg-emerald-600 text-white border-emerald-600"
+            : "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/60",
+          surplus: active
+            ? "bg-amber-400 text-slate-950 border-amber-500"
+            : "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/60",
+          deficit: active
+            ? "bg-rose-600 text-white border-rose-600"
+            : "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900/60",
+          photo: active
+            ? "bg-indigo-600 text-white border-indigo-600"
+            : "bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-900/60",
+          zero: active
+            ? "bg-slate-700 text-white border-slate-700 dark:bg-slate-200 dark:text-slate-900"
+            : "bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700",
+        };
+        btn.className = `px-3 py-1.5 rounded-full text-xs font-semibold transition border ${styleMap[key] || styleMap.all}`;
+      });
     }
 
-    function showAppView() {
-      els.loginScreen.classList.add("hidden");
-      els.appShell.classList.remove("hidden");
-    }
-
+    // --- Filtreleme, KPI & Render ---
     function applyFiltersAndRender() {
-      let activeTotal = 0, eq = 0, sur = 0, def = 0, zeroCount = 0;
-      allItems.forEach((it) => {
+      let activeTotal = 0;
+      let equalCnt = 0;
+      let surplusCnt = 0;
+      let deficitCnt = 0;
+      let zeroCnt = 0;
+
+      for (const it of allItems) {
         if (isZeroedItem(it)) {
-          zeroCount++;
-          return;
+          zeroCnt++;
+          continue;
         }
         activeTotal++;
-        const st = getItemStatus(it);
-        if (st.key === "equal") eq++;
-        else if (st.key === "surplus") sur++;
-        else def++;
-      });
-
-      els.kpiTotal.textContent = activeTotal.toLocaleString("tr-TR");
-      els.kpiEqual.textContent = eq.toLocaleString("tr-TR");
-      els.kpiSurplus.textContent = sur.toLocaleString("tr-TR");
-      els.kpiDeficit.textContent = def.toLocaleString("tr-TR");
-      if (els.btnZeroFilter) {
-        els.btnZeroFilter.textContent = zeroCount > 0
-          ? `Biten (0/0) • ${zeroCount.toLocaleString("tr-TR")}`
-          : "Biten (0/0)";
+        const diff = getDiff(it);
+        if (Math.abs(diff) < 1e-9) equalCnt++;
+        else if (diff > 0) surplusCnt++;
+        else deficitCnt++;
       }
 
-      els.statusFilterBar.querySelectorAll("[data-status-filter]").forEach((btn) => {
-        const active = btn.dataset.statusFilter === statusFilter;
-        btn.className = active
-          ? "px-3 py-1.5 rounded-full text-xs font-semibold transition border bg-depot-800 text-white border-depot-800 dark:bg-sky-500 dark:text-slate-950 dark:border-sky-500 shadow-sm"
-          : "px-3 py-1.5 rounded-full text-xs font-semibold transition border bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700";
-      });
+      els.kpiTotal.textContent = formatNum(activeTotal);
+      els.kpiEqual.textContent = formatNum(equalCnt);
+      els.kpiSurplus.textContent = formatNum(surplusCnt);
+      els.kpiDeficit.textContent = formatNum(deficitCnt);
+      if (els.btnZeroFilter) {
+        els.btnZeroFilter.textContent = zeroCnt > 0 ? `Biten (0/0) • ${zeroCnt}` : "Biten (0/0)";
+      }
 
-      const activeViewCls = "flex-1 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 bg-white dark:bg-slate-900 text-depot-900 dark:text-white shadow-sm";
-      const idleViewCls = "flex-1 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white";
-      els.btnViewCards.className = viewMode === "cards" ? activeViewCls : idleViewCls;
-      els.btnViewTable.className = viewMode === "table" ? activeViewCls : idleViewCls;
+      const qNorm = normTr(searchQuery);
+      const qTokens = qNorm ? qNorm.split(" ").filter(Boolean) : [];
 
-      const q = normTr(searchQuery);
-      let hiddenZeroMatches = 0;
       filteredItems = allItems.filter((it) => {
         const zeroed = isZeroedItem(it);
         if (statusFilter === "zero") {
           if (!zeroed) return false;
-        } else if (zeroed) {
-          if (q) {
-            const hayZero = normTr([
-              it.tasnif_no, it.sistem_adi, getItemWorkerName(it),
-              it.raf_adresi, it.depo_bolgesi, it.not_aciklama,
-            ].join(" "));
-            if (hayZero.includes(q)) hiddenZeroMatches++;
-          }
+        } else {
+          if (zeroed) return false;
+          const diff = getDiff(it);
+          if (statusFilter === "equal" && Math.abs(diff) >= 1e-9) return false;
+          if (statusFilter === "surplus" && diff <= 1e-9) return false;
+          if (statusFilter === "deficit" && diff >= -1e-9) return false;
+          if (statusFilter === "photo" && !String(it.foto_data || "").trim()) return false;
+        }
+
+        if (regionFilter !== "all" && String(it.depo_bolgesi || "").trim() !== regionFilter) {
           return false;
         }
 
-        if (regionFilter === "__empty__") {
-          if (String(it.depo_bolgesi || "").trim() !== "") return false;
-        } else if (regionFilter !== "all" && normTr(it.depo_bolgesi) !== normTr(regionFilter)) {
-          return false;
-        }
-
-        const st = getItemStatus(it);
-        if (statusFilter === "equal" && st.key !== "equal") return false;
-        if (statusFilter === "surplus" && st.key !== "surplus") return false;
-        if (statusFilter === "deficit" && st.key !== "deficit") return false;
-        if (statusFilter === "photo" && !getItemPhoto(it)) return false;
-
-        if (q) {
+        if (qTokens.length > 0) {
           const hay = normTr([
-            it.tasnif_no, it.sistem_adi, getItemWorkerName(it),
-            it.raf_adresi, it.depo_bolgesi, it.not_aciklama,
+            it.tasnif_no,
+            it.sistem_adi,
+            it.isci_adi,
+            it.depo_bolgesi,
+            it.raf_adresi,
+            it.not_aciklama,
+            it.birim,
           ].join(" "));
-          if (!hay.includes(q)) return false;
+          for (const tok of qTokens) {
+            if (!hay.includes(tok)) return false;
+          }
         }
         return true;
       });
 
       filteredItems.sort((a, b) => {
-        if (sortMode === "name_asc") return String(a.sistem_adi || "").localeCompare(String(b.sistem_adi || ""), "tr");
-        if (sortMode === "diff_asc") return getItemStatus(a).diff - getItemStatus(b).diff;
-        if (sortMode === "diff_desc") return getItemStatus(b).diff - getItemStatus(a).diff;
-        if (sortMode === "id_desc") return Number(b.id || 0) - Number(a.id || 0);
-        return String(a.tasnif_no || "").localeCompare(String(b.tasnif_no || ""), "tr");
+        if (sortMode === "name_asc") {
+          return String(a.sistem_adi || "").localeCompare(String(b.sistem_adi || ""), "tr");
+        }
+        if (sortMode === "diff_asc") {
+          return getDiff(a) - getDiff(b);
+        }
+        if (sortMode === "diff_desc") {
+          return getDiff(b) - getDiff(a);
+        }
+        if (sortMode === "id_desc") {
+          const ai = Number(a.id);
+          const bi = Number(b.id);
+          if (Number.isFinite(ai) && Number.isFinite(bi)) return bi - ai;
+          return String(b.id || "").localeCompare(String(a.id || ""));
+        }
+        return String(a.tasnif_no || "").localeCompare(String(b.tasnif_no || ""), "tr", { numeric: true });
       });
 
-      els.resultInfo.textContent = `${filteredItems.length.toLocaleString("tr-TR")} sonuç`;
-
+      updateStatusPillStyles();
+      updateViewButtons();
       els.zeroArchiveBar.classList.toggle("hidden", statusFilter !== "zero");
-      els.btnPurgeZeroItems.classList.toggle("hidden", !(isAdmin && zeroCount > 0 && statusFilter === "zero"));
+      if (els.btnPurgeZeroItems) {
+        els.btnPurgeZeroItems.classList.toggle("hidden", !(isAdmin && zeroCnt > 0 && statusFilter === "zero"));
+      }
+      els.resultInfo.textContent = `${filteredItems.length} sonuç`;
 
       if (filteredItems.length === 0) {
+        els.emptyState.classList.remove("hidden");
         els.cardsGrid.classList.add("hidden");
         els.tableWrap.classList.add("hidden");
         els.paginationBar.classList.add("hidden");
-        els.emptyStateDesc.textContent = hiddenZeroMatches > 0
-          ? `Bu arama 'Biten (0/0)' listesinde ${hiddenZeroMatches} kayıtla eşleşiyor. Görmek için Biten (0/0) sekmesine tıklayın.`
+        els.emptyStateDesc.textContent = statusFilter === "zero"
+          ? "Biten (0/0) listesinde kayıt bulunmuyor."
           : "Arama veya filtreleri temizleyin, ya da yeni bir malzeme ekleyin.";
-        els.emptyState.classList.remove("hidden");
         return;
       }
 
       els.emptyState.classList.add("hidden");
       const slice = filteredItems.slice(0, visibleCount);
+
       if (viewMode === "cards") {
-        els.tableWrap.classList.add("hidden");
         els.cardsGrid.classList.remove("hidden");
+        els.tableWrap.classList.add("hidden");
         renderCards(slice);
       } else {
         els.cardsGrid.classList.add("hidden");
@@ -1622,209 +1636,399 @@ create policy "malzemeler_delete_admin"
         renderTable(slice);
       }
 
-      const remaining = filteredItems.length - slice.length;
-      if (remaining > 0) {
-        els.paginationBar.classList.remove("hidden");
-        els.btnLoadMore.textContent = `Daha Fazla Göster (+${Math.min(PAGE_SIZE, remaining)})`;
-        els.btnShowAll.textContent = `Tümünü Göster (${filteredItems.length.toLocaleString("tr-TR")})`;
-      } else {
-        els.paginationBar.classList.add("hidden");
+      const hasMore = filteredItems.length > visibleCount;
+      els.paginationBar.classList.toggle("hidden", !hasMore);
+      if (hasMore) {
+        const rem = filteredItems.length - visibleCount;
+        els.btnLoadMore.textContent = `Daha Fazla Göster (+${Math.min(PAGE_SIZE, rem)})`;
       }
-      updateSettingsCounts();
     }
 
     function renderCards(items) {
-      els.cardsGrid.innerHTML = items.map((it) => {
-        const idStr = escapeHtml(String(it.id));
-        const st = getItemStatus(it);
+      const html = items.map((it) => {
+        const idStr = escapeHtml(it.id);
+        const sys = cleanNum(it.sistem_sayisi);
+        const fiz = cleanNum(it.fiziki_sayisi);
+        const diff = cleanNum(fiz - sys);
         const zeroed = isZeroedItem(it);
-        const curFiziki = cleanNum(it.fiziki_sayisi);
-        const isAtZero = curFiziki <= 0;
-        const photo = getItemPhoto(it);
-        const worker = getItemWorkerName(it);
-        const loc = [it.depo_bolgesi, it.raf_adresi].filter(Boolean).join(" • ");
+        const loc = [String(it.depo_bolgesi || "").trim(), String(it.raf_adresi || "").trim()].filter(Boolean).join(" / ");
+        const worker = String(it.isci_adi || "").trim();
+        const note = String(it.not_aciklama || "").trim();
+        const unit = String(it.birim || "").trim().toUpperCase();
+        const photo = String(it.foto_data || "").trim();
 
-        const borderCls = zeroed
-          ? "border-l-4 border-l-slate-400"
-          : st.key === "equal"
-          ? "border-l-4 border-l-emerald-500"
-          : st.key === "surplus"
-          ? "border-l-4 border-l-amber-400"
-          : "border-l-4 border-l-rose-500";
+        let cardCls = "bg-white dark:bg-slate-900 border-emerald-300 dark:border-emerald-800/80";
+        let badgeCls = "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300";
+        let diffText = "0 (Eşit)";
+        let stripeCls = "bg-emerald-500";
 
-        const badgeCls = zeroed
-          ? "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-          : st.key === "equal"
-          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
-          : st.key === "surplus"
-          ? "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300"
-          : "bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300";
-
-        const diffText = st.key === "equal" ? "0" : formatNum(st.diff, true);
-        const badgeLabel = zeroed ? "Biten 0/0" : `${st.label}${st.key === "equal" ? "" : " " + diffText}`;
-        const minusStateCls = isAtZero
-          ? "opacity-40 cursor-not-allowed"
-          : "hover:bg-rose-500 hover:text-white active:scale-95";
+        if (zeroed) {
+          cardCls = "bg-slate-100 dark:bg-slate-900/70 border-slate-300 dark:border-slate-700 opacity-90";
+          badgeCls = "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
+          diffText = "0/0 (Bitti)";
+          stripeCls = "bg-slate-400";
+        } else if (diff > 1e-9) {
+          cardCls = "bg-amber-50/70 dark:bg-amber-950/20 border-amber-300 dark:border-amber-800/80";
+          badgeCls = "bg-amber-200 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200";
+          diffText = `+${formatNum(diff)} (Fazla)`;
+          stripeCls = "bg-amber-400";
+        } else if (diff < -1e-9) {
+          cardCls = "bg-rose-50/80 dark:bg-rose-950/25 border-rose-300 dark:border-rose-800/80";
+          badgeCls = "bg-rose-600 text-white";
+          diffText = `${formatNum(diff)} (Eksik)`;
+          stripeCls = "bg-rose-500";
+        }
 
         return `
-          <article data-card-id="${idStr}" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 ${borderCls} p-3.5 shadow-sm hover:shadow-md transition flex flex-col gap-3">
-            <div class="flex items-start gap-3">
-              ${
-                photo
-                  ? `<img src="${escapeHtml(photo)}" alt="Malzeme" data-zoom-photo="${escapeHtml(photo)}" class="w-14 h-14 rounded-xl object-cover shrink-0 border border-slate-200 dark:border-slate-700 cursor-zoom-in" />`
-                  : `<div class="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center shrink-0">
-                      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
-                      </svg>
-                    </div>`
-              }
+          <article class="relative overflow-hidden rounded-2xl border shadow-sm p-3.5 flex flex-col gap-2.5 transition ${cardCls}">
+            <div class="absolute inset-y-0 left-0 w-1.5 ${stripeCls}"></div>
+            <div class="pl-1.5 flex items-start justify-between gap-2.5">
               <div class="min-w-0 flex-1">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="font-mono text-[11px] font-bold text-depot-700 dark:text-sky-300 bg-depot-50 dark:bg-sky-950/50 px-2 py-0.5 rounded-md truncate">
-                    ${escapeHtml(it.tasnif_no || "-")}
-                  </span>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${badgeCls}">
-                    ${badgeLabel}
-                  </span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="font-mono text-[11px] font-bold text-slate-700 dark:text-slate-200 bg-black/5 dark:bg-white/10 px-2 py-0.5 rounded-md">${escapeHtml(it.tasnif_no || "-")}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${badgeCls}">${escapeHtml(diffText)}</span>
                 </div>
-                <h3 class="mt-1 text-sm font-bold text-slate-900 dark:text-white leading-snug line-clamp-2">
-                  ${escapeHtml(it.sistem_adi || "İsimsiz Malzeme")}
-                </h3>
-                ${worker ? `<p class="mt-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300 truncate">İşçi dili: ${escapeHtml(worker)}</p>` : ""}
-                ${loc ? `<p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(loc)}</p>` : ""}
+                <h3 class="mt-1.5 text-sm font-bold text-slate-900 dark:text-white leading-snug line-clamp-2">${escapeHtml(it.sistem_adi || "-")}</h3>
+                ${worker ? `<p class="text-[11px] font-medium text-sky-700 dark:text-sky-400 mt-0.5 truncate">Saha: ${escapeHtml(worker)}</p>` : ""}
               </div>
+              ${photo
+                ? `<button type="button" data-zoom-photo="${idStr}" class="shrink-0 w-14 h-14 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 shadow-sm">
+                    <img src="${escapeHtml(photo)}" alt="" class="w-full h-full object-cover" loading="lazy" />
+                  </button>`
+                : ""}
             </div>
 
-            ${it.not_aciklama ? `<p class="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 rounded-xl px-2.5 py-1.5 leading-relaxed">${escapeHtml(it.not_aciklama)}</p>` : ""}
+            ${(loc || note) ? `
+              <div class="pl-1.5 space-y-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                ${loc ? `<p class="font-medium truncate">📍 ${escapeHtml(loc)}</p>` : ""}
+                ${note ? `<p class="italic text-slate-500 dark:text-slate-400 line-clamp-2">${escapeHtml(note)}</p>` : ""}
+              </div>
+            ` : ""}
 
-            <div class="grid grid-cols-12 gap-2 items-center pt-1 mt-auto">
-              <div class="col-span-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 py-1.5 px-1 text-center border border-slate-200 dark:border-slate-700">
-                <span class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400">Tahditsiz</span>
-                <span class="text-sm font-extrabold tabular-nums text-slate-900 dark:text-white">${formatNum(it.sistem_sayisi)}</span>
+            <div class="pl-1.5 mt-auto pt-2 border-t border-black/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs">
+                <span class="text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400 block">Tahditsiz</span>
+                <span class="font-extrabold text-sm tabular-nums text-slate-900 dark:text-white">${formatNum(sys)}${unit ? ` <span class="text-[10px] font-semibold text-slate-500">${escapeHtml(unit)}</span>` : ""}</span>
               </div>
 
-              <div class="col-span-6 flex items-center gap-1">
-                <button type="button" data-step-id="${idStr}" data-step="-1" aria-label="Fiziki sayımı azalt" aria-disabled="${isAtZero ? "true" : "false"}"
-                  class="w-10 h-10 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-lg flex items-center justify-center transition shrink-0 ${minusStateCls}">
-                  −
-                </button>
-                <input type="number" step="any" min="0" data-inline-fiziki="${idStr}" value="${curFiziki}" aria-label="Fiziki sayım"
-                  class="w-full h-10 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-center text-sm font-extrabold tabular-nums focus:ring-2 focus:ring-depot-600 focus:outline-none" />
-                <button type="button" data-step-id="${idStr}" data-step="1" aria-label="Fiziki sayımı artır"
-                  class="w-10 h-10 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-emerald-500 hover:text-white text-slate-900 dark:text-white font-bold text-lg flex items-center justify-center active:scale-95 transition shrink-0">
-                  +
-                </button>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-inline-step="-1" data-item-id="${idStr}" aria-label="Fiziki 1 azalt"
+                  class="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 text-base font-extrabold text-slate-800 dark:text-white flex items-center justify-center active:scale-95 transition">−</button>
+                <input type="number" step="any" min="0" value="${fiz}" data-inline-fiziki="${idStr}" aria-label="Fiziki Sayım"
+                  class="w-16 h-9 px-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-center text-sm font-extrabold tabular-nums text-slate-900 dark:text-white focus:ring-2 focus:ring-depot-600 focus:outline-none" />
+                <button type="button" data-inline-step="1" data-item-id="${idStr}" aria-label="Fiziki 1 artır"
+                  class="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-base font-extrabold text-slate-800 dark:text-white flex items-center justify-center active:scale-95 transition">+</button>
+                <button type="button" data-edit-item="${idStr}"
+                  class="h-9 px-3 rounded-xl bg-depot-800 hover:bg-depot-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-bold transition">Düzenle</button>
               </div>
-
-              <button type="button" data-edit-id="${idStr}"
-                class="col-span-3 h-10 rounded-xl bg-depot-50 dark:bg-slate-800 hover:bg-depot-800 hover:text-white text-depot-800 dark:text-sky-300 text-xs font-bold border border-depot-100 dark:border-slate-700 transition">
-                Düzenle
-              </button>
             </div>
           </article>
         `;
       }).join("");
+      els.cardsGrid.innerHTML = html;
     }
 
     function renderTable(items) {
-      els.tableBody.innerHTML = items.map((it) => {
-        const idStr = escapeHtml(String(it.id));
-        const st = getItemStatus(it);
+      const html = items.map((it) => {
+        const idStr = escapeHtml(it.id);
+        const sys = cleanNum(it.sistem_sayisi);
+        const fiz = cleanNum(it.fiziki_sayisi);
+        const diff = cleanNum(fiz - sys);
         const zeroed = isZeroedItem(it);
-        const curFiziki = cleanNum(it.fiziki_sayisi);
-        const isAtZero = curFiziki <= 0;
-        const loc = [it.depo_bolgesi, it.raf_adresi].filter(Boolean).join(" / ");
-        const rowCls = zeroed
-          ? "bg-slate-200 text-slate-800"
-          : st.key === "equal"
-          ? "bg-[#70AD47] text-slate-950"
-          : st.key === "surplus"
-          ? "bg-[#FFFF00] text-slate-950"
-          : "bg-[#FF4C4C] text-white";
+        const loc = [String(it.depo_bolgesi || "").trim(), String(it.raf_adresi || "").trim()].filter(Boolean).join(" / ");
+        const worker = String(it.isci_adi || "").trim();
 
-        const btnSurface = !zeroed && st.key === "deficit"
-          ? "bg-white/20 hover:bg-white/35 text-white border-white/30"
-          : "bg-white/65 hover:bg-white/95 text-slate-950 border-slate-900/20";
-
-        const inputSurface = !zeroed && st.key === "deficit"
-          ? "bg-white/20 text-white border-white/40 placeholder:text-white/70"
-          : "bg-white/85 text-slate-950 border-slate-900/25";
+        let rowStyle = "background:#70AD47;color:#0f172a;";
+        if (zeroed) rowStyle = "background:#e2e8f0;color:#0f172a;";
+        else if (diff > 1e-9) rowStyle = "background:#FFFF00;color:#0f172a;";
+        else if (diff < -1e-9) rowStyle = "background:#FF4C4C;color:#ffffff;";
 
         return `
-          <tr class="${rowCls} font-medium">
-            <td class="px-3 py-2 font-mono font-bold border-r border-black/10 whitespace-nowrap">${escapeHtml(it.tasnif_no || "-")}</td>
-            <td class="px-3 py-2 border-r border-black/10">
-              <button type="button" data-edit-id="${idStr}" class="text-left hover:underline font-bold">
-                ${escapeHtml(it.sistem_adi || "-")}
-              </button>
+          <tr style="${rowStyle}" class="text-xs font-semibold">
+            <td class="px-3 py-2 border-r border-black/15 font-mono whitespace-nowrap">${escapeHtml(it.tasnif_no || "-")}</td>
+            <td class="px-3 py-2 border-r border-black/15">
+              <div>${escapeHtml(it.sistem_adi || "-")}</div>
+              ${worker ? `<div class="text-[10px] opacity-85 font-medium">Saha: ${escapeHtml(worker)}</div>` : ""}
             </td>
-            <td class="px-3 py-2 text-center font-bold tabular-nums border-r border-black/10">${formatNum(it.sistem_sayisi)}</td>
-            <td class="px-2 py-1.5 border-r border-black/10">
-              <div class="flex items-center justify-center gap-1">
-                <button type="button" data-step-id="${idStr}" data-step="-1" aria-disabled="${isAtZero ? "true" : "false"}"
-                  class="w-7 h-7 rounded-md border font-bold text-sm flex items-center justify-center ${btnSurface} ${isAtZero ? "opacity-40 cursor-not-allowed" : ""}">−</button>
-                <input type="number" step="any" min="0" data-inline-fiziki="${idStr}" value="${curFiziki}"
-                  class="w-16 h-7 rounded-md border text-center font-bold tabular-nums focus:outline-none ${inputSurface}" />
-                <button type="button" data-step-id="${idStr}" data-step="1"
-                  class="w-7 h-7 rounded-md border font-bold text-sm flex items-center justify-center ${btnSurface}">+</button>
+            <td class="px-3 py-2 border-r border-black/15 text-center tabular-nums font-bold whitespace-nowrap">${formatNum(sys)}</td>
+            <td class="px-2 py-1.5 border-r border-black/15 text-center whitespace-nowrap">
+              <div class="inline-flex items-center gap-1">
+                <button type="button" data-inline-step="-1" data-item-id="${idStr}"
+                  class="w-7 h-7 rounded-lg bg-white/90 text-slate-900 hover:bg-white font-extrabold flex items-center justify-center shadow-sm">−</button>
+                <input type="number" step="any" min="0" value="${fiz}" data-inline-fiziki="${idStr}"
+                  class="w-14 h-7 rounded-lg bg-white/95 text-slate-900 text-center font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-slate-900" />
+                <button type="button" data-inline-step="1" data-item-id="${idStr}"
+                  class="w-7 h-7 rounded-lg bg-white/90 text-slate-900 hover:bg-white font-extrabold flex items-center justify-center shadow-sm">+</button>
               </div>
             </td>
-            <td class="px-3 py-2 text-center font-extrabold tabular-nums border-r border-black/10">${st.key === "equal" ? "0" : formatNum(st.diff, true)}</td>
-            <td class="px-3 py-2 border-r border-black/10 whitespace-nowrap">${escapeHtml(loc || "-")}</td>
-            <td class="px-2 py-1.5 text-center">
-              <button type="button" data-edit-id="${idStr}" class="px-2.5 py-1 rounded-md border text-[11px] font-bold ${btnSurface}">Düzenle</button>
+            <td class="px-3 py-2 border-r border-black/15 text-center tabular-nums font-extrabold whitespace-nowrap">${diff > 0 ? `+${formatNum(diff)}` : formatNum(diff)}</td>
+            <td class="px-3 py-2 border-r border-black/15 whitespace-nowrap">${escapeHtml(loc || "-")}</td>
+            <td class="px-2 py-1.5 text-center whitespace-nowrap">
+              <button type="button" data-edit-item="${idStr}"
+                class="h-7 px-2.5 rounded-lg bg-slate-900/90 hover:bg-slate-900 text-white text-[11px] font-bold">Düzenle</button>
             </td>
           </tr>
         `;
       }).join("");
+      els.tableBody.innerHTML = html;
     }
 
-    function queueInlineFizikiUpdate(idStr, newVal) {
+    // --- Veri Yükleme & Canlı Eşitleme ---
+    async function loadMaterials(showLoader = false) {
+      if (isFetching) return;
+      isFetching = true;
+      if (showLoader && allItems.length === 0) {
+        els.loadingState.classList.remove("hidden");
+        els.cardsGrid.classList.add("hidden");
+        els.tableWrap.classList.add("hidden");
+      }
+      setConnectionStatus("sync", "Eşitleniyor...");
+      try {
+        const rows = await fetchAllMaterials();
+        const cols = new Set();
+        for (const r of rows) {
+          Object.keys(r || {}).forEach((k) => cols.add(k));
+        }
+        detectedColumns = cols;
+        allItems = rows.map(mergeLocalMeta);
+
+        updateRegionsDropdown();
+        updateSettingsCounts();
+        updateSchemaStatusUI();
+        applyFiltersAndRender();
+        setConnectionStatus("live", "Canlı");
+      } catch (err) {
+        setConnectionStatus("error", "Bağlantı Hatası");
+        showToast(err.message || "Veriler yüklenemedi.", true);
+      } finally {
+        isFetching = false;
+        els.loadingState.classList.add("hidden");
+      }
+    }
+
+    function stopLiveSync() {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      if (realtimeChannel && realtimeClient) {
+        try { realtimeClient.removeChannel(realtimeChannel); } catch {}
+      }
+      realtimeChannel = null;
+      realtimeClient = null;
+    }
+
+    function startLiveSync() {
+      stopLiveSync();
+      pollTimer = setInterval(() => {
+        if (document.hidden || !authSession) return;
+        if (!els.itemModal.classList.contains("hidden")) return;
+        if (!els.settingsModal.classList.contains("hidden")) return;
+        if (!els.confirmModal.classList.contains("hidden")) return;
+        if (inlineTimers.size > 0) return;
+        loadMaterials(false);
+      }, POLL_INTERVAL_MS);
+
+      try {
+        if (window.supabase && typeof window.supabase.createClient === "function" && supabaseAnonKey) {
+          realtimeClient = window.supabase.createClient(supabaseUrl, supabaseAnonKey, {
+            auth: { persistSession: false, autoRefreshToken: false },
+          });
+          if (authSession?.access_token && realtimeClient.realtime?.setAuth) {
+            realtimeClient.realtime.setAuth(authSession.access_token);
+          }
+          realtimeChannel = realtimeClient
+            .channel("malzemeler-live")
+            .on("postgres_changes", { event: "*", schema: "public", table: TABLE_NAME }, () => {
+              if (!els.itemModal.classList.contains("hidden")) return;
+              if (inlineTimers.size > 0) return;
+              loadMaterials(false);
+            })
+            .subscribe();
+        }
+      } catch {
+        // Realtime isteğe bağlıdır; 15 sn polling yedek olarak çalışmaya devam eder
+      }
+    }
+
+    // --- Kart / Tablo Üzerinde Evet/Hayır Onaylı Fiziki Güncelleme ---
+    async function applyInlineFizikiImmediate(idStr, parsed) {
       const item = allItems.find((x) => String(x.id) === String(idStr));
       if (!item) return;
 
-      const rawNum = toNum(newVal);
-      if (rawNum < 0) showToast("Fiziki sayı 0'ın altına düşemez.");
-      const parsed = Math.max(0, cleanNum(newVal));
+      const prevVal = cleanNum(item.fiziki_sayisi);
       const wasZeroed = isZeroedItem(item);
-
-      if (item._prevFiziki == null) item._prevFiziki = cleanNum(item.fiziki_sayisi);
       item.fiziki_sayisi = parsed;
       const nowZeroed = isZeroedItem(item);
       applyFiltersAndRender();
 
-      if (Math.abs(parsed - item._prevFiziki) < 1e-9 && !inlineTimers.has(idStr)) {
-        delete item._prevFiziki;
+      inlineTimers.set(idStr, true);
+      setConnectionStatus("sync", "Kaydediliyor...");
+      try {
+        await patchMaterial(item.id, { fiziki_sayisi: parsed });
+        setConnectionStatus("live", "Canlı");
+        if (!wasZeroed && nowZeroed) {
+          showToast("Tahditsiz ve Fiziki 0 oldu — kalem aktif listeden kaldırıldı (Biten 0/0'da saklanır).");
+        } else {
+          showToast(`${item.tasnif_no} fiziki stok güncellendi (${formatNum(prevVal)} → ${formatNum(parsed)}).`);
+        }
+      } catch (err) {
+        item.fiziki_sayisi = prevVal;
+        applyFiltersAndRender();
+        setConnectionStatus("error", "Kayıt Hatası");
+        showToast(err.message || "Sayı kaydedilemedi.", true);
+      } finally {
+        inlineTimers.delete(idStr);
+      }
+    }
+
+    async function confirmAndApplyInlineFiziki(idStr, newVal, inputEl = null) {
+      const item = allItems.find((x) => String(x.id) === String(idStr));
+      if (!item) return;
+
+      if (inlineTimers.has(idStr)) {
+        showToast("Önceki kayıt tamamlanıyor, lütfen bekleyin.");
+        if (inputEl) inputEl.value = cleanNum(item.fiziki_sayisi);
         return;
       }
 
-      if (!wasZeroed && nowZeroed) {
-        showToast("Tahditsiz ve Fiziki 0 oldu — kalem aktif listeden kaldırıldı (Biten 0/0'da saklanır).");
+      const oldVal = cleanNum(item.fiziki_sayisi);
+      const rawNum = toNum(newVal);
+      if (rawNum < 0) showToast("Fiziki sayı 0'ın altına düşemez.");
+      const parsed = Math.max(0, cleanNum(newVal));
+
+      if (Math.abs(parsed - oldVal) < 1e-9) {
+        if (inputEl) inputEl.value = oldVal;
+        return;
       }
 
-      if (inlineTimers.has(idStr)) clearTimeout(inlineTimers.get(idStr));
-      setConnectionStatus("sync", "Kaydediliyor...");
-      const timer = setTimeout(async () => {
-        inlineTimers.delete(idStr);
-        const target = allItems.find((x) => String(x.id) === String(idStr));
-        if (!target) return;
-        const valToSave = Math.max(0, cleanNum(target.fiziki_sayisi));
-        try {
-          await patchMaterial(target.id, { fiziki_sayisi: valToSave });
-          delete target._prevFiziki;
-          setConnectionStatus("live", "Canlı");
-        } catch (err) {
-          target.fiziki_sayisi = target._prevFiziki ?? 0;
-          delete target._prevFiziki;
-          applyFiltersAndRender();
-          setConnectionStatus("error", "Kayıt Hatası");
-          showToast(err.message || "Sayı kaydedilemedi.", true);
-        }
-      }, 380);
-      inlineTimers.set(idStr, timer);
+      const diff = cleanNum(parsed - oldVal);
+      const unitTxt = formatUnitWord(item.birim);
+      const tasnif = item.tasnif_no || "-";
+      const name = item.sistem_adi ? ` (${item.sistem_adi})` : "";
+      const actionText = diff < 0
+        ? `fiziki stoktan ${formatNum(Math.abs(diff))} ${unitTxt} düşecek`
+        : `fiziki stoka ${formatNum(diff)} ${unitTxt} eklenecek`;
+      const zeroWarn = Math.abs(cleanNum(item.sistem_sayisi)) < 1e-9 && Math.abs(parsed) < 1e-9
+        ? " (Tahditsiz ve Fiziki 0 olacağı için aktif listeden Biten 0/0 sekmesine taşınır.)"
+        : "";
+
+      const ok = await openConfirm(
+        diff < 0 ? "Stok Düşme Onayı" : "Stok Ekleme Onayı",
+        `${tasnif} tasnifli malzeme${name} ${actionText} (${formatNum(oldVal)} → ${formatNum(parsed)}).${zeroWarn} Emin misiniz?`,
+        "Evet",
+        "Hayır",
+        diff < 0 ? "warning" : "primary"
+      );
+
+      if (!ok) {
+        if (inputEl) inputEl.value = oldVal;
+        return;
+      }
+
+      await applyInlineFizikiImmediate(idStr, parsed);
     }
 
-    function compressImageFile(file, maxDim = 900, quality = 0.72) {
+    // --- Malzeme Ekle / Düzenle Modalı ---
+    function updateModalDiffPreview() {
+      const s = Math.max(0, cleanNum(els.fSystemQty.value));
+      const f = Math.max(0, cleanNum(els.fPhysicalQty.value));
+      const diff = cleanNum(f - s);
+      if (Math.abs(s) < 1e-9 && Math.abs(f) < 1e-9) {
+        els.fDiffPreview.textContent = "0/0 (Bitti)";
+        els.fDiffPreview.className = "h-11 rounded-xl flex items-center justify-center font-extrabold text-xs sm:text-sm tabular-nums bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
+      } else if (Math.abs(diff) < 1e-9) {
+        els.fDiffPreview.textContent = "0 (Eşit)";
+        els.fDiffPreview.className = "h-11 rounded-xl flex items-center justify-center font-extrabold text-xs sm:text-sm tabular-nums bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300";
+      } else if (diff > 0) {
+        els.fDiffPreview.textContent = `+${formatNum(diff)} (Fazla)`;
+        els.fDiffPreview.className = "h-11 rounded-xl flex items-center justify-center font-extrabold text-xs sm:text-sm tabular-nums bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300";
+      } else {
+        els.fDiffPreview.textContent = `${formatNum(diff)} (Eksik)`;
+        els.fDiffPreview.className = "h-11 rounded-xl flex items-center justify-center font-extrabold text-xs sm:text-sm tabular-nums bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300";
+      }
+    }
+
+    function openItemModal(item = null) {
+      pendingPhotoData = null;
+      removePhotoFlag = false;
+      confirmedModalQty = null;
+      els.fPhotoInput.value = "";
+      updateRegionsDropdown();
+
+      if (item) {
+        els.itemModalTitle.textContent = "Malzeme Düzenle";
+        els.fItemId.value = String(item.id);
+        els.fTasnif.value = String(item.tasnif_no || "");
+        els.fSystemName.value = String(item.sistem_adi || "");
+        els.fWorkerName.value = String(item.isci_adi || "");
+        els.fUnit.value = String(item.birim || "");
+        els.fSystemQty.value = cleanNum(item.sistem_sayisi);
+        els.fPhysicalQty.value = cleanNum(item.fiziki_sayisi);
+        els.fShelf.value = String(item.raf_adresi || "");
+        els.fNote.value = String(item.not_aciklama || "");
+
+        const reg = String(item.depo_bolgesi || "").trim();
+        if (!reg) {
+          els.fRegion.value = "";
+          els.fRegionCustom.classList.add("hidden");
+          els.fRegionCustom.value = "";
+        } else if (Array.from(els.fRegion.options).some((o) => o.value === reg)) {
+          els.fRegion.value = reg;
+          els.fRegionCustom.classList.add("hidden");
+          els.fRegionCustom.value = "";
+        } else {
+          els.fRegion.value = "__CUSTOM__";
+          els.fRegionCustom.classList.remove("hidden");
+          els.fRegionCustom.value = reg;
+        }
+
+        const photo = String(item.foto_data || "").trim();
+        if (photo) {
+          els.fPhotoPreview.src = photo;
+          els.fPhotoPreviewWrap.classList.remove("hidden");
+          els.fPhotoPreviewWrap.classList.add("flex");
+        } else {
+          els.fPhotoPreview.src = "";
+          els.fPhotoPreviewWrap.classList.add("hidden");
+          els.fPhotoPreviewWrap.classList.remove("flex");
+        }
+
+        els.quickIssueWrap.classList.remove("hidden");
+        els.quickIssueQty.value = "1";
+        els.btnDeleteItem.classList.toggle("hidden", !isAdmin);
+      } else {
+        els.itemModalTitle.textContent = "Yeni Malzeme Ekle";
+        els.fItemId.value = "";
+        els.fTasnif.value = "";
+        els.fSystemName.value = "";
+        els.fWorkerName.value = "";
+        els.fUnit.value = "AD";
+        els.fSystemQty.value = "0";
+        els.fPhysicalQty.value = "0";
+        els.fRegion.value = "";
+        els.fRegionCustom.classList.add("hidden");
+        els.fRegionCustom.value = "";
+        els.fShelf.value = "";
+        els.fNote.value = "";
+        els.fPhotoPreview.src = "";
+        els.fPhotoPreviewWrap.classList.add("hidden");
+        els.fPhotoPreviewWrap.classList.remove("flex");
+        els.quickIssueWrap.classList.add("hidden");
+        els.btnDeleteItem.classList.add("hidden");
+      }
+
+      updateModalDiffPreview();
+      updateSchemaStatusUI();
+      els.itemModal.classList.remove("hidden");
+      setTimeout(() => els.fTasnif.focus(), 60);
+    }
+
+    function closeItemModal() {
+      els.itemModal.classList.add("hidden");
+    }
+
+    function compressImageFile(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = () => reject(new Error("Fotoğraf okunamadı."));
@@ -1832,9 +2036,10 @@ create policy "malzemeler_delete_admin"
           const img = new Image();
           img.onerror = () => reject(new Error("Geçersiz görsel dosyası."));
           img.onload = () => {
+            const maxDim = 960;
             let { width, height } = img;
             if (width > maxDim || height > maxDim) {
-              if (width > height) {
+              if (width >= height) {
                 height = Math.round((height * maxDim) / width);
                 width = maxDim;
               } else {
@@ -1846,8 +2051,10 @@ create policy "malzemeler_delete_admin"
             canvas.width = width;
             canvas.height = height;
             const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, width, height);
             ctx.drawImage(img, 0, 0, width, height);
-            resolve(canvas.toDataURL("image/jpeg", quality));
+            resolve(canvas.toDataURL("image/jpeg", 0.72));
           };
           img.src = reader.result;
         };
@@ -1855,101 +2062,74 @@ create policy "malzemeler_delete_admin"
       });
     }
 
-    function updateModalDiffPreview() {
-      const s = Math.max(0, cleanNum(els.fSystemQty.value));
-      const f = Math.max(0, cleanNum(els.fPhysicalQty.value));
-      const diff = cleanNum(f - s);
-      if (Math.abs(s) < 1e-9 && Math.abs(f) < 1e-9) {
-        els.fDiffPreview.textContent = "0 (Biten)";
-        els.fDiffPreview.className = "h-11 rounded-xl flex items-center justify-center font-extrabold text-xs sm:text-sm tabular-nums bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
-        return;
-      }
-      els.fDiffPreview.textContent = Math.abs(diff) < 1e-9 ? "0 (Eşit)" : formatNum(diff, true);
-      if (Math.abs(diff) < 1e-9) {
-        els.fDiffPreview.className = "h-11 rounded-xl flex items-center justify-center font-extrabold text-xs sm:text-sm tabular-nums bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300";
-      } else if (diff > 0) {
-        els.fDiffPreview.className = "h-11 rounded-xl flex items-center justify-center font-extrabold text-xs sm:text-sm tabular-nums bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300";
-      } else {
-        els.fDiffPreview.className = "h-11 rounded-xl flex items-center justify-center font-extrabold text-xs sm:text-sm tabular-nums bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300";
-      }
-    }
-
-    function openItemModal(item = null) {
-      pendingPhotoData = null;
-      removePhotoFlag = false;
-      els.fPhotoInput.value = "";
-
-      if (item) {
-        els.itemModalTitle.textContent = "Malzeme Düzenle";
-        els.fItemId.value = String(item.id);
-        els.fTasnif.value = item.tasnif_no || "";
-        els.fSystemName.value = item.sistem_adi || "";
-        els.fWorkerName.value = getItemWorkerName(item);
-        els.fUnit.value = item.birim || "";
-        els.fSystemQty.value = Math.max(0, cleanNum(item.sistem_sayisi));
-        els.fPhysicalQty.value = Math.max(0, cleanNum(item.fiziki_sayisi));
-        populateModalRegionSelect(item.depo_bolgesi || "");
-        els.fShelf.value = item.raf_adresi || "";
-        els.fNote.value = item.not_aciklama || "";
-        els.quickIssueQty.value = "1";
-        els.quickIssueWrap.classList.remove("hidden");
-        els.btnDeleteItem.classList.toggle("hidden", !isAdmin);
-
-        const photo = getItemPhoto(item);
-        if (photo) {
-          els.fPhotoPreview.src = photo;
-          els.fPhotoPreviewWrap.classList.remove("hidden");
-          els.fPhotoPreviewWrap.classList.add("flex");
-        } else {
-          els.fPhotoPreviewWrap.classList.add("hidden");
-          els.fPhotoPreviewWrap.classList.remove("flex");
-        }
-      } else {
-        els.itemModalTitle.textContent = "Yeni Malzeme Ekle";
-        els.fItemId.value = "";
-        els.fTasnif.value = "";
-        els.fSystemName.value = "";
-        els.fWorkerName.value = "";
-        els.fUnit.value = "AD";
-        els.fSystemQty.value = "0";
-        els.fPhysicalQty.value = "0";
-        populateModalRegionSelect("");
-        els.fShelf.value = "";
-        els.fNote.value = "";
-        els.quickIssueWrap.classList.add("hidden");
-        els.btnDeleteItem.classList.add("hidden");
-        els.fPhotoPreviewWrap.classList.add("hidden");
-        els.fPhotoPreviewWrap.classList.remove("flex");
-      }
-
-      updateModalDiffPreview();
-      els.itemModal.classList.remove("hidden");
-      setTimeout(() => els.fTasnif.focus(), 60);
-    }
-
-    function closeItemModal() {
-      els.itemModal.classList.add("hidden");
-    }
-
-    async function handleSaveItem(e) {
+    async function handleItemFormSubmit(e) {
       e.preventDefault();
       const id = els.fItemId.value.trim();
       const tasnif = els.fTasnif.value.trim();
       const name = els.fSystemName.value.trim();
-      if (!tasnif || !name) {
-        showToast("Tasnif no ve malzeme adı zorunludur.", true);
-        return;
-      }
-
-      const regionVal = els.fRegion.value === "__custom__"
+      const sysQty = cleanNum(els.fSystemQty.value);
+      const fizQty = cleanNum(els.fPhysicalQty.value);
+      const regionVal = els.fRegion.value === "__CUSTOM__"
         ? els.fRegionCustom.value.trim()
         : els.fRegion.value.trim();
 
-      const sysQty = cleanNum(els.fSystemQty.value);
-      const fizQty = cleanNum(els.fPhysicalQty.value);
+      if (!tasnif || !name) {
+        showToast("Tasnif No ve Malzeme Adı zorunludur.", true);
+        return;
+      }
       if (sysQty < 0 || fizQty < 0) {
         showToast("Tahditsiz ve Fiziki sayılar 0'ın altına düşemez.", true);
         return;
+      }
+
+      const workerVal = els.fWorkerName.value.trim();
+      const unitVal = els.fUnit.value.trim().toUpperCase();
+
+      if (id) {
+        const existing = allItems.find((x) => String(x.id) === id);
+        if (existing) {
+          const oldS = cleanNum(existing.sistem_sayisi);
+          const oldF = cleanNum(existing.fiziki_sayisi);
+          const sChanged = Math.abs(sysQty - oldS) >= 1e-9;
+          const fChanged = Math.abs(fizQty - oldF) >= 1e-9;
+          const alreadyConfirmed = confirmedModalQty
+            && confirmedModalQty.id === id
+            && Math.abs(confirmedModalQty.s - sysQty) < 1e-9
+            && Math.abs(confirmedModalQty.f - fizQty) < 1e-9;
+
+          if ((sChanged || fChanged) && !alreadyConfirmed) {
+            const unitTxt = formatUnitWord(unitVal || existing.birim);
+            const changes = [];
+            if (sChanged) {
+              const diffS = cleanNum(sysQty - oldS);
+              changes.push(
+                diffS < 0
+                  ? `Tahditsiz stoktan ${formatNum(Math.abs(diffS))} ${unitTxt} düşecek (${formatNum(oldS)} → ${formatNum(sysQty)})`
+                  : `Tahditsiz stoka ${formatNum(diffS)} ${unitTxt} eklenecek (${formatNum(oldS)} → ${formatNum(sysQty)})`
+              );
+            }
+            if (fChanged) {
+              const diffF = cleanNum(fizQty - oldF);
+              changes.push(
+                diffF < 0
+                  ? `fiziki stoktan ${formatNum(Math.abs(diffF))} ${unitTxt} düşecek (${formatNum(oldF)} → ${formatNum(fizQty)})`
+                  : `fiziki stoka ${formatNum(diffF)} ${unitTxt} eklenecek (${formatNum(oldF)} → ${formatNum(fizQty)})`
+              );
+            }
+            const isDecrease = (sChanged && sysQty < oldS) || (fChanged && fizQty < oldF);
+            const zeroWarn = Math.abs(sysQty) < 1e-9 && Math.abs(fizQty) < 1e-9
+              ? " (Tahditsiz ve Fiziki 0 olacağı için aktif listeden Biten 0/0 sekmesine taşınır.)"
+              : "";
+            const ok = await openConfirm(
+              isDecrease ? "Stok Düşme Onayı" : "Stok Değişikliği Onayı",
+              `${tasnif} tasnifli malzeme (${name}) için ${changes.join(" ve ")}.${zeroWarn} Emin misiniz?`,
+              "Evet",
+              "Hayır",
+              isDecrease ? "warning" : "primary"
+            );
+            if (!ok) return;
+          }
+        }
       }
 
       const payload = {
@@ -1962,59 +2142,48 @@ create policy "malzemeler_delete_admin"
         not_aciklama: els.fNote.value.trim(),
       };
 
-      const workerVal = els.fWorkerName.value.trim();
-      const unitVal = els.fUnit.value.trim().toUpperCase();
       if (detectedColumns.has("isci_adi")) payload.isci_adi = workerVal;
-      if (detectedColumns.has("birim") && unitVal) payload.birim = unitVal;
+      if (detectedColumns.has("birim")) payload.birim = unitVal || "AD";
       if (detectedColumns.has("foto_data")) {
-        if (removePhotoFlag) payload.foto_data = null;
-        else if (pendingPhotoData) payload.foto_data = pendingPhotoData;
+        if (removePhotoFlag) payload.foto_data = "";
+        else if (pendingPhotoData !== null) payload.foto_data = pendingPhotoData;
       }
 
       els.btnSaveItem.disabled = true;
       els.btnSaveItem.textContent = "Kaydediliyor...";
       try {
-        let savedRecord;
-        const isNowZeroed = Math.abs(sysQty) < 1e-9 && Math.abs(fizQty) < 1e-9;
+        let saved;
         if (id) {
-          savedRecord = await patchMaterial(id, payload);
-          const idx = allItems.findIndex((x) => String(x.id) === id);
-          if (idx >= 0) allItems[idx] = { ...allItems[idx], ...(savedRecord || payload) };
-          showToast(
-            isNowZeroed
-              ? "Tahditsiz ve Fiziki 0 oldu — kalem aktif listeden kaldırıldı (Biten 0/0'da saklanır)."
-              : "Malzeme güncellendi."
-          );
+          saved = await patchMaterial(id, payload);
         } else {
-          const inserted = await insertMaterials([payload]);
-          savedRecord = inserted && inserted[0] ? inserted[0] : null;
-          if (savedRecord) allItems.push(savedRecord);
-          showToast(
-            isNowZeroed
-              ? "Kayıt 0/0 olarak eklendi ve 'Biten (0/0)' listesine alındı."
-              : "Yeni malzeme eklendi."
-          );
+          saved = await insertMaterial(payload);
         }
 
-        const savedId = savedRecord ? String(savedRecord.id) : id;
-        if (savedId) {
-          const prevMeta = localMetaMap[savedId] || {};
-          const nextMeta = { ...prevMeta };
-          if (!detectedColumns.has("isci_adi")) nextMeta.isci_adi = workerVal;
-          if (!detectedColumns.has("foto_data")) {
-            if (removePhotoFlag) delete nextMeta.foto_data;
-            else if (pendingPhotoData) nextMeta.foto_data = pendingPhotoData;
-          }
-          if (Object.keys(nextMeta).length > 0) localMetaMap[savedId] = nextMeta;
-          else delete localMetaMap[savedId];
+        const sid = String(saved.id);
+        const existingLocal = localMetaMap[sid] || {};
+        if (!detectedColumns.has("isci_adi")) existingLocal.isci_adi = workerVal;
+        if (!detectedColumns.has("birim")) existingLocal.birim = unitVal || "AD";
+        if (!detectedColumns.has("foto_data")) {
+          if (removePhotoFlag) existingLocal.foto_data = "";
+          else if (pendingPhotoData !== null) existingLocal.foto_data = pendingPhotoData;
+        }
+        if (Object.keys(existingLocal).length > 0) {
+          localMetaMap[sid] = existingLocal;
           saveLocalMeta();
         }
 
+        const merged = mergeLocalMeta(saved);
+        const idx = allItems.findIndex((x) => String(x.id) === sid);
+        if (idx >= 0) allItems[idx] = merged;
+        else allItems.push(merged);
+
         updateRegionsDropdown();
+        updateSettingsCounts();
         applyFiltersAndRender();
         closeItemModal();
+        showToast(id ? "Malzeme güncellendi." : "Yeni malzeme eklendi.");
       } catch (err) {
-        showToast(err.message || "Kayıt sırasında hata oluştu.", true);
+        showToast(err.message || "Kayıt kaydedilemedi.", true);
       } finally {
         els.btnSaveItem.disabled = false;
         els.btnSaveItem.textContent = "Kaydet";
@@ -2022,346 +2191,303 @@ create policy "malzemeler_delete_admin"
     }
 
     async function handleDeleteCurrentItem() {
-      if (!isAdmin) {
-        showToast("Silme yetkisi yalnızca Yönetici hesabına aittir.", true);
-        return;
-      }
       const id = els.fItemId.value.trim();
-      if (!id) return;
+      if (!id || !isAdmin) return;
       const item = allItems.find((x) => String(x.id) === id);
       const ok = await openConfirm(
         "Malzemeyi Kalıcı Sil",
-        `"${item ? item.sistem_adi : id}" kaydını kalıcı olarak silmek istiyor musunuz?`,
-        "Sil"
+        `${item?.tasnif_no || ""} (${item?.sistem_adi || ""}) kaydını kalıcı olarak silmek istediğinize emin misiniz?`,
+        "Kalıcı Sil",
+        "Vazgeç",
+        "danger"
       );
       if (!ok) return;
+
       try {
-        await deleteMaterialById(id);
+        await deleteMaterial(id);
         allItems = allItems.filter((x) => String(x.id) !== id);
         delete localMetaMap[id];
         saveLocalMeta();
         updateRegionsDropdown();
+        updateSettingsCounts();
         applyFiltersAndRender();
         closeItemModal();
-        showToast("Malzeme silindi.");
+        showToast("Malzeme kalıcı olarak silindi.");
       } catch (err) {
-        showToast(err.message || "Silme işlemi başarısız.", true);
+        showToast(err.message || "Silme başarısız.", true);
       }
     }
 
-    async function purgeZeroedItems() {
-      if (!isAdmin) {
-        showToast("Kalıcı silme yetkisi yalnızca Yönetici hesabına aittir.", true);
-        return;
-      }
-      const zeroItems = allItems.filter((it) => isZeroedItem(it));
-      if (zeroItems.length === 0) {
-        showToast("Silinecek 0/0 kayıt bulunmuyor.");
-        return;
-      }
+    async function handlePurgeZeroItems() {
+      if (!isAdmin) return;
+      const zeroItems = allItems.filter(isZeroedItem);
+      if (zeroItems.length === 0) return;
+
       const ok = await openConfirm(
-        "0/0 Kayıtları Kalıcı Sil",
-        `Tahditsiz ve Fiziki sayısı 0 olan ${zeroItems.length.toLocaleString("tr-TR")} malzeme veritabanından kalıcı olarak silinecektir. Onaylıyor musunuz?`,
-        "Kalıcı Sil"
+        "Biten (0/0) Kayıtları Kalıcı Sil",
+        `Tahditsiz ve Fiziki sayısı 0 olan ${zeroItems.length} kayıt kalıcı olarak silinecek. Emin misiniz?`,
+        "Hepsini Sil",
+        "Vazgeç",
+        "danger"
       );
       if (!ok) return;
 
-      setProgress(true, "0/0 kayıtlar temizleniyor...", 10, `0 / ${zeroItems.length}`);
-      let deletedCount = 0;
+      showProgress("Biten (0/0) kayıtlar siliniyor...", `0 / ${zeroItems.length}`, 5);
+      let done = 0;
       const errors = [];
-      try {
-        for (let i = 0; i < zeroItems.length; i += 8) {
-          const chunk = zeroItems.slice(i, i + 8);
-          await Promise.all(chunk.map(async (it) => {
-            try {
-              await deleteMaterialById(it.id);
-              allItems = allItems.filter((x) => String(x.id) !== String(it.id));
-              deletedCount++;
-            } catch (err) {
-              errors.push(err.message || String(it.id));
-            }
-          }));
-          const pct = Math.round(((i + chunk.length) / zeroItems.length) * 100);
-          setProgress(true, "0/0 kayıtlar temizleniyor...", pct, `${Math.min(i + chunk.length, zeroItems.length)} / ${zeroItems.length}`);
+      for (const it of zeroItems) {
+        try {
+          await deleteMaterial(it.id);
+          allItems = allItems.filter((x) => String(x.id) !== String(it.id));
+          delete localMetaMap[String(it.id)];
+        } catch (err) {
+          errors.push(err.message);
         }
-        updateRegionsDropdown();
-        applyFiltersAndRender();
-        if (errors.length > 0) showToast(`${deletedCount} kayıt silindi, ${errors.length} kayıt silinemedi.`, true);
-        else showToast(`${deletedCount} adet 0/0 kayıt kalıcı olarak silindi.`);
-      } finally {
-        setProgress(false);
+        done++;
+        showProgress("Biten (0/0) kayıtlar siliniyor...", `${done} / ${zeroItems.length}`, (done / zeroItems.length) * 100);
       }
+      saveLocalMeta();
+      hideProgress();
+      updateSettingsCounts();
+      applyFiltersAndRender();
+      if (errors.length > 0) showToast(`Bazı kayıtlar silinemedi (${errors.length} hata).`, true);
+      else showToast(`${done} adet biten kayıt silindi.`);
     }
 
-    function openClearAllModal() {
-      if (!isAdmin) {
-        showToast("Bu işlem yalnızca Yönetici hesabına açıktır.", true);
+    // --- Excel / CSV İçe Aktarım (Yönetici) ---
+    async function handleExcelImportFile(file) {
+      if (!isAdmin || !file) return;
+      if (typeof window.XLSX === "undefined") {
+        showToast("Excel okuma kütüphanesi henüz yüklenmedi. Sayfayı yenileyin.", true);
         return;
       }
-      els.clearAllCountText.textContent = `${allItems.length.toLocaleString("tr-TR")} malzemenin`;
-      els.clearAllPassword.value = "";
-      els.clearAllConfirmWord.value = "";
-      els.clearAllError.classList.add("hidden");
-      els.clearAllModal.classList.remove("hidden");
-      setTimeout(() => els.clearAllPassword.focus(), 60);
-    }
-
-    async function handleClearAllSubmit(e) {
-      e.preventDefault();
-      if (!isAdmin || !authSession) return;
-      const pw = els.clearAllPassword.value;
-      const word = els.clearAllConfirmWord.value.trim().toUpperCase();
-      els.clearAllError.classList.add("hidden");
-
-      if (word !== "SIL") {
-        els.clearAllError.textContent = "Lütfen onay kutusuna büyük harfle SIL yazın.";
-        els.clearAllError.classList.remove("hidden");
-        return;
-      }
-
-      els.btnConfirmClearAll.disabled = true;
-      els.btnConfirmClearAll.textContent = "Doğrulanıyor...";
       try {
-        await sbAuthLogin(authSession.email, pw);
-        els.clearAllModal.classList.add("hidden");
-        els.settingsModal.classList.add("hidden");
-        setProgress(true, "Tüm liste kalıcı olarak siliniyor...", 20, "Lütfen pencereyi kapatmayın...");
-
-        const resp = await authFetch(`${supabaseUrl}/rest/v1/${TABLE_NAME}?id=not.is.null`, {
-          method: "DELETE",
-          headers: { Prefer: "return=minimal" },
-        });
-        if (!resp.ok) {
-          const detail = await resp.text().catch(() => "");
-          throw new Error(`Toplu silme başarısız (HTTP ${resp.status}): ${detail || resp.statusText}`);
-        }
-        allItems = [];
-        localMetaMap = {};
-        saveLocalMeta();
-        updateRegionsDropdown();
-        applyFiltersAndRender();
-        showToast("Tüm liste kalıcı olarak temizlendi.");
-      } catch (err) {
-        els.clearAllError.textContent = err.message || "Şifre doğrulanamadı veya silme reddedildi.";
-        els.clearAllError.classList.remove("hidden");
-        els.clearAllModal.classList.remove("hidden");
-      } finally {
-        els.btnConfirmClearAll.disabled = false;
-        els.btnConfirmClearAll.textContent = "Kalıcı Olarak Tümünü Sil";
-        setProgress(false);
-      }
-    }
-
-    async function handleExcelImport(file) {
-      if (!isAdmin) {
-        showToast("Excel yükleme yetkisi yalnızca Yönetici hesabına aittir.", true);
-        return;
-      }
-      if (!window.XLSX) {
-        showToast("Excel okuma kütüphanesi yüklenemedi. Sayfayı yenileyin.", true);
-        return;
-      }
-      setProgress(true, "Excel dosyası okunuyor...", 15, file.name);
-      try {
-        const buffer = await file.arrayBuffer();
-        const wb = window.XLSX.read(buffer, { type: "array" });
-        const sheetName = wb.SheetNames.includes("KKY Güncel Depo Sayı") ? "KKY Güncel Depo Sayı" : wb.SheetNames[0];
+        const buf = await file.arrayBuffer();
+        const wb = window.XLSX.read(buf, { type: "array" });
+        const sheetName = wb.SheetNames.find((n) => normTr(n).includes("kky")) || wb.SheetNames[0];
         const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: "" });
-        if (!rows || rows.length < 2) throw new Error("Dosyada aktarılacak satır bulunamadı.");
+        if (!rows || rows.length < 2) {
+          showToast("Dosyada aktarılacak veri bulunamadı.", true);
+          return;
+        }
 
         let headerIdx = 0;
-        for (let i = 0; i < Math.min(10, rows.length); i++) {
-          const line = normTr(rows[i].join(" "));
-          if ((line.includes("tasnif") || line.includes("malzeme")) && (line.includes("tahditsiz") || line.includes("fiziki") || line.includes("sistem"))) {
-            headerIdx = i;
+        for (let r = 0; r < Math.min(12, rows.length); r++) {
+          const joined = rows[r].map(normTr).join(" ");
+          if (joined.includes("tasnif") && (joined.includes("tahditsiz") || joined.includes("fiziki") || joined.includes("sistem"))) {
+            headerIdx = r;
             break;
           }
         }
-        const headers = rows[headerIdx].map((h) => normTr(h));
-        const findCol = (preds, fallback) => {
-          const idx = headers.findIndex(preds);
+        const headers = rows[headerIdx].map(normTr);
+        const findCol = (pred, fallback = -1) => {
+          const idx = headers.findIndex(pred);
           return idx >= 0 ? idx : fallback;
         };
 
-        const cTasnif = findCol((h) => h.includes("tasnif") || h.includes("kod"), 0);
-        const cName = findCol((h) => h.includes("malzeme") || h.includes("tanim") || h.includes("isim") || h.includes("ad"), 1);
+        const cTasnif = findCol((h) => h.includes("tasnif") || h.includes("malzeme kodu") || h === "kod", 0);
+        const cName = findCol((h) => (
+          h.includes("malzeme adi")
+          || h.includes("sistem adi")
+          || h.includes("tanim")
+          || h.includes("isim")
+          || (h.includes("malzeme") && !h.includes("kodu") && !h.includes("grubu") && !h.includes("turu"))
+          || h === "ad"
+          || h === "adi"
+        ), 1);
         const cSystem = findCol((h) => h.includes("tahditsiz") || h.includes("sistem"), 2);
-        const cUnit = findCol((h) => h.includes("birim") || h.includes("olcu"), -1);
-        const cFiziki = findCol((h) => h.includes("fiziki") || h.includes("sayim") || h.includes("reel"), 4);
-        const cRegion = findCol((h) => h.includes("bolge") || h.includes("depo"), -1);
-        const cShelf = findCol((h) => h.includes("raf") || h.includes("adres"), -1);
-        const cNote = findCol((h) => h.includes("not") || h.includes("aciklama"), -1);
-
-        const parsed = [];
-        for (let r = headerIdx + 1; r < rows.length; r++) {
-          const row = rows[r];
-          if (!row) continue;
-          const tasnif = String(row[cTasnif] ?? "").trim();
-          const name = String(row[cName] ?? "").trim();
-          if (!tasnif) continue;
-          const rec = {
-            tasnif_no: tasnif,
-            sistem_adi: name || tasnif,
-            sistem_sayisi: Math.max(0, cleanNum(row[cSystem])),
-            fiziki_sayisi: Math.max(0, cleanNum(row[cFiziki])),
-            depo_bolgesi: cRegion >= 0 ? String(row[cRegion] || "").trim() : "",
-            raf_adresi: cShelf >= 0 ? String(row[cShelf] || "").trim() : "",
-            not_aciklama: cNote >= 0 ? String(row[cNote] || "").trim() : "",
-          };
-          if (detectedColumns.has("birim") && cUnit >= 0) {
-            rec.birim = String(row[cUnit] || "").trim().toUpperCase();
-          }
-          parsed.push(rec);
-        }
-
-        if (parsed.length === 0) throw new Error("Geçerli malzeme satırı bulunamadı.");
-        setProgress(false);
-        const ok = await openConfirm(
-          "Excel İçe Aktarımı",
-          `${parsed.length.toLocaleString("tr-TR")} satır bulundu. Eşleşenler güncellenecek, yeni olanlar eklenecektir. Devam edilsin mi?`,
-          "Aktar"
-        );
-        if (!ok) return;
+        const cFiziki = findCol((h) => h.includes("fiziki") || h.includes("sayim"), 4);
+        const cUnit = findCol((h) => h.includes("birim") || h.includes("olcu"));
+        const cLoc = findCol((h) => h.includes("depo / raf") || h.includes("depo/raf") || (h.includes("depo") && h.includes("raf")));
+        const cRegion = findCol((h) => h.includes("bolge") || (h.includes("depo") && !h.includes("raf")));
+        const cShelf = findCol((h) => h.includes("raf") && !h.includes("depo"));
+        const cNote = findCol((h) => h.includes("not") || h.includes("aciklama"));
+        const cWorker = findCol((h) => h.includes("isci") || h.includes("usta") || h.includes("saha"));
 
         const byPair = new Map();
         const byTasnif = new Map();
-        allItems.forEach((it) => {
+        for (const it of allItems) {
           const tk = normTr(it.tasnif_no);
           const nk = normTr(it.sistem_adi);
-          if (!tk) return;
+          if (!tk) continue;
           byPair.set(`${tk}||${nk}`, it);
           if (!byTasnif.has(tk)) byTasnif.set(tk, []);
           byTasnif.get(tk).push(it);
-        });
+        }
 
-        const toInsert = [];
-        const toUpdate = [];
-        parsed.forEach((rec) => {
-          const tk = normTr(rec.tasnif_no);
-          const nk = normTr(rec.sistem_adi);
-          let existing = byPair.get(`${tk}||${nk}`);
-          if (!existing) {
-            const list = byTasnif.get(tk) || [];
-            if (list.length === 1) existing = list[0];
+        const updates = [];
+        const inserts = [];
+        for (let r = headerIdx + 1; r < rows.length; r++) {
+          const row = rows[r];
+          const tasnif = String(row[cTasnif] ?? "").trim();
+          const name = String(row[cName] ?? "").trim();
+          if (!tasnif && !name) continue;
+          if (["toplam", "genel toplam", "ara toplam"].includes(normTr(tasnif))) continue;
+
+          const sysVal = Math.max(0, cleanNum(row[cSystem]));
+          const fizVal = Math.max(0, cleanNum(row[cFiziki]));
+          const record = {
+            tasnif_no: tasnif || name,
+            sistem_adi: name || tasnif,
+            sistem_sayisi: sysVal,
+            fiziki_sayisi: fizVal,
+          };
+
+          if (cUnit >= 0 && detectedColumns.has("birim")) record.birim = String(row[cUnit] ?? "").trim().toUpperCase();
+          if (cNote >= 0) record.not_aciklama = String(row[cNote] ?? "").trim();
+          if (cWorker >= 0 && detectedColumns.has("isci_adi")) record.isci_adi = String(row[cWorker] ?? "").trim();
+          if (cLoc >= 0) {
+            const locStr = String(row[cLoc] ?? "").trim();
+            if (locStr) {
+              const parts = locStr.split("/").map((p) => p.trim());
+              record.depo_bolgesi = parts[0] || "";
+              record.raf_adresi = parts.slice(1).join(" / ") || "";
+            }
+          } else {
+            if (cRegion >= 0) record.depo_bolgesi = String(row[cRegion] ?? "").trim();
+            if (cShelf >= 0) record.raf_adresi = String(row[cShelf] ?? "").trim();
           }
-          if (existing) toUpdate.push({ id: existing.id, patch: rec });
-          else toInsert.push(rec);
-        });
 
-        setProgress(true, "Supabase'e aktarılıyor...", 10, `${toUpdate.length} güncelleme, ${toInsert.length} yeni kayıt`);
-        const totalOps = toUpdate.length + toInsert.length;
+          const tk = normTr(tasnif);
+          const nk = normTr(name);
+          let matched = byPair.get(`${tk}||${nk}`);
+          if (!matched) {
+            const cands = byTasnif.get(tk) || [];
+            if (cands.length === 1) matched = cands[0];
+          }
+          if (matched) updates.push({ id: matched.id, patch: record });
+          else inserts.push(record);
+        }
+
+        if (updates.length === 0 && inserts.length === 0) {
+          showToast("Dosyada geçerli satır bulunamadı.", true);
+          return;
+        }
+
+        const ok = await openConfirm(
+          "Excel / CSV İçe Aktarım Onayı",
+          `${updates.length} mevcut kayıt güncellenecek, ${inserts.length} yeni kayıt eklenecek. Devam edilsin mi?`,
+          "Aktar",
+          "Vazgeç",
+          "primary"
+        );
+        if (!ok) return;
+
+        const total = updates.length + inserts.length;
         let done = 0;
+        let failed = 0;
+        showProgress("Excel verileri aktarılıyor...", `0 / ${total}`, 5);
 
-        for (let i = 0; i < toInsert.length; i += 200) {
-          const chunk = toInsert.slice(i, i + 200);
-          await insertMaterials(chunk);
-          done += chunk.length;
-          setProgress(true, "Yeni kayıtlar ekleniyor...", Math.round((done / totalOps) * 100), `${done} / ${totalOps}`);
+        for (const u of updates) {
+          try { await patchMaterial(u.id, u.patch); } catch { failed++; }
+          done++;
+          if (done % 10 === 0 || done === total) {
+            showProgress("Excel verileri aktarılıyor...", `${done} / ${total}`, (done / total) * 100);
+          }
         }
-        for (let i = 0; i < toUpdate.length; i += 8) {
-          const chunk = toUpdate.slice(i, i + 8);
-          await Promise.all(chunk.map((u) => patchMaterial(u.id, u.patch)));
-          done += chunk.length;
-          setProgress(true, "Kayıtlar güncelleniyor...", Math.round((done / totalOps) * 100), `${done} / ${totalOps}`);
+        for (const ins of inserts) {
+          try { await insertMaterial(ins); } catch { failed++; }
+          done++;
+          if (done % 10 === 0 || done === total) {
+            showProgress("Excel verileri aktarılıyor...", `${done} / ${total}`, (done / total) * 100);
+          }
         }
-
-        await loadData(false);
-        els.settingsModal.classList.add("hidden");
-        showToast(`Tamamlandı! ${toInsert.length} eklendi, ${toUpdate.length} güncellendi.`);
+        hideProgress();
+        await loadMaterials(false);
+        showToast(failed > 0 ? `Aktarım tamamlandı (${failed} hata).` : `${total} satır başarıyla aktarıldı.`, failed > 0);
       } catch (err) {
-        showToast(err.message || "Excel yükleme hatası.", true);
-      } finally {
-        setProgress(false);
-        els.excelFileInput.value = "";
+        hideProgress();
+        showToast(err.message || "Excel dosyası okunamadı.", true);
       }
     }
 
+    // --- Renkli Excel (.xlsx) Dışa Aktarma ---
     async function exportColoredExcel() {
-      const exportRows = allItems.filter((it) => !isZeroedItem(it));
-      if (exportRows.length === 0) {
-        showToast("İndirilecek aktif malzeme bulunmuyor.", true);
+      if (allItems.length === 0) {
+        showToast("Dışa aktarılacak kayıt yok.", true);
         return;
       }
-      if (!window.ExcelJS) {
-        showToast("ExcelJS kütüphanesi yüklenemedi. Sayfayı yenileyip tekrar deneyin.", true);
+      if (typeof window.ExcelJS === "undefined") {
+        showToast("ExcelJS kütüphanesi henüz yüklenmedi. Biraz bekleyip tekrar deneyin.", true);
         return;
       }
-
-      setProgress(true, "Renkli Excel dosyası hazırlanıyor...", 40, `${exportRows.length} aktif satır biçimlendiriliyor...`);
+      showProgress("Renkli Excel hazırlanıyor...", `${allItems.length} kayıt biçimlendiriliyor`, 30);
       try {
         const wb = new window.ExcelJS.Workbook();
         const ws = wb.addWorksheet("KKY Güncel Depo Sayı");
 
         ws.columns = [
-          { header: "Tasnif No", key: "tasnif", width: 18 },
-          { header: "Malzeme Adı", key: "name", width: 42 },
-          { header: "Tahditsiz klnb", key: "sistem", width: 14 },
-          { header: "Birim", key: "birim", width: 9 },
-          { header: "Fiziki", key: "fiziki", width: 12 },
-          { header: "Fark", key: "fark", width: 10 },
-          { header: "Depo / Raf", key: "loc", width: 24 },
-          { header: "Not", key: "note", width: 28 },
+          { header: "Tasnif No", key: "tasnif_no", width: 20 },
+          { header: "Malzeme Adı", key: "sistem_adi", width: 42 },
+          { header: "Tahditsiz", key: "sistem_sayisi", width: 13 },
+          { header: "Fiziki Sayım", key: "fiziki_sayisi", width: 13 },
+          { header: "Fark", key: "fark", width: 11 },
+          { header: "Birim", key: "birim", width: 10 },
+          { header: "Depo / Raf", key: "loc", width: 26 },
+          { header: "Not / Açıklama", key: "not", width: 32 },
+          { header: "İşçi Dili", key: "isci", width: 24 },
         ];
 
         const headerRow = ws.getRow(1);
-        headerRow.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
-        headerRow.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0B1930" } };
-        headerRow.alignment = { vertical: "middle", horizontal: "center" };
         headerRow.height = 24;
-
-        const sorted = [...exportRows].sort((a, b) =>
-          String(a.tasnif_no || "").localeCompare(String(b.tasnif_no || ""), "tr")
-        );
+        headerRow.eachCell((cell) => {
+          cell.font = { bold: true, color: { argb: "FFFFFFFF" }, name: "Calibri", size: 11 };
+          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0B1930" } };
+          cell.alignment = { vertical: "middle", horizontal: "center" };
+          cell.border = {
+            top: { style: "thin", color: { argb: "FF1E293B" } },
+            left: { style: "thin", color: { argb: "FF1E293B" } },
+            bottom: { style: "thin", color: { argb: "FF1E293B" } },
+            right: { style: "thin", color: { argb: "FF1E293B" } },
+          };
+        });
 
         const fillEq = { type: "pattern", pattern: "solid", fgColor: { argb: "FF70AD47" } };
         const fillSur = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFF00" } };
         const fillDef = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFF4C4C" } };
-        const thinBorder = {
-          top: { style: "thin", color: { argb: "FF475569" } },
-          left: { style: "thin", color: { argb: "FF475569" } },
-          bottom: { style: "thin", color: { argb: "FF475569" } },
-          right: { style: "thin", color: { argb: "FF475569" } },
-        };
 
-        sorted.forEach((it, i) => {
-          const rIdx = i + 2;
-          const s = cleanNum(it.sistem_sayisi);
-          const f = cleanNum(it.fiziki_sayisi);
-          const diff = f - s;
+        const exportList = allItems.filter((it) => !isZeroedItem(it));
+        exportList.forEach((it, idx) => {
+          const rNum = idx + 2;
+          const sys = cleanNum(it.sistem_sayisi);
+          const fiz = cleanNum(it.fiziki_sayisi);
+          const diff = cleanNum(fiz - sys);
+          const loc = [String(it.depo_bolgesi || "").trim(), String(it.raf_adresi || "").trim()].filter(Boolean).join(" / ");
+
           const row = ws.addRow({
-            tasnif: it.tasnif_no || "",
-            name: it.sistem_adi || "",
-            sistem: s,
-            birim: it.birim || "AD",
-            fiziki: f,
-            fark: { formula: `E${rIdx}-C${rIdx}`, result: cleanNum(diff) },
-            loc: [it.depo_bolgesi, it.raf_adresi].filter(Boolean).join(" / "),
-            note: it.not_aciklama || "",
+            tasnif_no: String(it.tasnif_no || ""),
+            sistem_adi: String(it.sistem_adi || ""),
+            sistem_sayisi: sys,
+            fiziki_sayisi: fiz,
+            fark: { formula: `D${rNum}-C${rNum}`, result: diff },
+            birim: String(it.birim || "AD").toUpperCase(),
+            loc,
+            not: String(it.not_aciklama || ""),
+            isci: String(it.isci_adi || ""),
           });
 
           const fill = Math.abs(diff) < 1e-9 ? fillEq : diff > 0 ? fillSur : fillDef;
-          const fontColor = !Math.abs(diff) < 1e-9 && diff < 0 ? "FFFFFFFF" : "FF0F172A";
-          for (let c = 1; c <= 8; c++) {
+          const fontColor = Math.abs(diff) >= 1e-9 && diff < 0 ? "FFFFFFFF" : "FF0F172A";
+          for (let c = 1; c <= 9; c++) {
             const cell = row.getCell(c);
             cell.fill = fill;
-            cell.border = thinBorder;
-            cell.font = { color: { argb: fontColor }, size: 10, bold: c === 1 || c === 6 };
-            cell.alignment = { vertical: "middle", horizontal: c >= 3 && c <= 6 ? "center" : "left" };
+            cell.font = { name: "Calibri", size: 10, bold: c === 1 || c === 5, color: { argb: fontColor } };
+            cell.alignment = {
+              vertical: "middle",
+              horizontal: c >= 3 && c <= 6 ? "center" : "left",
+              wrapText: c === 2 || c === 8,
+            };
+            cell.border = {
+              top: { style: "thin", color: { argb: "FF334155" } },
+              left: { style: "thin", color: { argb: "FF334155" } },
+              bottom: { style: "thin", color: { argb: "FF334155" } },
+              right: { style: "thin", color: { argb: "FF334155" } },
+            };
           }
         });
 
-        ws.autoFilter = { from: "A1", to: "H1" };
         ws.views = [{ state: "frozen", ySplit: 1 }];
-
-        const lastRow = sorted.length + 1;
-        ws.addConditionalFormatting({
-          ref: `A2:H${lastRow}`,
-          rules: [
-            { type: "expression", formulae: ["$E2=$C2"], style: { fill: fillEq } },
-            { type: "expression", formulae: ["$E2>$C2"], style: { fill: fillSur } },
-            { type: "expression", formulae: ["$E2<$C2"], style: { fill: fillDef, font: { color: { argb: "FFFFFFFF" } } } },
-          ],
-        });
+        ws.autoFilter = { from: "A1", to: `I${exportList.length + 1}` };
 
         const buf = await wb.xlsx.writeBuffer();
         const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
@@ -2369,98 +2495,164 @@ create policy "malzemeler_delete_admin"
         const a = document.createElement("a");
         const stamp = new Date().toISOString().slice(0, 10);
         a.href = url;
-        a.download = `sivas_depo_sayim_${stamp}.xlsx`;
+        a.download = `sivas_depo_renkli_${stamp}.xlsx`;
         document.body.appendChild(a);
         a.click();
         a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showToast("Renkli Excel dosyası indirildi.");
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        hideProgress();
+        showToast(`Renkli Excel indirildi (${exportList.length} aktif kayıt).`);
       } catch (err) {
+        hideProgress();
         showToast(err.message || "Excel oluşturulamadı.", true);
-      } finally {
-        setProgress(false);
       }
     }
 
-    function startLoginCooldown(seconds) {
-      loginCooldownUntil = Date.now() + seconds * 1000;
-      if (loginCooldownTimer) clearInterval(loginCooldownTimer);
-      const tick = () => {
-        const rem = Math.ceil((loginCooldownUntil - Date.now()) / 1000);
-        if (rem <= 0) {
-          clearInterval(loginCooldownTimer);
-          loginCooldownTimer = null;
-          els.btnLoginSubmit.disabled = false;
-          els.loginCooldownNote.classList.add("hidden");
-          return;
+    // --- Tüm Listeyi Temizle (Yönetici Şifre Doğrulamalı) ---
+    async function handleClearAllSubmit(e) {
+      e.preventDefault();
+      els.clearAllError.classList.add("hidden");
+      const pw = els.clearAllPassword.value;
+      const word = els.clearAllConfirmWord.value.trim().toUpperCase();
+      if (word !== "SIL") {
+        els.clearAllError.textContent = "Onay kelimesi tam olarak 'SIL' olmalıdır.";
+        els.clearAllError.classList.remove("hidden");
+        return;
+      }
+      const email = authSession?.user?.email;
+      if (!email) return;
+
+      els.btnConfirmClearAll.disabled = true;
+      els.btnConfirmClearAll.textContent = "Doğrulanıyor...";
+      try {
+        await signInWithPassword(email, pw);
+        els.clearAllModal.classList.add("hidden");
+        showProgress("Tüm kayıtlar siliniyor...", "Lütfen bekleyin", 35);
+        const resp = await fetch(`${supabaseUrl}/rest/v1/${TABLE_NAME}?id=not.is.null`, {
+          method: "DELETE",
+          headers: buildHeaders(true, false),
+        });
+        if (!resp.ok) {
+          const detail = await resp.text().catch(() => "");
+          throw new Error(`Toplu silme başarısız (HTTP ${resp.status}): ${detail}`);
         }
-        els.btnLoginSubmit.disabled = true;
-        els.loginCooldownNote.textContent = `Çok fazla hatalı deneme. ${rem} saniye sonra tekrar deneyin.`;
-        els.loginCooldownNote.classList.remove("hidden");
-      };
-      tick();
-      loginCooldownTimer = setInterval(tick, 500);
+        allItems = [];
+        localMetaMap = {};
+        saveLocalMeta();
+        hideProgress();
+        updateSettingsCounts();
+        applyFiltersAndRender();
+        els.settingsModal.classList.add("hidden");
+        showToast("Tüm liste kalıcı olarak temizlendi.");
+      } catch (err) {
+        hideProgress();
+        els.clearAllError.textContent = err.message || "İşlem başarısız.";
+        els.clearAllError.classList.remove("hidden");
+      } finally {
+        els.btnConfirmClearAll.disabled = false;
+        els.btnConfirmClearAll.textContent = "Kalıcı Olarak Tümünü Sil";
+      }
     }
 
+    // --- Giriş / Çıkış Akışı ---
+    function startLoginCooldown(sec) {
+      let left = sec;
+      els.btnLoginSubmit.disabled = true;
+      els.loginCooldownNote.classList.remove("hidden");
+      els.loginCooldownNote.textContent = `Çok fazla hatalı deneme. ${left} sn bekleyin...`;
+      clearInterval(loginCooldownTimer);
+      loginCooldownTimer = setInterval(() => {
+        left--;
+        if (left <= 0) {
+          clearInterval(loginCooldownTimer);
+          loginCooldownTimer = null;
+          failedLoginAttempts = 0;
+          els.btnLoginSubmit.disabled = false;
+          els.loginCooldownNote.classList.add("hidden");
+        } else {
+          els.loginCooldownNote.textContent = `Çok fazla hatalı deneme. ${left} sn bekleyin...`;
+        }
+      }, 1000);
+    }
+
+    async function enterApp() {
+      els.loginScreen.classList.add("hidden");
+      els.appShell.classList.remove("hidden");
+      await checkAdminStatus();
+      applyRoleUI();
+      await loadMaterials(true);
+      startLiveSync();
+    }
+
+    async function handleLoginSubmit(e) {
+      e.preventDefault();
+      els.loginError.classList.add("hidden");
+      const email = resolveEmail(els.loginId.value);
+      const pw = els.loginPassword.value;
+      if (!email || !pw) {
+        els.loginError.textContent = "Kullanıcı adı ve şifre zorunludur.";
+        els.loginError.classList.remove("hidden");
+        return;
+      }
+
+      els.btnLoginSubmit.disabled = true;
+      els.loginSubmitText.textContent = "Giriş yapılıyor...";
+      try {
+        const session = await signInWithPassword(email, pw);
+        failedLoginAttempts = 0;
+        saveSession(session, els.loginRemember.checked);
+        els.loginPassword.value = "";
+        await enterApp();
+      } catch (err) {
+        failedLoginAttempts++;
+        els.loginError.textContent = err.message || "Giriş başarısız.";
+        els.loginError.classList.remove("hidden");
+        if (failedLoginAttempts >= MAX_LOGIN_ATTEMPTS) {
+          startLoginCooldown(LOGIN_COOLDOWN_SEC);
+        }
+      } finally {
+        if (!loginCooldownTimer) els.btnLoginSubmit.disabled = false;
+        els.loginSubmitText.textContent = "Giriş Yap";
+      }
+    }
+
+    async function handleLogout(silent = false) {
+      stopLiveSync();
+      saveSession(null, true);
+      isAdmin = false;
+      adminTableMissing = false;
+      allItems = [];
+      filteredItems = [];
+      els.settingsModal.classList.add("hidden");
+      els.itemModal.classList.add("hidden");
+      els.appShell.classList.add("hidden");
+      els.loginScreen.classList.remove("hidden");
+      if (!silent) showToast("Oturum kapatıldı.");
+    }
+
+    // --- Event Dinleyicileri ---
     function bindEvents() {
       els.btnLoginTheme.addEventListener("click", toggleTheme);
       els.btnTheme.addEventListener("click", toggleTheme);
 
       els.btnToggleLoginPw.addEventListener("click", () => {
-        const isPw = els.loginPassword.type === "password";
-        els.loginPassword.type = isPw ? "text" : "password";
-        els.iconPwEyeOpen.classList.toggle("hidden", isPw);
-        els.iconPwEyeClosed.classList.toggle("hidden", !isPw);
+        const show = els.loginPassword.type === "password";
+        els.loginPassword.type = show ? "text" : "password";
+        els.iconPwEyeOpen.classList.toggle("hidden", show);
+        els.iconPwEyeClosed.classList.toggle("hidden", !show);
       });
 
-      els.loginForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        if (Date.now() < loginCooldownUntil) return;
-        els.loginError.classList.add("hidden");
-        const rawId = els.loginId.value.trim();
-        const pw = els.loginPassword.value;
-        const remember = els.loginRemember.checked;
-
-        els.btnLoginSubmit.disabled = true;
-        els.loginSubmitText.textContent = "Giriş yapılıyor...";
-        try {
-          const sess = await sbAuthLogin(rawId, pw);
-          failedLoginAttempts = 0;
-          saveAuthSession(sess, remember);
-          els.loginPassword.value = "";
-          showAppView();
-          await checkAdminRole();
-          await loadData(false);
-          startRealtimeAndPolling();
-          showToast(`Hoş geldiniz: ${sess.email}`);
-        } catch (err) {
-          failedLoginAttempts++;
-          els.loginError.textContent = err.message || "Giriş başarısız.";
-          els.loginError.classList.remove("hidden");
-          if (failedLoginAttempts >= 3) {
-            failedLoginAttempts = 0;
-            startLoginCooldown(15);
-          }
-        } finally {
-          if (Date.now() >= loginCooldownUntil) els.btnLoginSubmit.disabled = false;
-          els.loginSubmitText.textContent = "Giriş Yap";
-        }
-      });
-
-      els.btnLogout.addEventListener("click", async () => {
-        const ok = await openConfirm("Çıkış Yap", "Oturumunuzu kapatmak istediğinize emin misiniz?", "Çıkış Yap");
-        if (ok) await sbAuthLogout();
-      });
-      els.btnRefresh.addEventListener("click", () => loadData(false));
+      els.loginForm.addEventListener("submit", handleLoginSubmit);
+      els.btnLogout.addEventListener("click", () => handleLogout(false));
+      els.btnRefresh.addEventListener("click", () => loadMaterials(true));
       els.btnNewItem.addEventListener("click", () => openItemModal(null));
       els.btnExportExcel.addEventListener("click", exportColoredExcel);
 
       els.btnOpenSettings.addEventListener("click", () => {
         els.sSupabaseUrl.value = supabaseUrl;
         els.sSupabaseKey.value = supabaseAnonKey;
-        els.sqlSetupCode.textContent = SQL_SETUP_TEMPLATE;
-        applyRoleUI();
         updateSettingsCounts();
+        applyRoleUI();
         els.settingsModal.classList.remove("hidden");
       });
       els.btnCloseSettings.addEventListener("click", () => els.settingsModal.classList.add("hidden"));
@@ -2468,37 +2660,27 @@ create policy "malzemeler_delete_admin"
         if (e.target === els.settingsModal) els.settingsModal.classList.add("hidden");
       });
 
-      els.btnCopySql.addEventListener("click", async () => {
-        await copyTextSafe(SQL_SETUP_TEMPLATE);
-        showToast("Güvenlik SQL kodu kopyalandı. Supabase SQL Editor'e yapıştırabilirsiniz.");
+      els.btnCopySql.addEventListener("click", () => {
+        const ok = copyTextFallback(SQL_SETUP_TEXT);
+        showToast(ok ? "SQL kodu panoya kopyalandı." : "Kopyalanamadı, lütfen elle seçip kopyalayın.", !ok);
       });
-
-      els.excelFileInput.addEventListener("change", (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (file) handleExcelImport(file);
-      });
-
-      els.btnClearAllTrigger.addEventListener("click", openClearAllModal);
-      els.btnCloseClearAll.addEventListener("click", () => els.clearAllModal.classList.add("hidden"));
-      els.btnCancelClearAll.addEventListener("click", () => els.clearAllModal.classList.add("hidden"));
-      els.clearAllForm.addEventListener("submit", handleClearAllSubmit);
 
       els.btnSaveConnSettings.addEventListener("click", () => {
         if (!isAdmin) return;
         const u = els.sSupabaseUrl.value.trim().replace(/\/+$/, "");
         const k = els.sSupabaseKey.value.trim();
         if (!u || !k) {
-          showToast("URL ve anahtar boş olamaz.", true);
+          showToast("URL ve Anon Key boş olamaz.", true);
           return;
         }
         supabaseUrl = u;
         supabaseAnonKey = k;
         safeStorageSet("local", KEYS.connUrl, u);
         safeStorageSet("local", KEYS.connKey, k);
-        els.sServerUrl.textContent = u;
-        showToast("Bağlantı ayarları güncellendi.");
-        loadData(false);
+        showToast("Bağlantı ayarları kaydedildi.");
+        loadMaterials(true);
       });
+
       els.btnResetConnSettings.addEventListener("click", () => {
         if (!isAdmin) return;
         supabaseUrl = DEFAULT_SUPABASE_URL;
@@ -2507,35 +2689,45 @@ create policy "malzemeler_delete_admin"
         safeStorageRemove("local", KEYS.connKey);
         els.sSupabaseUrl.value = supabaseUrl;
         els.sSupabaseKey.value = supabaseAnonKey;
-        els.sServerUrl.textContent = supabaseUrl;
-        showToast("Varsayılan sunucu ayarlarına dönüldü.");
+        showToast("Varsayılan bağlantıya dönüldü.");
+        loadMaterials(true);
       });
 
-      document.querySelectorAll("[data-kpi-filter]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          statusFilter = btn.dataset.kpiFilter;
-          visibleCount = PAGE_SIZE;
-          applyFiltersAndRender();
-        });
+      els.excelFileInput.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (file) await handleExcelImportFile(file);
       });
 
-      let searchDebounce = null;
+      els.btnClearAllTrigger.addEventListener("click", () => {
+        if (!isAdmin) return;
+        els.clearAllPassword.value = "";
+        els.clearAllConfirmWord.value = "";
+        els.clearAllError.classList.add("hidden");
+        els.clearAllModal.classList.remove("hidden");
+      });
+      els.btnCloseClearAll.addEventListener("click", () => els.clearAllModal.classList.add("hidden"));
+      els.btnCancelClearAll.addEventListener("click", () => els.clearAllModal.classList.add("hidden"));
+      els.clearAllForm.addEventListener("submit", handleClearAllSubmit);
+
+      els.btnConfirmCancel.addEventListener("click", () => closeConfirm(false));
+      els.btnConfirmOk.addEventListener("click", () => closeConfirm(true));
+
+      els.btnPurgeZeroItems.addEventListener("click", handlePurgeZeroItems);
+
+      // Arama & Filtreler
       els.searchInput.addEventListener("input", () => {
-        els.btnClearSearch.classList.toggle("hidden", !els.searchInput.value);
-        clearTimeout(searchDebounce);
-        searchDebounce = setTimeout(() => {
-          searchQuery = els.searchInput.value;
-          visibleCount = PAGE_SIZE;
-          applyFiltersAndRender();
-        }, 120);
+        searchQuery = els.searchInput.value;
+        els.btnClearSearch.classList.toggle("hidden", !searchQuery);
+        visibleCount = PAGE_SIZE;
+        applyFiltersAndRender();
       });
       els.btnClearSearch.addEventListener("click", () => {
-        els.searchInput.value = "";
         searchQuery = "";
+        els.searchInput.value = "";
         els.btnClearSearch.classList.add("hidden");
         visibleCount = PAGE_SIZE;
         applyFiltersAndRender();
-        els.searchInput.focus();
       });
       els.regionFilter.addEventListener("change", () => {
         regionFilter = els.regionFilter.value;
@@ -2554,12 +2746,21 @@ create policy "malzemeler_delete_admin"
         viewMode = "table";
         applyFiltersAndRender();
       });
+
       els.statusFilterBar.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-status-filter]");
         if (!btn) return;
         statusFilter = btn.dataset.statusFilter;
         visibleCount = PAGE_SIZE;
         applyFiltersAndRender();
+      });
+
+      document.querySelectorAll("[data-kpi-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          statusFilter = btn.dataset.kpiFilter;
+          visibleCount = PAGE_SIZE;
+          applyFiltersAndRender();
+        });
       });
 
       els.btnLoadMore.addEventListener("click", () => {
@@ -2571,65 +2772,67 @@ create policy "malzemeler_delete_admin"
         applyFiltersAndRender();
       });
 
-      const handleListClick = (e) => {
-        const zoomEl = e.target.closest("[data-zoom-photo]");
-        if (zoomEl) {
-          els.photoZoomImg.src = zoomEl.dataset.zoomPhoto;
-          els.photoZoomModal.classList.remove("hidden");
+      // Kart & Tablo Delegasyonu (+ / − / input / düzenle / foto büyütme)
+      const handleGridOrTableClick = (e) => {
+        const zoomBtn = e.target.closest("[data-zoom-photo]");
+        if (zoomBtn) {
+          const item = allItems.find((x) => String(x.id) === zoomBtn.dataset.zoomPhoto);
+          if (item?.foto_data) {
+            els.photoZoomImg.src = item.foto_data;
+            els.photoZoomModal.classList.remove("hidden");
+          }
           return;
         }
-        const editBtn = e.target.closest("[data-edit-id]");
+        const editBtn = e.target.closest("[data-edit-item]");
         if (editBtn) {
-          const item = allItems.find((x) => String(x.id) === editBtn.dataset.editId);
+          const item = allItems.find((x) => String(x.id) === editBtn.dataset.editItem);
           if (item) openItemModal(item);
           return;
         }
-        const stepBtn = e.target.closest("[data-step-id]");
+        const stepBtn = e.target.closest("[data-inline-step]");
         if (stepBtn) {
-          const idStr = stepBtn.dataset.stepId;
-          const delta = Number(stepBtn.dataset.step) || 0;
+          const idStr = stepBtn.dataset.itemId;
+          const delta = Number(stepBtn.dataset.inlineStep);
           const item = allItems.find((x) => String(x.id) === idStr);
-          if (item) {
-            const cur = cleanNum(item.fiziki_sayisi);
-            if (delta < 0 && cur <= 0) {
-              showToast("Fiziki sayı 0'ın altına düşemez.");
-              return;
-            }
-            queueInlineFizikiUpdate(idStr, Math.max(0, cur + delta));
+          if (!item) return;
+          const cur = cleanNum(item.fiziki_sayisi);
+          if (delta < 0 && cur <= 0) {
+            showToast("Fiziki sayı 0'ın altına düşemez.");
+            return;
           }
+          confirmAndApplyInlineFiziki(idStr, Math.max(0, cur + delta));
         }
       };
+
       const handleInlineInputChange = (e) => {
         const inp = e.target.closest("[data-inline-fiziki]");
         if (!inp) return;
-        queueInlineFizikiUpdate(inp.dataset.inlineFiziki, inp.value);
+        confirmAndApplyInlineFiziki(inp.dataset.inlineFiziki, inp.value, inp);
       };
 
-      els.cardsGrid.addEventListener("click", handleListClick);
-      els.tableBody.addEventListener("click", handleListClick);
+      els.cardsGrid.addEventListener("click", handleGridOrTableClick);
       els.cardsGrid.addEventListener("change", handleInlineInputChange);
+      els.tableBody.addEventListener("click", handleGridOrTableClick);
       els.tableBody.addEventListener("change", handleInlineInputChange);
 
-      els.btnPurgeZeroItems.addEventListener("click", purgeZeroedItems);
-
+      // Item Modal Olayları
       els.btnCloseItemModal.addEventListener("click", closeItemModal);
       els.btnCancelItemModal.addEventListener("click", closeItemModal);
       els.itemModal.addEventListener("click", (e) => {
         if (e.target === els.itemModal) closeItemModal();
       });
-      els.itemForm.addEventListener("submit", handleSaveItem);
+      els.itemForm.addEventListener("submit", handleItemFormSubmit);
       els.btnDeleteItem.addEventListener("click", handleDeleteCurrentItem);
-
-      els.fRegion.addEventListener("change", () => {
-        const isCustom = els.fRegion.value === "__custom__";
-        els.fRegionCustom.classList.toggle("hidden", !isCustom);
-        if (isCustom) els.fRegionCustom.focus();
-      });
-
       els.fSystemQty.addEventListener("input", updateModalDiffPreview);
       els.fPhysicalQty.addEventListener("input", updateModalDiffPreview);
 
-      els.btnQuickIssue.addEventListener("click", () => {
+      els.fRegion.addEventListener("change", () => {
+        const custom = els.fRegion.value === "__CUSTOM__";
+        els.fRegionCustom.classList.toggle("hidden", !custom);
+        if (custom) els.fRegionCustom.focus();
+      });
+
+      els.btnQuickIssue.addEventListener("click", async () => {
         const qty = cleanNum(els.quickIssueQty.value);
         if (qty <= 0) return;
         const curS = cleanNum(els.fSystemQty.value);
@@ -2637,36 +2840,47 @@ create policy "malzemeler_delete_admin"
         const nextS = Math.max(0, cleanNum(curS - qty));
         const nextF = Math.max(0, cleanNum(curF - qty));
         const clamped = (curS - qty < 0) || (curF - qty < 0);
+        const tasnif = els.fTasnif.value.trim() || "-";
+        const name = els.fSystemName.value.trim();
+        const unitTxt = formatUnitWord(els.fUnit.value);
+        const ok = await openConfirm(
+          "Hızlı Malzeme Çıkışı Onayı",
+          `${tasnif} tasnifli malzeme${name ? ` (${name})` : ""} için Tahditsiz stoktan (${formatNum(curS)} → ${formatNum(nextS)}) ve fiziki stoktan (${formatNum(curF)} → ${formatNum(nextF)}) ${formatNum(qty)} ${unitTxt} düşecek. Emin misiniz?`,
+          "Evet",
+          "Hayır",
+          "warning"
+        );
+        if (!ok) return;
+
         els.fSystemQty.value = nextS;
         els.fPhysicalQty.value = nextF;
+        confirmedModalQty = { id: els.fItemId.value.trim(), s: nextS, f: nextF };
         updateModalDiffPreview();
         if (nextS === 0 && nextF === 0) {
           showToast("Tahditsiz ve Fiziki 0 oldu. Kaydet'e basınca aktif listeden otomatik kalkar.");
         } else if (clamped) {
           showToast("0'ın altına düşmeyecek şekilde uygulandı. Kaydet'e basın.");
         } else {
-          showToast(`${formatNum(qty)} adet çıkış uygulandı. Kaydet'e basın.`);
+          showToast(`${formatNum(qty)} ${unitTxt} çıkış uygulandı. Kaydet'e basın.`);
         }
       });
 
+      // Fotoğraf İşlemleri
       els.fPhotoInput.addEventListener("change", async (e) => {
-        const file = e.target.files && e.target.files[0];
+        const file = e.target.files?.[0];
         if (!file) return;
         try {
-          pendingPhotoData = await compressImageFile(file);
+          const dataUrl = await compressImageFile(file);
+          pendingPhotoData = dataUrl;
           removePhotoFlag = false;
-          els.fPhotoPreview.src = pendingPhotoData;
+          els.fPhotoPreview.src = dataUrl;
           els.fPhotoPreviewWrap.classList.remove("hidden");
           els.fPhotoPreviewWrap.classList.add("flex");
         } catch (err) {
           showToast(err.message || "Fotoğraf işlenemedi.", true);
         }
       });
-      els.fPhotoPreview.addEventListener("click", () => {
-        if (!els.fPhotoPreview.src) return;
-        els.photoZoomImg.src = els.fPhotoPreview.src;
-        els.photoZoomModal.classList.remove("hidden");
-      });
+
       els.btnRemovePhoto.addEventListener("click", () => {
         pendingPhotoData = null;
         removePhotoFlag = true;
@@ -2676,53 +2890,57 @@ create policy "malzemeler_delete_admin"
         els.fPhotoPreviewWrap.classList.remove("flex");
       });
 
+      els.fPhotoPreview.addEventListener("click", () => {
+        if (els.fPhotoPreview.src) {
+          els.photoZoomImg.src = els.fPhotoPreview.src;
+          els.photoZoomModal.classList.remove("hidden");
+        }
+      });
+
+      // Fotoğraf Büyütme Modalı
       els.btnClosePhotoZoom.addEventListener("click", () => els.photoZoomModal.classList.add("hidden"));
       els.photoZoomModal.addEventListener("click", (e) => {
         if (e.target === els.photoZoomModal) els.photoZoomModal.classList.add("hidden");
       });
-      els.btnConfirmCancel.addEventListener("click", () => closeConfirm(false));
-      els.btnConfirmOk.addEventListener("click", () => closeConfirm(true));
-      els.confirmModal.addEventListener("click", (e) => {
-        if (e.target === els.confirmModal) closeConfirm(false);
-      });
 
+      // ESC ile modal kapatma
       document.addEventListener("keydown", (e) => {
         if (e.key !== "Escape") return;
-        if (!els.photoZoomModal.classList.contains("hidden")) els.photoZoomModal.classList.add("hidden");
-        else if (!els.confirmModal.classList.contains("hidden")) closeConfirm(false);
+        if (!els.confirmModal.classList.contains("hidden")) closeConfirm(false);
+        else if (!els.photoZoomModal.classList.contains("hidden")) els.photoZoomModal.classList.add("hidden");
         else if (!els.clearAllModal.classList.contains("hidden")) els.clearAllModal.classList.add("hidden");
         else if (!els.itemModal.classList.contains("hidden")) closeItemModal();
         else if (!els.settingsModal.classList.contains("hidden")) els.settingsModal.classList.add("hidden");
       });
     }
 
-    async function init() {
-      cacheElements();
+    // --- Başlangıç ---
+    async function initApp() {
       initTheme();
+      cacheElements();
       loadLocalMeta();
+      els.sqlSetupCode.textContent = SQL_SETUP_TEXT;
       bindEvents();
 
       const stored = loadStoredSession();
       if (stored) {
         authSession = stored;
-        if (authSession.expires_at && Date.now() > authSession.expires_at - 60000) {
-          const ok = await sbAuthRefresh();
-          if (!ok) {
-            saveAuthSession(null, false);
-            showLoginView();
-            return;
-          }
+        const ok = await ensureValidSession();
+        if (ok) {
+          await enterApp();
+          return;
         }
-        showAppView();
-        await checkAdminRole();
-        await loadData(false);
-        startRealtimeAndPolling();
-      } else {
-        showLoginView();
+        saveSession(null, true);
       }
+      els.loginScreen.classList.remove("hidden");
+      els.appShell.classList.add("hidden");
     }
 
-    document.addEventListener("DOMContentLoaded", init);
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initApp);
+    } else {
+      initApp();
+    }
   </script>
 </body>
 </html>
