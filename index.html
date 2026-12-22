@@ -67,7 +67,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 
   <style>
-    /* Sayı inputlarındaki varsayılan okları gizle */
     input[type="number"]::-webkit-outer-spin-button,
     input[type="number"]::-webkit-inner-spin-button {
       -webkit-appearance: none;
@@ -76,8 +75,6 @@
     input[type="number"] {
       -moz-appearance: textfield;
     }
-
-    /* Yumuşak kaydırma çubuğu */
     ::-webkit-scrollbar {
       width: 7px;
       height: 7px;
@@ -92,8 +89,6 @@
     ::-webkit-scrollbar-thumb:hover {
       background: rgba(100, 116, 139, 0.55);
     }
-
-    /* Toast animasyonu */
     @keyframes toastIn {
       from { opacity: 0; transform: translateY(10px) scale(0.98); }
       to { opacity: 1; transform: translateY(0) scale(1); }
@@ -101,8 +96,6 @@
     .toast-anim {
       animation: toastIn 0.2s ease-out forwards;
     }
-
-    /* Çok satırlı kırpma */
     .line-clamp-2 {
       display: -webkit-box;
       -webkit-line-clamp: 2;
@@ -113,10 +106,9 @@
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-depot-950 dark:text-slate-100 font-sans antialiased min-h-screen transition-colors duration-200">
 
-  <!-- ===================== GİRİŞ EKRANI (ŞİFRELİ ERİŞİM) ===================== -->
+  <!-- ===================== GİRİŞ EKRANI ===================== -->
   <section id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-100 via-sky-50 to-slate-200 dark:from-depot-950 dark:via-depot-900 dark:to-slate-950">
     <div class="w-full max-w-md rounded-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-slate-200/80 dark:border-slate-800 shadow-2xl p-6 sm:p-8 space-y-6">
-      <!-- Üst başlık + Tema -->
       <div class="flex items-start justify-between gap-3">
         <div class="flex items-center gap-3.5">
           <div class="w-12 h-12 rounded-2xl bg-depot-800 dark:bg-sky-500 text-white dark:text-slate-950 flex items-center justify-center shadow-lg shrink-0">
@@ -144,7 +136,6 @@
         Devam etmek için size tanımlanan hesap bilgileriyle giriş yapın. Şifresiz erişime kapalıdır.
       </p>
 
-      <!-- Giriş Formu -->
       <form id="loginForm" class="space-y-4" autocomplete="on">
         <div>
           <label for="loginId" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -203,10 +194,8 @@
   <!-- ===================== ANA UYGULAMA EKRANI ===================== -->
   <div id="appShell" class="hidden min-h-screen flex flex-col">
 
-    <!-- Sabit Üst Menü -->
     <header class="sticky top-0 z-30 bg-depot-900 dark:bg-slate-900/95 backdrop-blur border-b border-white/10 text-white shadow-md">
       <div class="max-w-7xl mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-2">
-        <!-- Logo ve Durum -->
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/30 text-sky-300 flex items-center justify-center shrink-0">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -222,7 +211,6 @@
           </div>
         </div>
 
-        <!-- Sağ Aksiyonlar -->
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button id="btnExportExcel" type="button" title="Renkli Excel (.xlsx) indir"
             class="h-9 px-2.5 sm:px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
@@ -280,10 +268,8 @@
       </div>
     </header>
 
-    <!-- Ana İçerik -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
 
-      <!-- Özet Kartları (KPI) -->
       <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         <button type="button" data-kpi-filter="all"
           class="text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 shadow-sm hover:border-depot-500/50 transition">
@@ -314,10 +300,8 @@
         </button>
       </section>
 
-      <!-- Arama, Filtre, Sıralama ve Görünüm Çubuğu -->
       <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 sm:p-4 shadow-sm space-y-3">
         <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
-          <!-- Arama -->
           <div class="md:col-span-5 relative">
             <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
@@ -330,7 +314,6 @@
             </button>
           </div>
 
-          <!-- Bölge Filtresi -->
           <div class="md:col-span-3">
             <select id="regionFilter"
               class="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-medium focus:ring-2 focus:ring-depot-600 dark:focus:ring-sky-500 focus:outline-none">
@@ -338,7 +321,6 @@
             </select>
           </div>
 
-          <!-- Sıralama -->
           <div class="md:col-span-2">
             <select id="sortSelect"
               class="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-medium focus:ring-2 focus:ring-depot-600 dark:focus:ring-sky-500 focus:outline-none">
@@ -350,7 +332,6 @@
             </select>
           </div>
 
-          <!-- Görünüm Seçici -->
           <div class="md:col-span-2 flex bg-slate-100 dark:bg-slate-800 rounded-xl p-1 h-10 gap-1">
             <button id="btnViewCards" type="button" class="flex-1 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -367,7 +348,6 @@
           </div>
         </div>
 
-        <!-- Durum Filtre Hapları + Sonuç Sayacı -->
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div id="statusFilterBar" class="flex flex-wrap items-center gap-1.5">
             <button type="button" data-status-filter="all" class="px-3 py-1.5 rounded-full text-xs font-semibold transition border">Tümü</button>
@@ -382,13 +362,11 @@
         </div>
       </section>
 
-      <!-- Yükleniyor Durumu -->
       <div id="loadingState" class="hidden py-14 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-3">
         <div class="w-8 h-8 mx-auto border-4 border-depot-200 border-t-depot-700 dark:border-slate-700 dark:border-t-sky-400 rounded-full animate-spin"></div>
         <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">Depo kayıtları yükleniyor...</p>
       </div>
 
-      <!-- Biten (0/0) Bilgilendirme Çubuğu -->
       <div id="zeroArchiveBar" class="hidden rounded-2xl bg-slate-200/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-200">
         <p class="leading-relaxed">
           <strong>Biten (0/0) Listesi:</strong> Tahditsiz ve Fiziki sayısı 0 olan kayıtlar aktif ekrandan otomatik gizlenir. Yanlışlıkla düşüldüyse <strong>+</strong> veya <strong>Düzenle</strong> ile geri alabilirsiniz.
@@ -399,7 +377,6 @@
         </button>
       </div>
 
-      <!-- Boş Durum -->
       <div id="emptyState" class="hidden py-14 px-4 rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-2">
         <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -410,10 +387,8 @@
         <p id="emptyStateDesc" class="text-xs text-slate-500 dark:text-slate-400">Arama veya filtreleri temizleyin, ya da yeni bir malzeme ekleyin.</p>
       </div>
 
-      <!-- Kart Görünümü -->
       <section id="cardsGrid" class="hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></section>
 
-      <!-- Renkli Tablo Görünümü (Excel Tarzı) -->
       <section id="tableWrap" class="hidden rounded-2xl overflow-hidden border border-slate-300 dark:border-slate-700 shadow-sm bg-white dark:bg-slate-900">
         <div class="overflow-x-auto">
           <table class="w-full text-xs text-left border-collapse">
@@ -434,7 +409,6 @@
         </div>
       </section>
 
-      <!-- Sayfalama -->
       <div id="paginationBar" class="hidden flex flex-wrap items-center justify-center gap-2 pt-2">
         <button id="btnLoadMore" type="button"
           class="h-10 px-5 rounded-xl bg-depot-800 hover:bg-depot-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-bold shadow-sm transition">
@@ -490,7 +464,6 @@
           </div>
         </div>
 
-        <!-- Sayısal Alanlar -->
         <div class="grid grid-cols-3 gap-2.5">
           <div>
             <label for="fSystemQty" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Tahditsiz (Sistem)</label>
@@ -510,7 +483,6 @@
           </div>
         </div>
 
-        <!-- Hızlı Malzeme Çıkışı + Makine No -->
         <div id="quickIssueWrap" class="hidden rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 p-3 space-y-2.5">
           <div>
             <p class="text-xs font-bold text-amber-900 dark:text-amber-300">Hızlı Malzeme Çıkışı</p>
@@ -530,7 +502,6 @@
           </div>
         </div>
 
-        <!-- Depo Bölgesi (Açılır Liste) & Raf -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="fRegion" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Depo Bölgesi</label>
@@ -548,14 +519,12 @@
           </div>
         </div>
 
-        <!-- Not / Açıklama -->
         <div>
           <label for="fNote" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Not / Açıklama</label>
           <textarea id="fNote" rows="2" placeholder="Sayım veya malzeme notu..."
             class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm focus:ring-2 focus:ring-depot-600 focus:outline-none resize-none"></textarea>
         </div>
 
-        <!-- Makine No (Çıkış Bekleyen) -->
         <div class="space-y-1">
           <label for="fMakineNo" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Makine No (Çıkış Bekleyen)</label>
           <div class="flex items-center gap-2">
@@ -569,7 +538,6 @@
           <p id="fMakineDbHint" class="hidden text-[11px] font-medium"></p>
         </div>
 
-        <!-- Fotoğraf Alanı -->
         <div class="space-y-2">
           <label for="fPhotoInput" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Malzeme Fotoğrafı</label>
           <div class="flex flex-wrap items-center gap-3">
@@ -589,7 +557,6 @@
           <p id="fPhotoDbHint" class="hidden text-[11px] font-medium"></p>
         </div>
 
-        <!-- Alt Butonlar -->
         <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
           <button id="btnDeleteItem" type="button"
             class="hidden h-10 px-3.5 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white dark:bg-rose-950/60 dark:text-rose-300 dark:hover:bg-rose-600 dark:hover:text-white border border-rose-200 dark:border-rose-900 text-xs font-bold transition">
@@ -620,7 +587,6 @@
       </div>
 
       <div class="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
-        <!-- Aktif Oturum -->
         <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-4 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="font-bold text-slate-700 dark:text-slate-200">Aktif Oturum</span>
@@ -633,13 +599,11 @@
           <p id="sAdminNotice" class="hidden mt-1 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 px-3 py-2 text-amber-800 dark:text-amber-200 font-medium leading-relaxed"></p>
         </div>
 
-        <!-- Ekip Yetki Kısıtlama Bilgisi -->
         <div id="sNonAdminBox" class="rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/60 p-3.5 space-y-1.5 text-slate-700 dark:text-slate-200 leading-relaxed">
           <p><strong>Yetki Kısıtlaması:</strong> Fotoğraf çekme/ekleme, sayım, makine notu ekleme, düzenleme ve yeni malzeme kaydı açıktır; yalnızca <strong>silme</strong> ve tüm listeyi temizleme işlemleri Yönetici hesabına aittir.</p>
           <p><strong>PC Excel Eşitleme:</strong> Bilgisayarınızdaki <span class="font-mono">güncel depo kky.XLSX</span> dosyasını doğrudan güncellemek için <span class="font-mono">supabase_excel_esitle.py</span> dosyasını yalnızca kendi bilgisayarınızda çalıştırın (asla GitHub'a yüklemeyin).</p>
         </div>
 
-        <!-- Güvenlik & RLS Kurulum SQL'i -->
         <details id="sqlSetupDetails" class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 overflow-hidden">
           <summary class="px-4 py-3 font-bold cursor-pointer select-none flex items-center justify-between text-slate-800 dark:text-slate-100">
             <span>Güvenlik &amp; RLS Kurulum SQL'i (Supabase SQL Editor)</span>
@@ -657,7 +621,6 @@
           </div>
         </details>
 
-        <!-- Yönetici Veri İşlemleri -->
         <div id="adminToolsBox" class="hidden rounded-2xl bg-white dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 p-4 space-y-3">
           <p class="font-bold text-slate-800 dark:text-slate-100">Yönetici Veri İşlemleri</p>
           <div class="flex flex-wrap gap-2">
@@ -675,7 +638,6 @@
           </p>
         </div>
 
-        <!-- Yönetici Sunucu Bağlantı Ayarları -->
         <details id="connSettingsDetails" class="hidden rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 overflow-hidden">
           <summary class="px-4 py-3 font-bold cursor-pointer select-none flex items-center justify-between text-slate-800 dark:text-slate-100">
             <span>Supabase Sunucu Bağlantı Ayarları</span>
@@ -732,13 +694,12 @@
     </div>
   </div>
 
-  <!-- ===================== ÖZEL ONAY MODALI (STOK DÜŞERKEN MAKİNE NO SORAR) ===================== -->
+  <!-- ===================== ÖZEL ONAY MODALI (MAKİNE NO EKLEME / TEMİZLEME) ===================== -->
   <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4">
       <h3 id="confirmTitle" class="text-base font-extrabold text-slate-900 dark:text-white">Onay</h3>
       <p id="confirmMessage" class="text-xs leading-relaxed text-slate-600 dark:text-slate-300"></p>
 
-      <!-- Stok düşme işlemlerinde açılan isteğe bağlı Makine No girişi -->
       <div id="confirmMachineWrap" class="hidden rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 p-3 space-y-1.5">
         <label for="confirmMachineInput" class="block text-xs font-bold text-indigo-900 dark:text-indigo-200">
           Makine No <span class="font-normal opacity-80">(isteğe bağlı)</span>
@@ -746,6 +707,17 @@
         <input id="confirmMachineInput" type="text" autocomplete="off" placeholder="ör. 24255, 22015..."
           class="w-full h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-sm font-semibold text-slate-900 dark:text-white placeholder:font-normal placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
         <p id="confirmMachineHint" class="text-[11px] leading-snug text-indigo-800/90 dark:text-indigo-300/90"></p>
+      </div>
+
+      <div id="confirmClearMachineWrap" class="hidden rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 p-3 space-y-1.5">
+        <label class="flex items-start gap-2.5 cursor-pointer select-none">
+          <input id="confirmClearMachineCheck" type="checkbox"
+            class="mt-0.5 w-4 h-4 rounded border-indigo-300 dark:border-indigo-700 text-indigo-600 focus:ring-indigo-500 shrink-0" />
+          <span id="confirmClearMachineLabel" class="text-xs font-bold text-indigo-900 dark:text-indigo-200 leading-snug">
+            Makine No notunu temizle
+          </span>
+        </label>
+        <p id="confirmClearMachineHint" class="text-[11px] leading-snug text-indigo-800/90 dark:text-indigo-300/90 pl-6"></p>
       </div>
 
       <div class="flex items-center justify-end gap-2">
@@ -779,7 +751,6 @@
   <script>
     "use strict";
 
-    // --- Varsayılan Sabitler ---
     const DEFAULT_SUPABASE_URL = "https://hjxfbxzjqbeonmhkgzxi.supabase.co";
     const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_OITX3rkiUhQ05lxuBbvf1w_pWOhRWYn";
     const DEFAULT_EMAIL_DOMAIN = "sivasdepo.local";
@@ -790,7 +761,6 @@
     const MAX_LOGIN_ATTEMPTS = 5;
     const LOGIN_COOLDOWN_SEC = 15;
 
-    // --- Güvenli Depolama Yardımcısı ---
     const memoryStorage = new Map();
     function safeStorageGet(storeName, key) {
       try {
@@ -826,14 +796,12 @@
     };
 
     const SQL_SETUP_TEXT = `-- Sivas Depo Mobil - Ek Sütunlar ve RLS Güvenlik Kurulumu
--- 1) İsteğe bağlı alanları ekler (varsa dokunmaz)
 alter table public.malzemeler
   add column if not exists isci_adi text default '',
   add column if not exists birim text default 'AD',
   add column if not exists foto_data text default '',
   add column if not exists makine_no text default '';
 
--- 2) Yönetici tablosu (Silme yetkisini sınırlar)
 create table if not exists public.depo_admins (
   email text primary key,
   created_at timestamptz default now()
@@ -847,12 +815,10 @@ create policy "admins_read_own"
   to authenticated
   using (lower(email) = lower(auth.jwt() ->> 'email'));
 
--- Yönetici e-postanızı buraya yazın:
 insert into public.depo_admins (email)
 values ('BURAYA_KENDI_YONETICI_EPOSTANIZ')
 on conflict (email) do nothing;
 
--- 3) malzemeler tablosu RLS kuralları
 alter table public.malzemeler enable row level security;
 
 drop policy if exists "malzemeler_read_auth" on public.malzemeler;
@@ -885,7 +851,6 @@ create policy "malzemeler_delete_admin"
     )
   );
 
--- 4) Canlı güncelleme (Realtime) etkinleştirme
 do $$
 begin
   if not exists (
@@ -900,7 +865,6 @@ exception when others then
   null;
 end $$;`;
 
-    // --- Uygulama Durumu ---
     let supabaseUrl = (safeStorageGet("local", KEYS.connUrl) || DEFAULT_SUPABASE_URL).replace(/\/+$/, "");
     let supabaseAnonKey = safeStorageGet("local", KEYS.connKey) || DEFAULT_SUPABASE_ANON_KEY;
     let authSession = null;
@@ -927,13 +891,13 @@ end $$;`;
     let loginCooldownTimer = null;
     let confirmResolver = null;
     let confirmAskMachine = false;
+    let confirmAskClearMachine = false;
     const inlineTimers = new Map();
     let pollTimer = null;
     let realtimeClient = null;
     let realtimeChannel = null;
     let isFetching = false;
 
-    // --- DOM Referansları ---
     const els = {};
     function cacheElements() {
       const ids = [
@@ -962,7 +926,9 @@ end $$;`;
         "clearAllPassword", "clearAllConfirmWord", "clearAllError",
         "btnCancelClearAll", "btnConfirmClearAll",
         "confirmModal", "confirmTitle", "confirmMessage", "confirmMachineWrap",
-        "confirmMachineInput", "confirmMachineHint", "btnConfirmCancel", "btnConfirmOk",
+        "confirmMachineInput", "confirmMachineHint", "confirmClearMachineWrap",
+        "confirmClearMachineCheck", "confirmClearMachineLabel", "confirmClearMachineHint",
+        "btnConfirmCancel", "btnConfirmOk",
         "photoZoomModal", "btnClosePhotoZoom", "photoZoomImg",
         "progressOverlay", "progressTitle", "progressBar", "progressSub",
         "toastContainer",
@@ -972,7 +938,6 @@ end $$;`;
       }
     }
 
-    // --- Yardımcı Fonksiyonlar ---
     function normTr(val) {
       return String(val ?? "")
         .trim()
@@ -1047,21 +1012,13 @@ end $$;`;
       return Math.abs(cleanNum(item.sistem_sayisi)) < 1e-9 && Math.abs(cleanNum(item.fiziki_sayisi)) < 1e-9;
     }
 
-    /**
-     * Makine No birleştirme yardımcısı:
-     * - Aynı makine numarası tekrar girilirse adetleri toplar: "24255 (1)" + "24255", 2 -> "24255 (3)"
-     * - Farklı makine girilirse yanına ekler: "24255 (1), 22015 (2)"
-     * - Giriş boş bırakılırsa mevcut kaydı korur.
-     */
     function mergeMachineNo(existingStr, machineInput, qty) {
       const prevRaw = String(existingStr || "").trim();
       const inputRaw = String(machineInput || "").trim();
       if (!inputRaw) return prevRaw;
 
       const qtyVal = Math.max(0, cleanNum(qty));
-      const qtyPlain = String(qtyVal);
 
-      // Mevcut kayıtları ayrıştır
       const entries = [];
       if (prevRaw) {
         for (const part of prevRaw.split(",")) {
@@ -1086,7 +1043,6 @@ end $$;`;
         }
       }
 
-      // Virgülle birden fazla giriş yapıldıysa her parçayı sırayla ekle
       const parts = inputRaw.split(",").map((p) => p.trim()).filter(Boolean);
       const isSinglePart = parts.length === 1;
 
@@ -1114,7 +1070,6 @@ end $$;`;
             entries.push({ key, label: p, qty: qtyVal, hasQty: true });
           }
         } else {
-          // Birden fazla makine adı virgülle yazıldıysa adet tahmin etmeden ekle
           const alreadyPlain = entries.some((e) => !e.hasQty && e.key === key);
           if (!alreadyPlain) {
             entries.push({ key, label: p, qty: null, hasQty: false });
@@ -1152,7 +1107,6 @@ end $$;`;
       return ok;
     }
 
-    // --- Tema ---
     function initTheme() {
       const saved = safeStorageGet("local", KEYS.theme);
       const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -1166,7 +1120,6 @@ end $$;`;
       safeStorageSet("local", KEYS.theme, nextDark ? "dark" : "light");
     }
 
-    // --- Bildirimler & Onay Modalları ---
     function showToast(message, isError = false) {
       const el = document.createElement("div");
       el.className = `toast-anim pointer-events-auto rounded-2xl px-4 py-3 text-xs font-semibold shadow-xl border ${
@@ -1183,15 +1136,11 @@ end $$;`;
       }, isError ? 4200 : 3200);
     }
 
-    /**
-     * Özel onay penceresi:
-     * - opts.askMachine verilmezse boolean (true/false) döndürür.
-     * - opts.askMachine === true ise { ok: boolean, machineNo: string } döndürür.
-     */
     function openConfirm(title, message, okLabel = "Onayla", cancelLabel = "Vazgeç", tone = "danger", opts = null) {
       return new Promise((resolve) => {
         confirmResolver = resolve;
         confirmAskMachine = Boolean(opts && opts.askMachine);
+        confirmAskClearMachine = !confirmAskMachine && Boolean(opts && opts.askClearMachine);
         els.confirmTitle.textContent = title;
         els.confirmMessage.textContent = message;
         els.btnConfirmOk.textContent = okLabel;
@@ -1206,6 +1155,9 @@ end $$;`;
 
         if (confirmAskMachine) {
           els.confirmMachineWrap.classList.remove("hidden");
+          els.confirmClearMachineWrap.classList.add("hidden");
+          els.confirmClearMachineCheck.checked = false;
+          els.confirmClearMachineCheck.onchange = null;
           els.confirmMachineInput.value = String(opts.initialMachine || "");
           const existingTxt = String(opts.existingMachine || "").trim();
           const decQty = cleanNum(opts.decreaseQty || 0);
@@ -1214,10 +1166,37 @@ end $$;`;
             ? `Mevcut: ${existingTxt} • Boş bırakırsanız değişmez. ${previewPart}`
             : `Boş bırakırsanız makine notu eklenmez. ${previewPart}`;
           setTimeout(() => els.confirmMachineInput.focus(), 60);
-        } else {
+        } else if (confirmAskClearMachine) {
           els.confirmMachineWrap.classList.add("hidden");
           els.confirmMachineInput.value = "";
           els.confirmMachineHint.textContent = "";
+          els.confirmClearMachineWrap.classList.remove("hidden");
+
+          const existingTxt = String(opts.existingMachine || "").trim();
+          const defaultClear = Boolean(opts.defaultClearMachine);
+          els.confirmClearMachineCheck.checked = defaultClear;
+          els.confirmClearMachineLabel.textContent = opts.clearLabel || (
+            defaultClear
+              ? "Sayı eşitlendi: Makine No notunu temizle"
+              : "Makine No notunu temizle (isteğe bağlı)"
+          );
+
+          const syncHint = () => {
+            els.confirmClearMachineHint.textContent = els.confirmClearMachineCheck.checked
+              ? `Silinecek: ${existingTxt} (Korumak isterseniz işareti kaldırın.)`
+              : `Mevcut: ${existingTxt} (İşaretlerseniz bu not da temizlenir.)`;
+          };
+          els.confirmClearMachineCheck.onchange = syncHint;
+          syncHint();
+          setTimeout(() => els.btnConfirmOk.focus(), 60);
+        } else {
+          els.confirmMachineWrap.classList.add("hidden");
+          els.confirmClearMachineWrap.classList.add("hidden");
+          els.confirmMachineInput.value = "";
+          els.confirmMachineHint.textContent = "";
+          els.confirmClearMachineCheck.checked = false;
+          els.confirmClearMachineCheck.onchange = null;
+          els.confirmClearMachineHint.textContent = "";
         }
 
         els.confirmModal.classList.remove("hidden");
@@ -1227,14 +1206,21 @@ end $$;`;
     function closeConfirm(result) {
       const ok = Boolean(result);
       const askMachine = confirmAskMachine;
+      const askClearMachine = confirmAskClearMachine;
       const typedMachine = askMachine ? els.confirmMachineInput.value.trim() : "";
+      const clearMachine = askClearMachine ? Boolean(els.confirmClearMachineCheck.checked) : false;
       confirmAskMachine = false;
+      confirmAskClearMachine = false;
       els.confirmModal.classList.add("hidden");
       els.confirmMachineWrap.classList.add("hidden");
+      els.confirmClearMachineWrap.classList.add("hidden");
+      els.confirmClearMachineCheck.onchange = null;
       if (confirmResolver) {
         const fn = confirmResolver;
         confirmResolver = null;
-        fn(askMachine ? { ok, machineNo: ok ? typedMachine : "" } : ok);
+        if (askMachine) fn({ ok, machineNo: ok ? typedMachine : "" });
+        else if (askClearMachine) fn({ ok, clearMachine: ok ? clearMachine : false });
+        else fn(ok);
       }
     }
 
@@ -1259,7 +1245,6 @@ end $$;`;
       els.connText.textContent = text;
     }
 
-    // --- Yerel Ek Veri Fallback (SQL henüz çalıştırılmadıysa) ---
     function loadLocalMeta() {
       try {
         const raw = safeStorageGet("local", KEYS.localMeta);
@@ -1272,9 +1257,7 @@ end $$;`;
     function saveLocalMeta() {
       try {
         safeStorageSet("local", KEYS.localMeta, JSON.stringify(localMetaMap));
-      } catch {
-        // Depolama kotası dolarsa sessizce geç
-      }
+      } catch {}
     }
 
     function mergeLocalMeta(row) {
@@ -1288,7 +1271,6 @@ end $$;`;
       return out;
     }
 
-    // --- Oturum & Supabase REST Yardımcıları ---
     function saveSession(session, remember) {
       authSession = session;
       sessionStoreType = remember ? "local" : "session";
@@ -1422,7 +1404,6 @@ end $$;`;
         const rows = text ? JSON.parse(text) : [];
         isAdmin = Array.isArray(rows) && rows.length > 0;
       } catch {
-        // Ağ hatasında güvenli varsayılan olarak Yönetici kapalı kalır
         isAdmin = false;
       }
     }
@@ -1513,7 +1494,6 @@ end $$;`;
       return true;
     }
 
-    // --- UI Güncellemeleri (Rol, Şema, Ayarlar, Filtreler) ---
     function updateSchemaStatusUI() {
       const hasData = allItems.length > 0;
       const missingCols = [];
@@ -1682,7 +1662,6 @@ end $$;`;
       });
     }
 
-    // --- Filtreleme, KPI & Render ---
     function applyFiltersAndRender() {
       let activeTotal = 0;
       let equalCnt = 0;
@@ -1954,7 +1933,6 @@ end $$;`;
       els.tableBody.innerHTML = html;
     }
 
-    // --- Veri Yükleme & Canlı Eşitleme ---
     async function loadMaterials(showLoader = false) {
       if (isFetching) return;
       isFetching = true;
@@ -2028,12 +2006,9 @@ end $$;`;
             })
             .subscribe();
         }
-      } catch {
-        // Realtime isteğe bağlıdır; 15 sn polling yedek olarak çalışmaya devam eder
-      }
+      } catch {}
     }
 
-    // --- Kart / Tablo Üzerinde Onaylı ve Makine No Destekli Fiziki Güncelleme ---
     async function applyInlineFizikiImmediate(idStr, parsed, nextMachine = null) {
       const item = allItems.find((x) => String(x.id) === String(idStr));
       if (!item) return;
@@ -2064,9 +2039,11 @@ end $$;`;
         }
         updateSettingsCounts();
         setConnectionStatus("live", "Canlı");
-        const machineSuffix = nextMachine !== null && nextMachine !== prevMachine && nextMachine
-          ? ` • Makine: ${nextMachine}`
-          : "";
+
+        let machineSuffix = "";
+        if (nextMachine !== null && nextMachine !== prevMachine) {
+          machineSuffix = nextMachine ? ` • Makine: ${nextMachine}` : " • Makine notu temizlendi";
+        }
         if (!wasZeroed && nowZeroed) {
           showToast(`Tahditsiz ve Fiziki 0 oldu — kalem Biten 0/0'da saklanır.${machineSuffix}`);
         } else {
@@ -2138,6 +2115,40 @@ end $$;`;
         return;
       }
 
+      const existingMachine = String(item.makine_no || "").trim();
+      const sysQty = cleanNum(item.sistem_sayisi);
+      if (existingMachine) {
+        const wasDeficit = oldVal < sysQty - 1e-9;
+        const nowReached = parsed >= sysQty - 1e-9;
+        const isEqual = Math.abs(parsed - sysQty) < 1e-9;
+        const defaultClear = wasDeficit && nowReached;
+        const clearLabel = defaultClear
+          ? (isEqual
+            ? "Sayı eşitlendi: Makine No notunu temizle"
+            : "Stok sistem sayısına ulaştı: Makine No notunu temizle")
+          : "Makine No notunu temizle (isteğe bağlı)";
+
+        const res = await openConfirm(
+          "Stok Ekleme Onayı",
+          `${tasnif} tasnifli malzeme${name} ${actionText} (${formatNum(oldVal)} → ${formatNum(parsed)}). Emin misiniz?`,
+          "Evet",
+          "Hayır",
+          "primary",
+          {
+            askClearMachine: true,
+            existingMachine,
+            defaultClearMachine: defaultClear,
+            clearLabel,
+          }
+        );
+        if (!res.ok) {
+          if (inputEl) inputEl.value = oldVal;
+          return;
+        }
+        await applyInlineFizikiImmediate(idStr, parsed, res.clearMachine ? "" : null);
+        return;
+      }
+
       const ok = await openConfirm(
         "Stok Ekleme Onayı",
         `${tasnif} tasnifli malzeme${name} ${actionText} (${formatNum(oldVal)} → ${formatNum(parsed)}). Emin misiniz?`,
@@ -2154,7 +2165,6 @@ end $$;`;
       await applyInlineFizikiImmediate(idStr, parsed, null);
     }
 
-    // --- Malzeme Ekle / Düzenle Modalı ---
     function updateModalDiffPreview() {
       const s = Math.max(0, cleanNum(els.fSystemQty.value));
       const f = Math.max(0, cleanNum(els.fPhysicalQty.value));
@@ -2313,6 +2323,7 @@ end $$;`;
       const workerVal = els.fWorkerName.value.trim();
       const unitVal = els.fUnit.value.trim().toUpperCase();
       let makineVal = els.fMakineNo.value.trim();
+      let clearedMachineByConfirm = false;
 
       if (id) {
         const existing = allItems.find((x) => String(x.id) === id);
@@ -2345,13 +2356,20 @@ end $$;`;
                   : `fiziki stoka ${formatNum(diffF)} ${unitTxt} eklenecek (${formatNum(oldF)} → ${formatNum(fizQty)})`
               );
             }
-            const isDecrease = (sChanged && sysQty < oldS) || (fChanged && fizQty < oldF);
+
+            const isFizDecrease = fChanged && fizQty < oldF;
+            const isSysDecrease = sChanged && sysQty < oldS;
+            const wasDeficit = oldF < oldS - 1e-9;
+            const nowReached = fizQty >= sysQty - 1e-9;
+            const isEqual = Math.abs(fizQty - sysQty) < 1e-9;
+            const isCatchingUpSys = isSysDecrease && !fChanged && wasDeficit && nowReached && Boolean(makineVal);
+            const isDecrease = isFizDecrease || (isSysDecrease && !isCatchingUpSys);
             const zeroWarn = Math.abs(sysQty) < 1e-9 && Math.abs(fizQty) < 1e-9
               ? " (Tahditsiz ve Fiziki 0 olacağı için aktif listeden Biten 0/0 sekmesine taşınır.)"
               : "";
 
             if (isDecrease) {
-              const decQty = (fChanged && fizQty < oldF)
+              const decQty = isFizDecrease
                 ? cleanNum(oldF - fizQty)
                 : cleanNum(oldS - sysQty);
               const res = await openConfirm(
@@ -2369,6 +2387,32 @@ end $$;`;
               if (!res.ok) return;
               if (res.machineNo) {
                 makineVal = mergeMachineNo(makineVal, res.machineNo, decQty);
+              }
+            } else if (makineVal) {
+              const defaultClear = wasDeficit && nowReached;
+              const clearLabel = defaultClear
+                ? (isEqual
+                  ? "Sayı eşitlendi: Makine No notunu temizle"
+                  : "Stok sistem sayısına ulaştı: Makine No notunu temizle")
+                : "Makine No notunu temizle (isteğe bağlı)";
+
+              const res = await openConfirm(
+                "Stok Değişikliği Onayı",
+                `${tasnif} tasnifli malzeme (${name}) için ${changes.join(" ve ")}.${zeroWarn} Emin misiniz?`,
+                "Evet",
+                "Hayır",
+                "primary",
+                {
+                  askClearMachine: true,
+                  existingMachine: makineVal,
+                  defaultClearMachine: defaultClear,
+                  clearLabel,
+                }
+              );
+              if (!res.ok) return;
+              if (res.clearMachine) {
+                makineVal = "";
+                clearedMachineByConfirm = true;
               }
             } else {
               const ok = await openConfirm(
@@ -2435,7 +2479,11 @@ end $$;`;
         updateSettingsCounts();
         applyFiltersAndRender();
         closeItemModal();
-        showToast(id ? "Malzeme güncellendi." : "Yeni malzeme eklendi.");
+        showToast(
+          id
+            ? (clearedMachineByConfirm ? "Malzeme güncellendi (Makine notu temizlendi)." : "Malzeme güncellendi.")
+            : "Yeni malzeme eklendi."
+        );
       } catch (err) {
         showToast(err.message || "Kayıt kaydedilemedi.", true);
       } finally {
@@ -2508,7 +2556,6 @@ end $$;`;
       else showToast(`${done} adet biten kayıt silindi.`);
     }
 
-    // --- Excel / CSV İçe Aktarım (Yönetici) ---
     async function handleExcelImportFile(file) {
       if (!isAdmin || !file) return;
       if (typeof window.XLSX === "undefined") {
@@ -2657,7 +2704,6 @@ end $$;`;
       }
     }
 
-    // --- Renkli Excel (.xlsx) Dışa Aktarma ---
     async function exportColoredExcel() {
       if (allItems.length === 0) {
         showToast("Dışa aktarılacak kayıt yok.", true);
@@ -2766,7 +2812,6 @@ end $$;`;
       }
     }
 
-    // --- Tüm Listeyi Temizle (Yönetici Şifre Doğrulamalı) ---
     async function handleClearAllSubmit(e) {
       e.preventDefault();
       els.clearAllError.classList.add("hidden");
@@ -2812,7 +2857,6 @@ end $$;`;
       }
     }
 
-    // --- Giriş / Çıkış Akışı ---
     function startLoginCooldown(sec) {
       let left = sec;
       els.btnLoginSubmit.disabled = true;
@@ -2888,7 +2932,6 @@ end $$;`;
       if (!silent) showToast("Oturum kapatıldı.");
     }
 
-    // --- Event Dinleyicileri ---
     function bindEvents() {
       els.btnLoginTheme.addEventListener("click", toggleTheme);
       els.btnTheme.addEventListener("click", toggleTheme);
@@ -2979,7 +3022,6 @@ end $$;`;
 
       els.btnPurgeZeroItems.addEventListener("click", handlePurgeZeroItems);
 
-      // Arama & Filtreler
       els.searchInput.addEventListener("input", () => {
         searchQuery = els.searchInput.value;
         els.btnClearSearch.classList.toggle("hidden", !searchQuery);
@@ -3036,7 +3078,6 @@ end $$;`;
         applyFiltersAndRender();
       });
 
-      // Kart & Tablo Delegasyonu (+ / − / input / düzenle / foto büyütme)
       const handleGridOrTableClick = (e) => {
         const zoomBtn = e.target.closest("[data-zoom-photo]");
         if (zoomBtn) {
@@ -3079,7 +3120,6 @@ end $$;`;
       els.tableBody.addEventListener("click", handleGridOrTableClick);
       els.tableBody.addEventListener("change", handleInlineInputChange);
 
-      // Item Modal Olayları
       els.btnCloseItemModal.addEventListener("click", closeItemModal);
       els.btnCancelItemModal.addEventListener("click", closeItemModal);
       els.itemModal.addEventListener("click", (e) => {
@@ -3147,7 +3187,6 @@ end $$;`;
         }
       });
 
-      // Fotoğraf İşlemleri
       els.fPhotoInput.addEventListener("change", async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -3179,13 +3218,11 @@ end $$;`;
         }
       });
 
-      // Fotoğraf Büyütme Modalı
       els.btnClosePhotoZoom.addEventListener("click", () => els.photoZoomModal.classList.add("hidden"));
       els.photoZoomModal.addEventListener("click", (e) => {
         if (e.target === els.photoZoomModal) els.photoZoomModal.classList.add("hidden");
       });
 
-      // ESC ile modal kapatma
       document.addEventListener("keydown", (e) => {
         if (e.key !== "Escape") return;
         if (!els.confirmModal.classList.contains("hidden")) closeConfirm(false);
@@ -3196,7 +3233,6 @@ end $$;`;
       });
     }
 
-    // --- Başlangıç ---
     async function initApp() {
       initTheme();
       cacheElements();
