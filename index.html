@@ -177,11 +177,11 @@
       <form id="loginForm" class="space-y-4" autocomplete="on">
         <div>
           <label for="loginId" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Kullanıcı Adı (ID) veya E-posta</label>
-          <input id="loginId" type="text" required autocomplete="username" placeholder="ör. sivasdepo"
+          <input id="loginId" type="text" required autocomplete="username" placeholder="ör. Ramazan"
             class="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-depot-600 dark:focus:ring-sky-500 focus:outline-none transition" />
           <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-            Yalnızca ID yazabilirsiniz (ör. <span class="font-mono font-semibold">sivasdepo</span>) veya tam e-posta girebilirsiniz.
-          </p>
+  Adınızı yazın (ör. <span class="font-mono font-semibold">Ramazan</span>, <span class="font-mono font-semibold">Ahmet</span>, <span class="font-mono font-semibold">Yıldıray</span>) veya tam e-posta girin.
+</p>
         </div>
 
         <div>
@@ -202,10 +202,15 @@
           </div>
         </div>
 
+<div class="flex justify-end mt-1">
+  <button id="btnForgotPassword" type="button" class="text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline">
+    Şifremi Unuttum
+  </button>
+</div>
         <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
           <input id="loginRemember" type="checkbox" checked
             class="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-depot-700 focus:ring-depot-600" />
-          <span>Oturumu bu cihazda açık tut</span>
+          <span>Oturumu bu cihazda açık tut</span> 
         </label>
 
         <div id="loginError" class="hidden rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-300"></div>
@@ -375,8 +380,14 @@
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
             </svg>
-            <span class="hidden sm:inline">Çıkış</span>
-          </button>
+<span class="hidden sm:inline">Çıkış</span>
+    </button>
+    <button id="btnOpenChangePassword" type="button" class="h-9 px-2.5 sm:px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition">
+      Şifre Değiştir
+    </button>
+
+  </div>
+</div>
         </div>
       </div>
 
@@ -1410,6 +1421,9 @@ let zoomIndex = 0;
         "photoZoomModal", "btnClosePhotoZoom", "photoZoomImg", "btnPhotoZoomPrev", "btnPhotoZoomNext", "photoZoomCounter", "photoZoomThumbs",
         "progressOverlay", "progressTitle", "progressBar", "progressSub",
         "printArea", "toastContainer",
+"btnForgotPassword", "btnOpenChangePassword", "changePasswordModal",
+  "btnCloseChangePassword", "btnCancelChangePassword", "changePasswordForm",
+  "cpCurrentPassword", "cpNewPassword", "cpConfirmPassword", "cpError", "btnSubmitChangePassword"
       ];
       for (const id of ids) els[id] = document.getElementById(id);
     }
@@ -5272,7 +5286,44 @@ function stepPhotoZoom(delta) {
         els.loginSubmitText.textContent = "Giriş Yap";
       }
     }
+function resolveEmail(rawInput) {
+  const cleaned = String(rawInput || "").trim().toLowerCase();
+  if (!cleaned) return "";
+  if (cleaned.includes("@")) return cleaned;
+  const ascii = cleaned
+    .replace(/ı/g, "i")
+    .replace(/ğ/g, "g")
+    .replace(/ü/g, "u")
+    .replace(/ş/g, "s")
+    .replace(/ö/g, "o")
+    .replace(/ç/g, "c")
+    .replace(/\s+/g, "");
+  return `${ascii}@sivasdepo.local`;
+}
 
+async function updateOwnPassword(currentPassword, newPassword) {
+  await ensureValidSession();
+  const email = authSession?.user?.email || "";
+  if (!email) throw new Error("Oturum bilgisi bulunamadı.");
+  await signInWithPassword(email, currentPassword);
+  const token = authSession?.access_token;
+  const resp = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    method: "PUT",
+    headers: {
+      apikey: supabaseAnonKey,
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ password: newPassword }),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(data.msg || data.message || "Şifre güncellenemedi.");
+  }
+  if (data && data.email) {
+    saveSession({ ...authSession, user: data }, Boolean(loadStoredSession()));
+  }
+}
     async function handleLogout(silent = false) {
       stopLiveSync();
       saveSession(null, true);
@@ -5302,6 +5353,60 @@ function stepPhotoZoom(delta) {
       els.loginForm.addEventListener("submit", handleLoginSubmit);
       els.btnLogout.addEventListener("click", () => handleLogout(false));
       els.btnDsLogout.addEventListener("click", () => handleLogout(false));
+if (els.btnForgotPassword) {
+    els.btnForgotPassword.addEventListener("click", () => {
+      openConfirm(
+        "Şifremi Unuttum",
+        "Yerel kullanıcı hesaplarında e-posta ile sıfırlama yapılamaz. Şifrenizin sıfırlanması için lütfen Yönetici ile iletişime geçin.",
+        { confirmText: "Tamam", cancelText: "Kapat" }
+      );
+    });
+  }
+  const closeCpModal = () => {
+    if (!els.changePasswordModal) return;
+    els.changePasswordModal.classList.add("hidden");
+    if (els.cpError) els.cpError.classList.add("hidden");
+    if (els.changePasswordForm) els.changePasswordForm.reset();
+  };
+  if (els.btnOpenChangePassword) {
+    els.btnOpenChangePassword.addEventListener("click", () => {
+      if (els.cpError) els.cpError.classList.add("hidden");
+      if (els.changePasswordForm) els.changePasswordForm.reset();
+      els.changePasswordModal?.classList.remove("hidden");
+      setTimeout(() => els.cpCurrentPassword?.focus(), 50);
+    });
+  }
+  els.btnCloseChangePassword?.addEventListener("click", closeCpModal);
+  els.btnCancelChangePassword?.addEventListener("click", closeCpModal);
+  els.changePasswordForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const cur = els.cpCurrentPassword?.value || "";
+    const next = els.cpNewPassword?.value || "";
+    const conf = els.cpConfirmPassword?.value || "";
+    if (next.length < 6) {
+      els.cpError.textContent = "Yeni şifre en az 6 karakter olmalıdır.";
+      els.cpError.classList.remove("hidden");
+      return;
+    }
+    if (next !== conf) {
+      els.cpError.textContent = "Yeni şifreler birbiriyle uyuşmuyor.";
+      els.cpError.classList.remove("hidden");
+      return;
+    }
+    els.btnSubmitChangePassword.disabled = true;
+    els.btnSubmitChangePassword.textContent = "Kaydediliyor...";
+    try {
+      await updateOwnPassword(cur, next);
+      closeCpModal();
+      showToast("Şifreniz başarıyla güncellendi.");
+    } catch (err) {
+      els.cpError.textContent = err.message || "Şifre güncellenemedi.";
+      els.cpError.classList.remove("hidden");
+    } finally {
+      els.btnSubmitChangePassword.disabled = false;
+      els.btnSubmitChangePassword.textContent = "Kaydet";
+    }
+  });
 
       els.btnDsRefreshStats.addEventListener("click", fetchDepotSummaryStats);
       els.btnDsDashboard.addEventListener("click", openDashboardModal);
@@ -5666,5 +5771,32 @@ if (!els.photoZoomModal.classList.contains("hidden")) {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initApp);
     else initApp();
   </script>
+<div id="changePasswordModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 shadow-2xl space-y-4">
+    <div class="flex items-center justify-between">
+      <h3 class="text-base font-bold text-slate-900 dark:text-white">Şifre Değiştir</h3>
+      <button id="btnCloseChangePassword" type="button" class="text-xl leading-none text-slate-400 hover:text-slate-200">×</button>
+    </div>
+    <form id="changePasswordForm" class="space-y-3">
+      <div>
+        <label for="cpCurrentPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Mevcut Şifre</label>
+        <input id="cpCurrentPassword" type="password" required class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm" />
+      </div>
+      <div>
+        <label for="cpNewPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Yeni Şifre (en az 6 karakter)</label>
+        <input id="cpNewPassword" type="password" minlength="6" required class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm" />
+      </div>
+      <div>
+        <label for="cpConfirmPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Yeni Şifre (Tekrar)</label>
+        <input id="cpConfirmPassword" type="password" minlength="6" required class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm" />
+      </div>
+      <p id="cpError" class="hidden text-xs font-semibold text-rose-500"></p>
+      <div class="flex items-center gap-2 pt-1">
+        <button id="btnCancelChangePassword" type="button" class="flex-1 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">İptal</button>
+        <button id="btnSubmitChangePassword" type="submit" class="flex-1 h-10 rounded-xl bg-depot-800 dark:bg-sky-500 text-white dark:text-slate-950 text-xs font-extrabold">Kaydet</button>
+      </div>
+    </form>
+  </div>
+</div>
 </body>
 </html>
