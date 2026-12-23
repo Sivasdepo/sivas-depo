@@ -1,4 +1,4 @@
-const CACHE = "sivas-depo-v1";
+const CACHE = "sivas-depo-v2";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 const LIBS = [
   "https://cdn.tailwindcss.com/",
@@ -11,12 +11,17 @@ const LIB_HOSTS = ["cdn.tailwindcss.com", "cdn.jsdelivr.net", "fonts.googleapis.
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await cache.addAll(SHELL);
+    await cache.addAll(SHELL.map((url) => new Request(url, { cache: "reload" })));
     await Promise.all(LIBS.map(async (url) => {
       try { await cache.put(url, await fetch(url, { mode: "no-cors" })); } catch {}
     }));
-    await self.skipWaiting();
   })());
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {
