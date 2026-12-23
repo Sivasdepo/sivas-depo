@@ -398,7 +398,7 @@
     <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-4 space-y-3.5">
 
       <div id="offlineBanner" class="hidden rounded-2xl bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200">
-        <p class="font-semibold">📡 İnternet yok — Son kaydedilen liste gösteriliyor. Yaptığınız <span class="font-mono">− / +</span> işlemleri kuyruğa alınır ve bağlantı gelince otomatik eşitlenir.</p>
+        <p id="offlineBannerText" class="font-semibold">📡 İnternet yok — Son kaydedilen liste gösteriliyor. Yaptığınız <span class="font-mono">− / +</span> işlemleri kuyruğa alınır ve bağlantı gelince otomatik eşitlenir.</p>
         <button id="btnRetryOnline" type="button" class="h-8 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-extrabold transition">Tekrar Dene</button>
       </div>
 
@@ -935,6 +935,16 @@
           <p id="sSchemaStatus" class="text-[11px] font-medium text-slate-600 dark:text-slate-300"></p>
           <p id="sAdminNotice" class="hidden mt-1 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 px-3 py-2 text-amber-800 dark:text-amber-200 font-medium leading-relaxed"></p>
         </div>
+<div id="offlineCacheStatusBox" class="rounded-2xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-900/60 p-3.5 space-y-2 text-slate-700 dark:text-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold">Çevrimdışı Hafıza</span>
+            <button id="btnPrefetchAllDepots" type="button"
+              class="h-8 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-extrabold transition">
+              3 Depoyu Cihaza İndir
+            </button>
+          </div>
+          <p id="offlineCacheStatusText" class="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">Kontrol ediliyor...</p>
+        </div>
 
         <div id="sNonAdminBox" class="rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/60 p-3.5 space-y-1.5 text-slate-700 dark:text-slate-200 leading-relaxed">
           <p><strong>Yetki Bilgisi:</strong> 3 depoyu da görüntüleyip sayım, fotoğraf, takip notu ve yeni kayıt ekleyebilirsiniz. Yalnızca <strong>silme</strong>, toplu temizleme ve tam yedek işlemleri Yönetici hesabına aittir.</p>
@@ -1344,7 +1354,7 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
         "appShell", "btnBackToDepots", "headerDepotIconWrap", "headerDepotTitle",
         "connDot", "connText", "btnOfflineQueue", "offlineQueueCount", "btnExportExcel", "btnNewItem",
         "btnRefresh", "btnTheme", "btnOpenSettings", "roleBadge", "btnLogout",
-        "depotTabsBar", "btnOpenDepotMenu", "offlineBanner", "btnRetryOnline",
+        "depotTabsBar", "btnOpenDepotMenu", "offlineBanner", "offlineBannerText", "btnRetryOnline",
         "kpiTotal", "kpiEqual", "kpiSurplus", "kpiDeficit",
         "btnOpenDashboard", "btnOpenTakipSummary", "takipSummaryIcon", "takipSummaryBtnText",
         "btnOpenHistory", "btnOpenPrintReport", "countProgressWrap", "countProgressLabel", "countProgressBar",
@@ -1372,6 +1382,7 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
         "offlineQueueModal", "btnCloseOfflineQueue", "offlineQueueBody", "btnClearQueue", "btnFlushQueueNow",
         "settingsModal", "btnCloseSettings", "sUserEmail", "sUserRoleBadge", "sActiveDepot",
         "sServerUrl", "sRecordCount", "sSchemaStatus", "sAdminNotice", "sNonAdminBox",
+        "offlineCacheStatusBox", "offlineCacheStatusText", "btnPrefetchAllDepots",
         "sqlSetupDetails", "sqlSetupCode", "btnCopySql", "adminToolsBox", "adminToolsDepotName",
         "excelFileInput", "btnClearAllTrigger", "btnDownloadJsonBackup", "chkBackupIncludePhotos",
         "connSettingsDetails", "sSupabaseUrl", "sSupabaseKey", "btnSaveConnSettings", "btnResetConnSettings",
@@ -1820,7 +1831,173 @@ function hasItemPhoto(item) {
       els.connText.textContent = text;
     }
 
-    // ---- ÇEVRİMDIŞI ÖNBELLEK & KUYRUK ----
+ // ---- ÇEVRİMDIŞI HAFIZA (IndexedDB) & KUYRUK ----
+    const IDB_NAME = "sivas_depo_offline_v1";
+    const IDB_VERSION = 1;
+    let offlineDb = null;
+    const depotCacheMem = new Map();
+    let isPrefetchingAll = false;
+
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: ctrl.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function openOfflineDb() {
+      return new Promise((resolve) => {
+        if (!("indexedDB" in window)) { resolve(null); return; }
+        try {
+          const req = window.indexedDB.open(IDB_NAME, IDB_VERSION);
+          req.onupgradeneeded = (ev) => {
+            const db = ev.target.result;
+            if (!db.objectStoreNames.contains("caches")) db.createObjectStore("caches", { keyPath: "code" });
+            if (!db.objectStoreNames.contains("kv")) db.createObjectStore("kv", { keyPath: "key" });
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+          req.onblocked = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+
+    function idbGet(storeName, key) {
+      return new Promise((resolve) => {
+        if (!offlineDb) { resolve(null); return; }
+        try {
+          const tx = offlineDb.transaction(storeName, "readonly");
+          const req = tx.objectStore(storeName).get(key);
+          req.onsuccess = () => resolve(req.result ?? null);
+          req.onerror = () => resolve(null);
+        } catch { resolve(null); }
+      });
+    }
+
+    function idbGetAll(storeName) {
+      return new Promise((resolve) => {
+        if (!offlineDb) { resolve([]); return; }
+        try {
+          const tx = offlineDb.transaction(storeName, "readonly");
+          const req = tx.objectStore(storeName).getAll();
+          req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+          req.onerror = () => resolve([]);
+        } catch { resolve([]); }
+      });
+    }
+
+    function idbPut(storeName, value) {
+      return new Promise((resolve) => {
+        if (!offlineDb) { resolve(false); return; }
+        try {
+          const tx = offlineDb.transaction(storeName, "readwrite");
+          const req = tx.objectStore(storeName).put(value);
+          req.onsuccess = () => resolve(true);
+          req.onerror = () => resolve(false);
+        } catch { resolve(false); }
+      });
+    }
+
+    function slimRowsForCache(rows) {
+      return rows.map((r) => {
+        const copy = { ...r };
+        if (copy.foto_data) {
+          copy.foto_var = true;
+          delete copy.foto_data;
+        }
+        return copy;
+      });
+    }
+
+    async function saveAppMeta() {
+      const meta = {
+        userEmail: String(authSession?.user?.email || "").trim().toLowerCase(),
+        isAdmin,
+        depots,
+        detectedColumns: Array.from(detectedColumns),
+        depoColumnMissing,
+        hasMovementsTable,
+        schemaProbed,
+        updatedAt: new Date().toISOString(),
+      };
+      await idbPut("kv", { key: "app_meta", value: meta });
+      try { safeStorageSet("local", "sivas_depo_app_meta_v1", JSON.stringify(meta)); } catch {}
+    }
+
+    async function restoreAppMeta(forEmail = "") {
+      let meta = (await idbGet("kv", "app_meta"))?.value || null;
+      if (!meta) {
+        try {
+          const raw = safeStorageGet("local", "sivas_depo_app_meta_v1");
+          meta = raw ? JSON.parse(raw) : null;
+        } catch { meta = null; }
+      }
+      if (!meta) return;
+      if (Array.isArray(meta.depots) && meta.depots.length > 0) depots = meta.depots;
+      if (Array.isArray(meta.detectedColumns) && meta.detectedColumns.length > 0) {
+        detectedColumns = new Set(meta.detectedColumns);
+      }
+      if (typeof meta.depoColumnMissing === "boolean") depoColumnMissing = meta.depoColumnMissing;
+      if (typeof meta.hasMovementsTable === "boolean") hasMovementsTable = meta.hasMovementsTable;
+      if (typeof meta.schemaProbed === "boolean") schemaProbed = meta.schemaProbed;
+      const emailLower = String(forEmail || "").trim().toLowerCase();
+      if (emailLower && meta.userEmail === emailLower && typeof meta.isAdmin === "boolean") {
+        isAdmin = meta.isAdmin;
+      }
+    }
+
+    async function initOfflineDB() {
+      try {
+        if (navigator.storage && navigator.storage.persist) {
+          navigator.storage.persist().catch(() => {});
+        }
+      } catch {}
+      offlineDb = await openOfflineDb();
+
+      // Mevcut IndexedDB depo listelerini belleğe al
+      const cachedEntries = await idbGetAll("caches");
+      for (const entry of cachedEntries) {
+        if (entry && entry.code && Array.isArray(entry.rows)) {
+          depotCacheMem.set(entry.code, { savedAt: entry.savedAt || "", rows: entry.rows });
+        }
+      }
+
+      // Eski localStorage önbelleğini IndexedDB'ye taşı ve 5 MB kotasını boşalt
+      const knownCodes = Array.from(new Set([...DEFAULT_DEPOTS.map((d) => d.kod), ...depots.map((d) => d.kod)]));
+      for (const code of knownCodes) {
+        const legacyKey = `${KEYS.cachePrefix}${code}`;
+        const raw = safeStorageGet("local", legacyKey);
+        if (!raw) continue;
+        try {
+          const parsed = JSON.parse(raw);
+          if (!depotCacheMem.has(code) && parsed && Array.isArray(parsed.rows)) {
+            const entry = { code, savedAt: parsed.savedAt || new Date().toISOString(), rows: slimRowsForCache(parsed.rows) };
+            depotCacheMem.set(code, { savedAt: entry.savedAt, rows: entry.rows });
+            await idbPut("caches", entry);
+          }
+          if (offlineDb) safeStorageRemove("local", legacyKey);
+        } catch {}
+      }
+
+      // Çevrimdışı kuyruğu IndexedDB'den (yoksa localStorage'dan) yükle
+      const qRec = await idbGet("kv", "offline_queue");
+      if (qRec && Array.isArray(qRec.value)) {
+        offlineQueue = qRec.value;
+      } else {
+        loadOfflineQueue();
+        if (offlineQueue.length > 0 && offlineDb) {
+          await idbPut("kv", { key: "offline_queue", value: offlineQueue });
+        }
+      }
+      updateQueueBadge();
+      updateOfflineCacheStatusUI();
+    }
+
     function loadOfflineQueue() {
       try {
         const raw = safeStorageGet("local", KEYS.offlineQueue);
@@ -1831,9 +2008,11 @@ function hasItemPhoto(item) {
       updateQueueBadge();
     }
 
-    function saveOfflineQueue() {
-      try { safeStorageSet("local", KEYS.offlineQueue, JSON.stringify(offlineQueue)); } catch {}
+    async function saveOfflineQueue() {
       updateQueueBadge();
+      updateOfflineBanner();
+      try { safeStorageSet("local", KEYS.offlineQueue, JSON.stringify(offlineQueue)); } catch {}
+      await idbPut("kv", { key: "offline_queue", value: offlineQueue });
     }
 
     function updateQueueBadge() {
@@ -1849,30 +2028,100 @@ function hasItemPhoto(item) {
           }`;
     }
 
+    function updateOfflineBanner() {
+      if (!els.offlineBanner) return;
+      els.offlineBanner.classList.toggle("hidden", !isOfflineMode);
+      if (!isOfflineMode || !els.offlineBannerText) return;
+      const cached = loadDepotCache(activeDepotCode);
+      const qCount = offlineQueue.length;
+      const qText = qCount > 0 ? ` • ${qCount} işlem eşitlenmeyi bekliyor.` : "";
+      if (cached && Array.isArray(cached.rows) && cached.rows.length > 0) {
+        const syncLbl = cached.savedAt ? formatDateTimeTr(cached.savedAt) : "bilinmiyor";
+        const activeLen = cached.rows.filter((r) => !isZeroedItem(r)).length;
+        els.offlineBannerText.innerHTML =
+          `📡 İnternet yok — Son kaydedilen liste gösteriliyor (<strong>${escapeHtml(syncLbl)}</strong> • ${formatNum(activeLen)} aktif kayıt). ` +
+          `Yaptığınız <span class="font-mono">− / +</span> işlemleri kuyruğa alınır ve bağlantı gelince otomatik eşitlenir.${escapeHtml(qText)}`;
+      } else {
+        els.offlineBannerText.innerHTML =
+          `📡 İnternet yok ve bu depo henüz bu cihaza indirilmedi. İnternet varken uygulamayı açıp listenin yüklenmesini bekleyin.${escapeHtml(qText)}`;
+      }
+      setConnectionStatus("offline", qCount > 0 ? `Çevrimdışı (${qCount})` : "Çevrimdışı");
+    }
+
+    function updateOfflineCacheStatusUI() {
+      if (!els.offlineCacheStatusText) return;
+      const parts = depots.map((d) => {
+        const c = depotCacheMem.get(d.kod);
+        if (!c || !Array.isArray(c.rows)) return `${d.kisaAd}: indirilmedi`;
+        const dt = c.savedAt ? formatDateTimeTr(c.savedAt) : "-";
+        return `${d.kisaAd}: ${formatNum(c.rows.length)} kayıt (${dt})`;
+      });
+      const engine = offlineDb ? "IndexedDB aktif" : "Tarayıcı belleği (sınırlı)";
+      const qTxt = offlineQueue.length > 0 ? ` • Bekleyen: ${offlineQueue.length} işlem` : "";
+      els.offlineCacheStatusText.textContent = `${engine}${qTxt} — ${parts.join(" | ")}`;
+    }
+
     function saveDepotCache(code, rows) {
-      try {
-        const slim = rows.map((r) => {
-          const copy = { ...r };
-          if (copy.foto_data) {
-            copy.foto_var = true;
-            delete copy.foto_data;
-          }
-          return copy;
-        });
-        safeStorageSet("local", `${KEYS.cachePrefix}${code}`, JSON.stringify({
-          savedAt: new Date().toISOString(),
-          rows: slim,
-        }));
-      } catch {}
+      const slim = slimRowsForCache(rows);
+      const savedAt = new Date().toISOString();
+      depotCacheMem.set(code, { savedAt, rows: slim });
+      idbPut("caches", { code, savedAt, rows: slim });
+      updateOfflineCacheStatusUI();
+      if (code === activeDepotCode && isOfflineMode) updateOfflineBanner();
     }
 
     function loadDepotCache(code) {
+      const mem = depotCacheMem.get(code);
+      if (mem && Array.isArray(mem.rows)) return mem;
       try {
         const raw = safeStorageGet("local", `${KEYS.cachePrefix}${code}`);
         if (!raw) return null;
-        return JSON.parse(raw);
-      } catch {
-        return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.rows)) {
+          depotCacheMem.set(code, parsed);
+          return parsed;
+        }
+      } catch {}
+      return null;
+    }
+
+    async function prefetchAllDepotsCache(manual = false) {
+      if (isPrefetchingAll || !authSession) return;
+      if (!navigator.onLine) {
+        if (manual) showToast("Depoları cihaza indirmek için internet bağlantısı gerekli.", true);
+        return;
+      }
+      isPrefetchingAll = true;
+      if (els.btnPrefetchAllDepots) {
+        els.btnPrefetchAllDepots.disabled = true;
+        els.btnPrefetchAllDepots.textContent = "İndiriliyor...";
+      }
+      let okCount = 0;
+      try {
+        if (!schemaProbed) await probeSchema();
+        for (const d of depots) {
+          if (depoColumnMissing && d.kod !== "loko") continue;
+          const prev = depotCacheMem.get(d.kod);
+          const ageMs = prev?.savedAt ? Date.now() - new Date(prev.savedAt).getTime() : Infinity;
+          if (!manual && ageMs < 120_000) continue;
+          try {
+            const rows = await fetchAllMaterialsForDepot(d.kod);
+            saveDepotCache(d.kod, rows);
+            const st = { active: 0, equal: 0, surplus: 0, deficit: 0, critical: 0, counted: 0, takip: 0, zero: 0 };
+            for (const r of rows) addRowToStats(st, r);
+            depotStats[d.kod] = st;
+            okCount++;
+          } catch {}
+        }
+        renderDepotCards();
+        updateOfflineCacheStatusUI();
+        if (manual) showToast(`${okCount} depo çevrimdışı kullanım için cihaza indirildi.`);
+      } finally {
+        isPrefetchingAll = false;
+        if (els.btnPrefetchAllDepots) {
+          els.btnPrefetchAllDepots.disabled = false;
+          els.btnPrefetchAllDepots.textContent = "3 Depoyu Cihaza İndir";
+        }
       }
     }
 
@@ -1900,26 +2149,40 @@ function hasItemPhoto(item) {
     }
 
     function enqueueOfflineOp(op) {
-      offlineQueue.push({
+      const entry = {
         opId: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         createdAt: new Date().toISOString(),
         userEmail: authSession?.user?.email || "",
         error: "",
         ...op,
-      });
+      };
+      offlineQueue.push(entry);
       saveOfflineQueue();
       allItems = applyQueueOverlay(serverItems, activeDepotCode);
       updateSettingsCounts();
       applyFiltersAndRender();
+      return entry;
+    }
+
+    async function removeOfflineOp(opId) {
+      const before = offlineQueue.length;
+      offlineQueue = offlineQueue.filter((op) => op.opId !== opId);
+      if (offlineQueue.length === before) return;
+      await saveOfflineQueue();
+      allItems = applyQueueOverlay(serverItems, activeDepotCode);
+      updateSettingsCounts();
+      applyFiltersAndRender();
+      renderOfflineQueueModal();
+      showToast("Çevrimdışı işlem geri alındı.");
     }
 
     function isLikelyNetworkError(err) {
       if (!navigator.onLine) return true;
       const msg = String(err?.message || "").toLowerCase();
-      return err?.name === "TypeError" || /failed to fetch|networkerror|load failed|offline|timeout/.test(msg);
+      return err?.name === "TypeError" || err?.name === "AbortError" || /failed to fetch|networkerror|load failed|offline|timeout|abort/.test(msg);
     }
 
-    async function flushOfflineQueue(showFeedback = false) {
+    async function flushOfflineQueue(showFeedback = false, reloadAfter = true) {
       if (isFlushingQueue || offlineQueue.length === 0) return;
       if (!navigator.onLine || !authSession) {
         if (showFeedback) showToast("İnternet bağlantısı yok, işlemler kuyrukta bekliyor.", true);
@@ -1928,97 +2191,119 @@ function hasItemPhoto(item) {
       isFlushingQueue = true;
       let sent = 0;
       let failed = 0;
-      const remaining = [];
 
       try {
-        await ensureValidSession();
-        for (const op of offlineQueue) {
-          try {
-            const filterPart = depoColumnMissing ? "" : `&depo_kodu=eq.${encodeURIComponent(op.depo_kodu)}`;
-            const selCols = "id,sistem_sayisi,fiziki_sayisi" + (detectedColumns.has("makine_no") ? ",makine_no" : "");
-            const getResp = await fetch(`${supabaseUrl}/rest/v1/${TABLE_NAME}?select=${selCols}&id=eq.${encodeURIComponent(op.id)}${filterPart}`, {
-              headers: buildHeaders(false),
-            });
-            if (!getResp.ok) throw new Error(`HTTP ${getResp.status}`);
-            const rows = await getResp.json().catch(() => []);
-            if (!Array.isArray(rows) || rows.length === 0) {
-              op.error = "Kayıt sunucuda bulunamadı (silinmiş olabilir).";
-              remaining.push(op);
-              failed++;
-              continue;
-            }
-            const cur = rows[0];
-            const nowIso = op.createdAt || new Date().toISOString();
-            const patch = {};
-            if (detectedColumns.has("son_sayim_tarihi")) patch.son_sayim_tarihi = nowIso;
-            if (detectedColumns.has("son_sayim_yapan")) patch.son_sayim_yapan = op.userEmail || authSession?.user?.email || "";
+        const valid = await ensureValidSession();
+        if (!valid) return;
+        if (!schemaProbed) await probeSchema();
 
-            if (op.type === "fiziki_delta") {
-              const oldF = cleanNum(cur.fiziki_sayisi);
-              const nextF = Math.max(0, cleanNum(oldF + cleanNum(op.delta)));
-              patch.fiziki_sayisi = nextF;
-              let nextMachine = cur.makine_no || "";
-              if (op.machineMode === "merge" && op.machineInput && detectedColumns.has("makine_no")) {
-                nextMachine = mergeMachineNo(cur.makine_no, op.machineInput, op.machineQty || Math.abs(op.delta));
-                patch.makine_no = nextMachine;
-              } else if (op.machineMode === "clear" && detectedColumns.has("makine_no")) {
-                nextMachine = "";
-                patch.makine_no = "";
+        const snapshot = [...offlineQueue];
+        for (const op of snapshot) {
+          op.error = "";
+          let networkStopped = false;
+          try {
+            let applied = false;
+            for (let attempt = 0; attempt < 2; attempt++) {
+              const filterPart = depoColumnMissing ? "" : `&depo_kodu=eq.${encodeURIComponent(op.depo_kodu)}`;
+              const selCols = "id,sistem_sayisi,fiziki_sayisi" + (detectedColumns.has("makine_no") ? ",makine_no" : "");
+              const getResp = await fetchWithTimeout(
+                `${supabaseUrl}/rest/v1/${TABLE_NAME}?select=${selCols}&id=eq.${encodeURIComponent(op.id)}${filterPart}`,
+                { headers: buildHeaders(false) },
+                10000
+              );
+              if (!getResp.ok) throw new Error(`HTTP ${getResp.status}`);
+              const rows = await getResp.json().catch(() => []);
+              if (!Array.isArray(rows) || rows.length === 0) {
+                throw new Error("Kayıt sunucuda bulunamadı (silinmiş olabilir).");
               }
-              await patchMaterialForDepot(op.depo_kodu, op.id, patch, { fiziki_sayisi: cur.fiziki_sayisi });
-              await logMovement({
-                depo_kodu: op.depo_kodu,
-                malzeme_id: op.id,
-                tasnif_no: op.tasnif_no,
-                sistem_adi: op.sistem_adi,
-                islem_turu: cleanNum(op.delta) < 0 ? "inline_eksi" : "inline_arti",
-                eski_sistem: cleanNum(cur.sistem_sayisi),
-                yeni_sistem: cleanNum(cur.sistem_sayisi),
-                eski_fiziki: oldF,
-                yeni_fiziki: nextF,
-                fark_fiziki: cleanNum(nextF - oldF),
-                takip_no: nextMachine,
-                not_aciklama: "Çevrimdışı kuyruktan eşitlendi",
-              });
-            } else if (op.type === "mark_counted") {
-              await patchMaterialForDepot(op.depo_kodu, op.id, patch);
-              await logMovement({
-                depo_kodu: op.depo_kodu,
-                malzeme_id: op.id,
-                tasnif_no: op.tasnif_no,
-                sistem_adi: op.sistem_adi,
-                islem_turu: "sayim_dogrulama",
-                eski_fiziki: cleanNum(cur.fiziki_sayisi),
-                yeni_fiziki: cleanNum(cur.fiziki_sayisi),
-                fark_fiziki: 0,
-                not_aciklama: "Çevrimdışı kuyruktan eşitlendi",
-              });
+              const cur = rows[0];
+              const nowIso = op.createdAt || new Date().toISOString();
+              const patch = {};
+              if (detectedColumns.has("son_sayim_tarihi")) patch.son_sayim_tarihi = nowIso;
+              if (detectedColumns.has("son_sayim_yapan")) patch.son_sayim_yapan = op.userEmail || authSession?.user?.email || "";
+
+              try {
+                if (op.type === "fiziki_delta") {
+                  const oldF = cleanNum(cur.fiziki_sayisi);
+                  const nextF = Math.max(0, cleanNum(oldF + cleanNum(op.delta)));
+                  patch.fiziki_sayisi = nextF;
+                  let nextMachine = cur.makine_no || "";
+                  if (op.machineMode === "merge" && op.machineInput && detectedColumns.has("makine_no")) {
+                    nextMachine = mergeMachineNo(cur.makine_no, op.machineInput, op.machineQty || Math.abs(op.delta));
+                    patch.makine_no = nextMachine;
+                  } else if (op.machineMode === "clear" && detectedColumns.has("makine_no")) {
+                    nextMachine = "";
+                    patch.makine_no = "";
+                  }
+                  await patchMaterialForDepot(op.depo_kodu, op.id, patch, { fiziki_sayisi: cur.fiziki_sayisi });
+                  await logMovement({
+                    depo_kodu: op.depo_kodu,
+                    malzeme_id: op.id,
+                    tasnif_no: op.tasnif_no,
+                    sistem_adi: op.sistem_adi,
+                    islem_turu: cleanNum(op.delta) < 0 ? "inline_eksi" : "inline_arti",
+                    eski_sistem: cleanNum(cur.sistem_sayisi),
+                    yeni_sistem: cleanNum(cur.sistem_sayisi),
+                    eski_fiziki: oldF,
+                    yeni_fiziki: nextF,
+                    fark_fiziki: cleanNum(nextF - oldF),
+                    takip_no: nextMachine,
+                    not_aciklama: "Çevrimdışı kuyruktan eşitlendi",
+                  });
+                } else if (op.type === "mark_counted") {
+                  await patchMaterialForDepot(op.depo_kodu, op.id, patch);
+                  await logMovement({
+                    depo_kodu: op.depo_kodu,
+                    malzeme_id: op.id,
+                    tasnif_no: op.tasnif_no,
+                    sistem_adi: op.sistem_adi,
+                    islem_turu: "sayim_dogrulama",
+                    eski_fiziki: cleanNum(cur.fiziki_sayisi),
+                    yeni_fiziki: cleanNum(cur.fiziki_sayisi),
+                    fark_fiziki: 0,
+                    not_aciklama: "Çevrimdışı kuyruktan eşitlendi",
+                  });
+                }
+                applied = true;
+                break;
+              } catch (patchErr) {
+                if (attempt === 0 && /başka bir cihazda değişmiş olabilir/i.test(patchErr?.message || "")) continue;
+                throw patchErr;
+              }
             }
-            sent++;
+            if (applied) {
+              // Her başarılı işlemden sonra kuyruktan hemen düş (yarım kesintide çift sayım önlenir)
+              offlineQueue = offlineQueue.filter((item) => item.opId !== op.opId);
+              await saveOfflineQueue();
+              sent++;
+            }
           } catch (err) {
             if (isLikelyNetworkError(err)) {
-              remaining.push(op);
+              isOfflineMode = true;
+              updateOfflineBanner();
               failed++;
-              // İnternet tekrar kesildiyse kalanları olduğu gibi bırak
-              const idx = offlineQueue.indexOf(op);
-              for (let j = idx + 1; j < offlineQueue.length; j++) remaining.push(offlineQueue[j]);
-              break;
+              networkStopped = true;
+            } else {
+              const target = offlineQueue.find((item) => item.opId === op.opId);
+              if (target) target.error = err.message || "Gönderim hatası";
+              await saveOfflineQueue();
+              failed++;
             }
-            op.error = err.message || "Gönderim hatası";
-            remaining.push(op);
-            failed++;
           }
+          if (networkStopped) break;
         }
-        offlineQueue = remaining;
-        saveOfflineQueue();
+
         if (sent > 0) {
           showToast(`${sent} çevrimdışı işlem sunucuya eşitlendi.`);
-          await loadMaterials(false, true);
+          if (reloadAfter) await loadMaterials(false, true);
         } else if (showFeedback && failed > 0) {
           showToast(`${failed} işlem gönderilemedi, lütfen kuyruğu kontrol edin.`, true);
         }
       } finally {
         isFlushingQueue = false;
+        updateQueueBadge();
+        updateOfflineBanner();
+        updateOfflineCacheStatusUI();
         renderOfflineQueueModal();
       }
     }
@@ -2039,7 +2324,11 @@ function hasItemPhoto(item) {
           <div class="rounded-2xl border p-3 ${op.error ? "border-rose-300 bg-rose-50 dark:bg-rose-950/40 dark:border-rose-800" : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60"}">
             <div class="flex items-center justify-between gap-2">
               <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(dep.kisaAd)} • ${escapeHtml(op.tasnif_no || "-")}</span>
-              <span class="text-[10px] text-slate-500">${formatDateTimeTr(op.createdAt)}</span>
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] text-slate-500">${formatDateTimeTr(op.createdAt)}</span>
+                <button type="button" data-remove-queue-op="${escapeHtml(op.opId)}" title="Bu işlemi kuyruktan çıkar"
+                  class="px-2 py-0.5 rounded-lg bg-rose-100 hover:bg-rose-200 dark:bg-rose-950/80 dark:text-rose-300 text-rose-700 text-[10px] font-bold">Sil</button>
+              </div>
             </div>
             <p class="text-slate-600 dark:text-slate-300 mt-0.5 truncate">${escapeHtml(op.sistem_adi || "")}</p>
             <p class="font-bold text-indigo-700 dark:text-indigo-300 mt-1">${escapeHtml(desc)}</p>
@@ -2137,17 +2426,18 @@ function hasItemPhoto(item) {
     async function ensureValidSession() {
       if (!authSession) return false;
       if ((authSession.expires_at || 0) - Date.now() > 60_000) return true;
-      if (!navigator.onLine) return true; // Çevrimdışı önbellekten çalışmaya devam et
-      if (!authSession.refresh_token) return false;
+      if (!navigator.onLine) return true;
+      if (!authSession.refresh_token) return true;
       try {
-        const resp = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+        const resp = await fetchWithTimeout(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
           method: "POST",
           headers: { apikey: supabaseAnonKey, "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({ refresh_token: authSession.refresh_token }),
-        });
-        if (!resp.ok) return false;
+        }, 8000);
+        if (resp.status === 400 || resp.status === 401) return false;
+        if (!resp.ok) return true;
         const data = await resp.json();
-        if (!data.access_token) return false;
+        if (!data.access_token) return true;
         const nextSession = {
           access_token: data.access_token,
           refresh_token: data.refresh_token || authSession.refresh_token,
@@ -2167,30 +2457,29 @@ function hasItemPhoto(item) {
     }
 
     async function checkAdminStatus() {
-      isAdmin = false;
       adminTableMissing = false;
       const email = String(authSession?.user?.email || "").trim().toLowerCase();
       if (!email || !navigator.onLine) return;
       try {
         const url = `${supabaseUrl}/rest/v1/depo_admins?select=email&email=eq.${encodeURIComponent(email)}`;
-        const resp = await fetch(url, { headers: buildHeaders(false) });
-        if (resp.status === 404) { adminTableMissing = true; return; }
+        const resp = await fetchWithTimeout(url, { headers: buildHeaders(false) }, 6000);
+        if (resp.status === 404) { isAdmin = false; adminTableMissing = true; return; }
         const text = await resp.text();
         if (!resp.ok) {
+          isAdmin = false;
           if (/PGRST205|depo_admins|does not exist|relation/i.test(text)) adminTableMissing = true;
           return;
         }
         const rows = text ? JSON.parse(text) : [];
         isAdmin = Array.isArray(rows) && rows.length > 0;
-      } catch { isAdmin = false; }
+        await saveAppMeta();
+      } catch {}
     }
 
     async function probeSchema() {
-      schemaProbed = false;
-      depoColumnMissing = false;
       if (!navigator.onLine) return;
       try {
-        const resp = await fetch(`${supabaseUrl}/rest/v1/${TABLE_NAME}?select=*&limit=1`, { headers: buildHeaders(false) });
+        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${TABLE_NAME}?select=*&limit=1`, { headers: buildHeaders(false) }, 6000);
         if (!resp.ok) return;
         const rows = await resp.json().catch(() => []);
         if (Array.isArray(rows) && rows.length > 0) {
@@ -2199,7 +2488,7 @@ function hasItemPhoto(item) {
           schemaProbed = true;
         } else {
           const allOptional = "id,depo_kodu,isci_adi,birim,foto_data,foto_var,makine_no,min_stok,son_sayim_tarihi,son_sayim_yapan,skt_tarihi";
-          const p = await fetch(`${supabaseUrl}/rest/v1/${TABLE_NAME}?select=${allOptional}&limit=1`, { headers: buildHeaders(false) });
+          const p = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${TABLE_NAME}?select=${allOptional}&limit=1`, { headers: buildHeaders(false) }, 6000);
           if (p.ok) {
             detectedColumns = new Set(allOptional.split(","));
             depoColumnMissing = false;
@@ -2209,15 +2498,14 @@ function hasItemPhoto(item) {
             if (/depo_kodu/i.test(errTxt)) depoColumnMissing = true;
           }
         }
-        // Hareket geçmişi tablosu kontrolü
-        const mr = await fetch(`${supabaseUrl}/rest/v1/${MOVEMENTS_TABLE}?select=id&limit=1`, { headers: buildHeaders(false) });
+        const mr = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${MOVEMENTS_TABLE}?select=id&limit=1`, { headers: buildHeaders(false) }, 6000);
         hasMovementsTable = mr.ok;
+        await saveAppMeta();
       } catch {}
     }
 
     function getListSelectColumns() {
       if (detectedColumns.size === 0) return "*";
-      // foto_var mevcutsa ağır foto_data'yı liste sorgusunda indirme!
       if (detectedColumns.has("foto_var")) {
         return Array.from(detectedColumns).filter((c) => c !== "foto_data").join(",");
       }
@@ -2227,9 +2515,9 @@ function hasItemPhoto(item) {
     async function syncDepotsFromServer() {
       if (!navigator.onLine) return;
       try {
-        const resp = await fetch(`${supabaseUrl}/rest/v1/depolar?select=kod,ad,takip_etiketi,sira,aktif&aktif=eq.true&order=sira.asc`, {
+        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/depolar?select=kod,ad,takip_etiketi,sira,aktif&aktif=eq.true&order=sira.asc`, {
           headers: buildHeaders(false),
-        });
+        }, 6000);
         if (!resp.ok) return;
         const rows = await resp.json().catch(() => []);
         if (!Array.isArray(rows) || rows.length === 0) return;
@@ -2248,7 +2536,10 @@ function hasItemPhoto(item) {
             accent: "sky", aciklama: "Depo ve sayım kayıtları",
           };
         });
-        if (merged.length > 0) depots = merged;
+        if (merged.length > 0) {
+          depots = merged;
+          await saveAppMeta();
+        }
       } catch {}
     }
 
@@ -2292,7 +2583,7 @@ function hasItemPhoto(item) {
       if (!navigator.onLine) {
         for (const d of depots) {
           const cached = loadDepotCache(d.kod);
-          if (cached?.rows) fillStatsFromRows(nextStats, d.kod, cached.rows);
+          if (cached?.rows) fillStatsFromRows(nextStats, d.kod, applyQueueOverlay(cached.rows, d.kod));
         }
         depotStats = nextStats;
         depotStatsLoading = false;
@@ -2311,9 +2602,9 @@ function hasItemPhoto(item) {
         const sel = fields.join(",");
 
         while (true) {
-          const resp = await fetch(`${supabaseUrl}/rest/v1/${TABLE_NAME}?select=${sel}&order=id.asc&limit=${step}&offset=${offset}`, {
-            headers: buildHeaders(false),
-          });
+          const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${TABLE_NAME}?select=${sel}&order=id.asc&limit=${step}&offset=${offset}`, {
+          headers: buildHeaders(false),
+        }, 12000);
           if (!resp.ok) {
             const errTxt = await resp.text().catch(() => "");
             if (!depoColumnMissing && /depo_kodu|42703|PGRST204/i.test(errTxt)) {
@@ -2337,6 +2628,11 @@ function hasItemPhoto(item) {
           els.dsLastUpdated.textContent = `Güncellendi: ${new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`;
         }
       } catch {
+        for (const d of depots) {
+          const cached = loadDepotCache(d.kod);
+          if (cached?.rows) fillStatsFromRows(nextStats, d.kod, applyQueueOverlay(cached.rows, d.kod));
+        }
+        depotStats = nextStats;
       } finally {
         depotStatsLoading = false;
         els.dsSchemaWarn.classList.toggle("hidden", !depoColumnMissing);
@@ -2474,7 +2770,7 @@ function hasItemPhoto(item) {
 
       while (true) {
         const url = `${supabaseUrl}/rest/v1/${TABLE_NAME}?select=${encodeURIComponent(selCols)}${filterPart}&order=id.asc&limit=${step}&offset=${offset}`;
-        const resp = await fetch(url, { headers: buildHeaders(false) });
+        const resp = await fetchWithTimeout(url, { headers: buildHeaders(false) }, 15000);
         if (resp.status === 401) {
           await handleLogout(true);
           throw new Error("Oturum geçersiz. Lütfen tekrar giriş yapın.");
@@ -2502,11 +2798,11 @@ function hasItemPhoto(item) {
       const filterPart = depoColumnMissing ? "" : `&depo_kodu=eq.${encodeURIComponent(depotCode)}`;
       const guard = Object.entries(expected || {}).map(([k, v]) => v === null || v === undefined ? `&${k}=is.null` : `&${k}=eq.${encodeURIComponent(v)}`).join("");
       const url = `${supabaseUrl}/rest/v1/${TABLE_NAME}?id=eq.${encodeURIComponent(id)}${filterPart}${guard}`;
-      const resp = await fetch(url, {
+     const resp = await fetchWithTimeout(url, {
         method: "PATCH",
         headers: buildHeaders(true, true),
         body: JSON.stringify(patch),
-      });
+      }, 12000);
       if (!resp.ok) {
         const detail = await resp.text().catch(() => "");
         throw new Error(`Güncelleme başarısız (HTTP ${resp.status}): ${detail}`);
@@ -3087,7 +3383,16 @@ function hasItemPhoto(item) {
       const targetDepot = activeDepotCode;
       isFetching = true;
 
-      if (showLoader && allItems.length === 0) {
+      // Önbellekte liste varsa zayıf sinyalde boş ekran bekleme
+      const preCached = loadDepotCache(targetDepot);
+      if (allItems.length === 0 && preCached?.rows?.length > 0) {
+        serverItems = preCached.rows;
+        allItems = applyQueueOverlay(serverItems, targetDepot);
+        updateRegionsDropdown();
+        updateSettingsCounts();
+        updateSchemaStatusUI();
+        applyFiltersAndRender();
+      } else if (showLoader && allItems.length === 0) {
         els.loadingState.classList.remove("hidden");
         els.cardsGrid.classList.add("hidden");
         els.tableWrap.classList.add("hidden");
@@ -3097,10 +3402,9 @@ function hasItemPhoto(item) {
       if (!navigator.onLine) {
         const cached = loadDepotCache(targetDepot);
         isOfflineMode = true;
-        els.offlineBanner.classList.remove("hidden");
-        setConnectionStatus("offline", "Çevrimdışı");
         serverItems = cached?.rows || [];
         allItems = applyQueueOverlay(serverItems, targetDepot);
+        updateOfflineBanner();
         updateRegionsDropdown();
         updateSettingsCounts();
         updateSchemaStatusUI();
@@ -3112,15 +3416,22 @@ function hasItemPhoto(item) {
 
       setConnectionStatus("sync", "Eşitleniyor...");
       try {
+        // Önce bekleyen çevrimdışı değişiklikleri sunucuya gönder (yarış durumunu önler)
+        if (offlineQueue.length > 0 && !isFlushingQueue) {
+          await flushOfflineQueue(false, false);
+        }
+        if (myEpoch !== fetchEpoch) return;
+
         const rows = await fetchAllMaterialsForDepot(targetDepot);
         if (myEpoch !== fetchEpoch) return;
 
         isOfflineMode = false;
-        els.offlineBanner.classList.add("hidden");
+        updateOfflineBanner();
         if (rows.length > 0 && !schemaProbed) {
           detectedColumns = new Set(Object.keys(rows[0] || {}));
           depoColumnMissing = !detectedColumns.has("depo_kodu");
           schemaProbed = true;
+          await saveAppMeta();
         } else if (rows.length === 0 && !schemaProbed) {
           await probeSchema();
         }
@@ -3133,24 +3444,19 @@ function hasItemPhoto(item) {
         updateSchemaStatusUI();
         applyFiltersAndRender();
         setConnectionStatus("live", "Canlı");
-
-        if (offlineQueue.length > 0 && !isFlushingQueue) {
-          flushOfflineQueue(false);
-        }
       } catch (err) {
         if (myEpoch !== fetchEpoch) return;
         if (isLikelyNetworkError(err)) {
           const cached = loadDepotCache(targetDepot);
           isOfflineMode = true;
-          els.offlineBanner.classList.remove("hidden");
-          setConnectionStatus("offline", "Çevrimdışı");
           if (cached?.rows) {
             serverItems = cached.rows;
             allItems = applyQueueOverlay(serverItems, targetDepot);
-            showToast("Bağlantı yok — önbellek gösteriliyor.");
+            showToast("Bağlantı yok — son kaydedilen liste gösteriliyor.");
           } else {
-            showToast("İnternet yok ve bu depo henüz önbelleğe alınmamış.", true);
+            showToast("İnternet yok ve bu depo henüz bu cihaza indirilmemiş.", true);
           }
+          updateOfflineBanner();
         } else {
           setConnectionStatus("error", "Bağlantı Hatası");
           showToast(err.message || "Veriler yüklenemedi.", true);
@@ -3345,8 +3651,8 @@ function hasItemPhoto(item) {
       const before = { t: item.son_sayim_tarihi || null, by: item.son_sayim_yapan || "" };
 
       if (!navigator.onLine || isOfflineMode) {
-        if (isUndo) { showToast("Geri alma için internet bağlantısı gerekli.", true); return; }
-        enqueueOfflineOp({
+        if (isUndo) { showToast("Çevrimdışı modda geri alma için kuyruk bildirimindeki Geri Al butonunu kullanın.", true); return; }
+        const opEntry = enqueueOfflineOp({
           type: "fiziki_delta",
           depo_kodu: activeDepotCode,
           id: item.id,
@@ -3357,7 +3663,10 @@ function hasItemPhoto(item) {
           machineInput: machineMeta?.input || "",
           machineQty: machineMeta?.qty || Math.abs(delta),
         });
-        showToast(`Çevrimdışı kuyruğa alındı (${item.tasnif_no}: ${formatNum(prevVal)} → ${formatNum(parsed)}).`);
+        showToast(`Çevrimdışı kuyruğa alındı (${item.tasnif_no}: ${formatNum(prevVal)} → ${formatNum(parsed)}).`, false, {
+          label: "Geri Al",
+          onClick: () => removeOfflineOp(opEntry.opId),
+        });
         return;
       }
 
@@ -3429,9 +3738,10 @@ function hasItemPhoto(item) {
         }
       } catch (err) {
         if (isLikelyNetworkError(err)) {
+          isOfflineMode = true;
           item.fiziki_sayisi = prevVal;
           item.makine_no = prevMachine;
-          enqueueOfflineOp({
+          const opEntry = enqueueOfflineOp({
             type: "fiziki_delta",
             depo_kodu: activeDepotCode,
             id: item.id,
@@ -3443,7 +3753,11 @@ function hasItemPhoto(item) {
             machineQty: machineMeta?.qty || Math.abs(delta),
           });
           setConnectionStatus("offline", "Çevrimdışı");
-          showToast("Bağlantı koptu — işlem çevrimdışı kuyruğa alındı.");
+          updateOfflineBanner();
+          showToast("Bağlantı koptu — işlem çevrimdışı kuyruğa alındı.", false, {
+            label: "Geri Al",
+            onClick: () => removeOfflineOp(opEntry.opId),
+          });
         } else {
           item.fiziki_sayisi = prevVal;
           item.makine_no = prevMachine;
@@ -4735,12 +5049,16 @@ function hasItemPhoto(item) {
     async function enterApp() {
       els.loginScreen.classList.add("hidden");
       els.appShell.classList.add("hidden");
+      const valid = await ensureValidSession();
+      if (!valid) { await handleLogout(true); return; }
+      await restoreAppMeta(authSession?.user?.email || "");
       await checkAdminStatus();
       await syncDepotsFromServer();
       await probeSchema();
       applyRoleUI();
       await showDepotSelectScreen();
       if (offlineQueue.length > 0 && navigator.onLine) flushOfflineQueue(false);
+      if (navigator.onLine) prefetchAllDepotsCache(false);
     }
 
     async function handleLoginSubmit(e) {
@@ -5052,8 +5370,7 @@ function hasItemPhoto(item) {
       });
       window.addEventListener("offline", () => {
         isOfflineMode = true;
-        els.offlineBanner.classList.remove("hidden");
-        setConnectionStatus("offline", "Çevrimdışı");
+     updateOfflineBanner();
       });
 
       document.addEventListener("keydown", (e) => {
@@ -5074,14 +5391,40 @@ function hasItemPhoto(item) {
     function registerOptionalServiceWorker() {
       if (!("serviceWorker" in navigator)) return;
       if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return;
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
+      navigator.serviceWorker.register("./sw.js").then((reg) => {
+        reg.update().catch(() => {});
+        if (reg.waiting) {
+          showToast("Uygulamanın yeni sürümü hazır.", false, {
+            label: "Yenile",
+            onClick: () => {
+              reg.waiting.postMessage({ type: "SKIP_WAITING" });
+              location.reload();
+            },
+          });
+        }
+        reg.addEventListener("updatefound", () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener("statechange", () => {
+            if (nw.state === "installed" && navigator.serviceWorker.controller) {
+              showToast("Uygulamanın yeni sürümü hazır.", false, {
+                label: "Yenile",
+                onClick: () => {
+                  nw.postMessage({ type: "SKIP_WAITING" });
+                  location.reload();
+                },
+              });
+            }
+          });
+        });
+      }).catch(() => {});
     }
 
     async function initApp() {
       initTheme();
       cacheElements();
       loadLocalMeta();
-      loadOfflineQueue();
+      await initOfflineDB();
       els.sqlSetupCode.textContent = SQL_SETUP_TEXT;
       initVoiceSearch();
       bindEvents();
