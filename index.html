@@ -3771,11 +3771,34 @@ function hasItemPhoto(item) {
         payload.son_sayim_tarihi = new Date().toISOString();
         if (detectedColumns.has("son_sayim_yapan")) payload.son_sayim_yapan = authSession?.user?.email || "";
       }
-      if (detectedColumns.has("foto_data")) {
-        if (removePhotoFlag) payload.foto_data = "";
-        else if (pendingPhotoData !== null) payload.foto_data = pendingPhotoData;
+     let uploadedPhotoUrl = null;
+      let oldPhotoToDelete = "";
+      if (id) {
+        const existingForPhoto = allItems.find((x) => String(x.id) === id);
+        if (existingForPhoto) oldPhotoToDelete = getCachedPhoto(existingForPhoto) || existingForPhoto.foto_data || "";
       }
 
+      if (detectedColumns.has("foto_data")) {
+        if (removePhotoFlag) {
+          payload.foto_data = "";
+        } else if (pendingPhotoData !== null) {
+          if (pendingPhotoData.startsWith("data:image/")) {
+            try {
+              els.btnSaveItem.disabled = true;
+              els.btnSaveItem.textContent = "Fotoğraf yükleniyor...";
+              uploadedPhotoUrl = await uploadPhotoToStorage(pendingPhotoData, activeDepotCode, id || tasnif || "yeni");
+              payload.foto_data = uploadedPhotoUrl;
+            } catch (uploadErr) {
+              showToast(uploadErr.message || "Fotoğraf yüklenemedi.", true);
+              els.btnSaveItem.disabled = false;
+              els.btnSaveItem.textContent = "Kaydet";
+              return;
+            }
+          } else {
+            payload.foto_data = pendingPhotoData;
+          }
+        }
+      }
       els.btnSaveItem.disabled = true;
       els.btnSaveItem.textContent = "Kaydediliyor...";
       try {
@@ -3793,10 +3816,16 @@ function hasItemPhoto(item) {
         }
         if (Object.keys(existingLocal).length > 0) { localMetaMap[sid] = existingLocal; saveLocalMeta(); }
 
-        if (removePhotoFlag) { photoCache.set(sid, ""); saved.foto_var = false; }
-        else if (pendingPhotoData !== null) { photoCache.set(sid, pendingPhotoData); saved.foto_var = true; }
-        else if (detectedColumns.has("foto_var")) saved.foto_var = Boolean(saved.foto_var);
-        delete saved.foto_data;
+        if (removePhotoFlag) {
+          if (oldPhotoToDelete) deletePhotoFromStorage(oldPhotoToDelete);
+          photoCache.set(sid, "");
+          saved.foto_var = false;
+        } else if (pendingPhotoData !== null) {
+          const finalUrl = uploadedPhotoUrl || pendingPhotoData;
+          if (oldPhotoToDelete && oldPhotoToDelete !== finalUrl) deletePhotoFromStorage(oldPhotoToDelete);
+          photoCache.set(sid, finalUrl);
+          saved.foto_var = true;
+        }
 
         const merged = mergeLocalMeta(saved);
         const idxSrv = serverItems.findIndex((x) => String(x.id) === sid);
@@ -3838,7 +3867,9 @@ function hasItemPhoto(item) {
       const ok = await openConfirm("Malzemeyi Kalıcı Sil", `${getActiveDepot().ad} • ${item?.tasnif_no || ""} (${item?.sistem_adi || ""}) kaydını kalıcı olarak silmek istediğinize emin misiniz?`, "Kalıcı Sil", "Vazgeç", "danger");
       if (!ok) return;
       try {
+        const oldPhotoUrl = getCachedPhoto(item) || item?.foto_data || "";
         await deleteMaterial(id);
+        if (oldPhotoUrl) deletePhotoFromStorage(oldPhotoUrl);
         logMovement({
           malzeme_id: item?.id ?? null,
           tasnif_no: item?.tasnif_no || "",
