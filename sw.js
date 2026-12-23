@@ -1,4 +1,4 @@
-const CACHE = "sivas-depo-v2";
+const CACHE = "sivas-depo-v4";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 const LIBS = [
   "https://cdn.tailwindcss.com/",
