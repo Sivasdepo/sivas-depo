@@ -487,12 +487,17 @@
             </div>
           </div>
 
-          <div class="md:col-span-3">
+          <div class="md:col-span-2">
             <select id="regionFilter"
               class="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-medium focus:ring-2 focus:ring-depot-600 dark:focus:ring-sky-500 focus:outline-none">
               <option value="all">Tüm Bölgeler</option>
             </select>
           </div>
+<div class="md:col-span-2">
+  <select id="tasnifFilter" class="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-medium focus:ring-2 focus:ring-depot-600 dark:focus:ring-sky-500 focus:outline-none">
+    <option value="all">Tüm Tasnifler</option>
+  </select>
+</div>
 
           <div class="md:col-span-2">
             <select id="sortSelect"
@@ -1115,7 +1120,7 @@
     const TABLE_NAME = "malzemeler";
     const MOVEMENTS_TABLE = "stok_hareketleri";
     const PHOTO_BUCKET = "depo-fotograflari";
-    const DEFAULT_REGIONS = ["İç Ambar", "Dış Ambar", "Açık Saha", "Sundurma", "Takımhane"];
+    const DEFAULT_REGIONS = ["İç Ambar", "Dış Ambar", "Bahçe",];
     const PAGE_SIZE = 60;
     const POLL_INTERVAL_MS = 60000;
     const MAX_LOGIN_ATTEMPTS = 5;
