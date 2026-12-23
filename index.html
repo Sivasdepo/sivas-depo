@@ -1105,7 +1105,7 @@
     const MOVEMENTS_TABLE = "stok_hareketleri";
     const DEFAULT_REGIONS = ["İç Ambar", "Dış Ambar", "Açık Saha", "Sundurma", "Takımhane"];
     const PAGE_SIZE = 60;
-    const POLL_INTERVAL_MS = 15000;
+    const POLL_INTERVAL_MS = 60000;
     const MAX_LOGIN_ATTEMPTS = 5;
     const LOGIN_COOLDOWN_SEC = 15;
 
@@ -1904,7 +1904,7 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
                 nextMachine = "";
                 patch.makine_no = "";
               }
-              await patchMaterialForDepot(op.depo_kodu, op.id, patch);
+              await patchMaterialForDepot(op.depo_kodu, op.id, patch, { fiziki_sayisi: cur.fiziki_sayisi });
               await logMovement({
                 depo_kodu: op.depo_kodu,
                 malzeme_id: op.id,
@@ -2436,10 +2436,11 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
       return rows;
     }
 
-    async function patchMaterialForDepot(depotCode, id, patch) {
+    async function patchMaterialForDepot(depotCode, id, patch, expected = null) {
       await ensureValidSession();
       const filterPart = depoColumnMissing ? "" : `&depo_kodu=eq.${encodeURIComponent(depotCode)}`;
-      const url = `${supabaseUrl}/rest/v1/${TABLE_NAME}?id=eq.${encodeURIComponent(id)}${filterPart}`;
+      const guard = Object.entries(expected || {}).map(([k, v]) => v === null || v === undefined ? `&${k}=is.null` : `&${k}=eq.${encodeURIComponent(v)}`).join("");
+      const url = `${supabaseUrl}/rest/v1/${TABLE_NAME}?id=eq.${encodeURIComponent(id)}${filterPart}${guard}`;
       const resp = await fetch(url, {
         method: "PATCH",
         headers: buildHeaders(true, true),
@@ -2450,12 +2451,16 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
         throw new Error(`Güncelleme başarısız (HTTP ${resp.status}): ${detail}`);
       }
       const updated = await resp.json().catch(() => []);
-      if (!Array.isArray(updated) || updated.length === 0) throw new Error("Kayıt güncellenemedi (RLS yetkisini kontrol edin).");
+      if (!Array.isArray(updated) || updated.length === 0) {
+        throw new Error(expected
+          ? "Kaydedilmedi: bu malzemenin sayısı başka bir cihazda değişmiş olabilir. Güncel sayıyı kontrol edip tekrar deneyin."
+          : "Kayıt güncellenemedi (RLS yetkisini kontrol edin).");
+      }
       return updated[0];
     }
 
-    function patchMaterial(id, patch) {
-      return patchMaterialForDepot(activeDepotCode, id, patch);
+    function patchMaterial(id, patch, expected = null) {
+      return patchMaterialForDepot(activeDepotCode, id, patch, expected);
     }
 
     async function insertMaterial(record) {
@@ -3195,6 +3200,13 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
       const nowIso = new Date().toISOString();
       const userEm = authSession?.user?.email || "";
 
+      if (isCountedThisMonth(item)) {
+        if (!navigator.onLine || isOfflineMode) { showToast("İşareti kaldırmak için internet gerekli.", true); return; }
+        const ok = await openConfirm("Sayım İşaretini Kaldır", `${item.tasnif_no} için bu ayki sayım işareti kaldırılsın mı?`, "Kaldır", "Vazgeç", "warning");
+        if (ok) await setCountMark(item, null, "");
+        return;
+      }
+
       if (!navigator.onLine || isOfflineMode) {
         enqueueOfflineOp({
           type: "mark_counted",
@@ -3232,7 +3244,10 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
           yeni_fiziki: cleanNum(item.fiziki_sayisi),
           fark_fiziki: 0,
         });
-        showToast(`${item.tasnif_no} bu ay sayıldı olarak işaretlendi.`);
+        showToast(`${item.tasnif_no} bu ay sayıldı olarak işaretlendi.`, false, {
+          label: "Geri Al",
+          onClick: () => setCountMark(item, prevTs || null, prevBy || ""),
+        });
       } catch (err) {
         item.son_sayim_tarihi = prevTs;
         item.son_sayim_yapan = prevBy;
@@ -3241,7 +3256,20 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
       }
     }
 
-    async function applyInlineFizikiImmediate(idStr, parsed, nextMachine = null, machineMeta = null, isUndo = false) {
+    async function setCountMark(item, ts, by) {
+      try {
+        const patch = { son_sayim_tarihi: ts };
+        if (detectedColumns.has("son_sayim_yapan")) patch.son_sayim_yapan = by;
+        await patchMaterialForDepot(item.depo_kodu || activeDepotCode, item.id, patch);
+        logMovement({ depo_kodu: item.depo_kodu, malzeme_id: item.id, tasnif_no: item.tasnif_no, sistem_adi: item.sistem_adi, islem_turu: "geri_al", not_aciklama: "Sayım işareti geri alındı" });
+        await loadMaterials(false, true);
+        showToast(`${item.tasnif_no} sayım işareti geri alındı.`);
+      } catch (err) {
+        showToast(err.message || "Geri alınamadı.", true);
+      }
+    }
+
+    async function applyInlineFizikiImmediate(idStr, parsed, nextMachine = null, machineMeta = null, isUndo = false, restoreCount = null) {
       const dep = getActiveDepot();
       const item = allItems.find((x) => String(x.id) === String(idStr));
       if (!item) return;
@@ -3250,10 +3278,13 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
       const prevMachine = String(item.makine_no || "");
       const wasZeroed = isZeroedItem(item);
       const delta = cleanNum(parsed - prevVal);
-      const nowIso = new Date().toISOString();
-      const userEm = authSession?.user?.email || "";
+      const nowIso = restoreCount ? restoreCount.t : new Date().toISOString();
+      const userEm = restoreCount ? restoreCount.by : (authSession?.user?.email || "");
+      const rawPrev = item.fiziki_sayisi;
+      const before = { t: item.son_sayim_tarihi || null, by: item.son_sayim_yapan || "" };
 
       if (!navigator.onLine || isOfflineMode) {
+        if (isUndo) { showToast("Geri alma için internet bağlantısı gerekli.", true); return; }
         enqueueOfflineOp({
           type: "fiziki_delta",
           depo_kodu: activeDepotCode,
@@ -3286,7 +3317,7 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
       inlineTimers.set(idStr, true);
       setConnectionStatus("sync", "Kaydediliyor...");
       try {
-        await patchMaterial(item.id, patch);
+        await patchMaterial(item.id, patch, { fiziki_sayisi: rawPrev });
         if (nextMachine !== null && !detectedColumns.has("makine_no")) {
           const existingLocal = localMetaMap[idStr] || {};
           existingLocal.makine_no = nextMachine;
@@ -3330,7 +3361,7 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
         if (!isUndo) {
           showToast(msg, false, {
             label: "Geri Al",
-            onClick: () => applyInlineFizikiImmediate(idStr, prevVal, prevMachine, null, true),
+            onClick: () => applyInlineFizikiImmediate(idStr, prevVal, prevMachine, null, true, before),
           });
         } else {
           showToast(`Geri alındı: ${item.tasnif_no} (${formatNum(parsed)}).`);
@@ -3358,6 +3389,7 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
           applyFiltersAndRender();
           setConnectionStatus("error", "Kayıt Hatası");
           showToast(err.message || "Sayı kaydedilemedi.", true);
+          loadMaterials(false, true);
         }
       } finally {
         inlineTimers.delete(idStr);
@@ -3610,12 +3642,13 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
       const unitVal = els.fUnit.value.trim().toUpperCase();
       let makineVal = els.fMakineNo.value.trim();
       let clearedMachineByConfirm = false;
-      let prevSys = null, prevFiz = null;
+      let prevSys = null, prevFiz = null, rawGuard = null;
       let wasQuickIssue = false;
 
       if (id) {
         const existing = allItems.find((x) => String(x.id) === id);
         if (existing) {
+          rawGuard = { fiziki_sayisi: existing.fiziki_sayisi, sistem_sayisi: existing.sistem_sayisi };
           prevSys = cleanNum(existing.sistem_sayisi);
           prevFiz = cleanNum(existing.fiziki_sayisi);
           const sChanged = Math.abs(sysQty - prevSys) >= 1e-9;
@@ -3685,7 +3718,7 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
       els.btnSaveItem.disabled = true;
       els.btnSaveItem.textContent = "Kaydediliyor...";
       try {
-        const saved = id ? await patchMaterial(id, payload) : await insertMaterial(payload);
+        const saved = id ? await patchMaterial(id, payload, rawGuard) : await insertMaterial(payload);
         const sid = String(saved.id);
         const existingLocal = localMetaMap[sid] || {};
         if (!detectedColumns.has("isci_adi")) existingLocal.isci_adi = workerVal;
