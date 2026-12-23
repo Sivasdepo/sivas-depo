@@ -1103,6 +1103,7 @@
     const DEFAULT_EMAIL_DOMAIN = "sivasdepo.local";
     const TABLE_NAME = "malzemeler";
     const MOVEMENTS_TABLE = "stok_hareketleri";
+    const PHOTO_BUCKET = "depo-fotograflari";
     const DEFAULT_REGIONS = ["İç Ambar", "Dış Ambar", "Açık Saha", "Sundurma", "Takımhane"];
     const PAGE_SIZE = 60;
     const POLL_INTERVAL_MS = 60000;
@@ -1498,7 +1499,67 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
       return { state: "ok", label: `SKT: ${dateLbl}` };
     }
 
-    function hasItemPhoto(item) {
+function getPublicPhotoUrl(val) {
+      const s = String(val || "").trim();
+      if (!s) return "";
+      if (s.startsWith("http://") || s.startsWith("https://") || s.startsWith("data:image/")) return s;
+      if (s.startsWith("storage://")) {
+        const path = s.slice("storage://".length).replace(/^\/+/, "");
+        return `${supabaseUrl}/storage/v1/object/public/${PHOTO_BUCKET}/${path}`;
+      }
+      return s;
+    }
+
+    function dataUrlToBlob(dataUrl) {
+      const parts = dataUrl.split(",");
+      const mimeMatch = parts[0].match(/:(.*?);/);
+      const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+      const binary = atob(parts[1]);
+      const arr = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) arr[i] = binary.charCodeAt(i);
+      return new Blob([arr], { type: mime });
+    }
+
+    async function uploadPhotoToStorage(dataUrl, depotCode, itemIdHint = "yeni") {
+      await ensureValidSession();
+      const blob = dataUrlToBlob(dataUrl);
+      const safeDepot = String(depotCode || "loko").replace(/[^a-z0-9_-]/gi, "");
+      const safeId = String(itemIdHint || "yeni").replace(/[^a-z0-9_-]/gi, "");
+      const filePath = `${safeDepot}/${safeId}_${Date.now()}.jpg`;
+      const uploadUrl = `${supabaseUrl}/storage/v1/object/${PHOTO_BUCKET}/${filePath}`;
+      const headers = {
+        apikey: supabaseAnonKey,
+        "Content-Type": blob.type || "image/jpeg",
+        "x-upsert": "true",
+      };
+      if (authSession && authSession.access_token) headers.Authorization = `Bearer ${authSession.access_token}`;
+      else if (supabaseAnonKey.startsWith("eyJ")) headers.Authorization = `Bearer ${supabaseAnonKey}`;
+
+      const resp = await fetch(uploadUrl, { method: "POST", headers, body: blob });
+      if (!resp.ok) {
+        const txt = await resp.text().catch(() => "");
+        throw new Error(`Fotoğraf yüklenemedi (HTTP ${resp.status}): ${txt}`);
+      }
+      return `${supabaseUrl}/storage/v1/object/public/${PHOTO_BUCKET}/${filePath}`;
+    }
+
+    async function deletePhotoFromStorage(photoVal) {
+      const s = String(photoVal || "").trim();
+      if (!s) return;
+      let filePath = "";
+      const publicPrefix = `${supabaseUrl}/storage/v1/object/public/${PHOTO_BUCKET}/`;
+      if (s.startsWith(publicPrefix)) filePath = s.slice(publicPrefix.length);
+      else if (s.startsWith("storage://")) filePath = s.slice("storage://".length);
+      if (!filePath) return;
+      try {
+        await ensureValidSession();
+        await fetch(`${supabaseUrl}/storage/v1/object/${PHOTO_BUCKET}/${filePath}`, {
+          method: "DELETE",
+          headers: buildHeaders(false),
+        });
+      } catch {}
+    }    
+function hasItemPhoto(item) {
       if (!item) return false;
       const idStr = String(item.id);
       if (photoCache.has(idStr)) return Boolean(photoCache.get(idStr));
@@ -1510,7 +1571,7 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
       if (!item) return "";
       const idStr = String(item.id);
       if (photoCache.has(idStr)) return photoCache.get(idStr) || "";
-      const raw = String(item.foto_data || "").trim();
+      const raw = getPublicPhotoUrl(item.foto_data);
       if (raw) {
         photoCache.set(idStr, raw);
         return raw;
@@ -2508,7 +2569,7 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
         });
         if (!resp.ok) return "";
         const rows = await resp.json().catch(() => []);
-        const data = rows?.[0]?.foto_data || "";
+        const data = getPublicPhotoUrl(rows?.[0]?.foto_data || "");
         photoCache.set(idStr, data);
         return data;
       } catch { return ""; }
@@ -2539,7 +2600,7 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
           for (const r of rows) {
             const sid = String(r.id);
             returnedIds.add(sid);
-            const data = String(r.foto_data || "").trim();
+            const data = getPublicPhotoUrl(r.foto_data || "");
             photoCache.set(sid, data);
             if (targetDepot === activeDepotCode && data) {
               const slot = els.cardsGrid.querySelector(`[data-lazy-photo="${CSS.escape(sid)}"]`);
