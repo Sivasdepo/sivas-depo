@@ -3074,12 +3074,7 @@ function getTasnifPrefix(val) {
         `<option value="__CUSTOM__">+ Yeni Bölge Ekle...</option>`;
       if (prevModalReg && (prevModalReg === "__CUSTOM__" || regions.includes(prevModalReg))) els.fRegion.value = prevModalReg;
 if (els.tasnifFilter) {
-    const set = new Set();
-    for (const it of allItems) {
-      const p = getTasnifPrefix(it.tasnif_no);
-      if (p) set.add(p);
-    }
-    const groups = Array.from(set).sort((a, b) => a.localeCompare(b, "tr", { numeric: true }));
+   const groups = Array.from({ length: 99 }, (_, i) => String(i + 1).padStart(2, "0"));
     const prevTasnif = tasnifFilter;
     els.tasnifFilter.innerHTML = `<option value="all">Tüm Tasnifler</option>` +
       groups.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join("");
