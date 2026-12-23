@@ -531,6 +531,7 @@
             <button id="btnMachineFilter" type="button" data-status-filter="machine" class="px-3 py-1.5 rounded-full text-xs font-semibold transition border">Makine Notlu</button>
             <button id="btnCriticalFilter" type="button" data-status-filter="critical" class="px-3 py-1.5 rounded-full text-xs font-semibold transition border">Kritik</button>
             <button id="btnUncountedFilter" type="button" data-status-filter="uncounted" class="hidden px-3 py-1.5 rounded-full text-xs font-semibold transition border">Sayılmayan</button>
+            <button id="btnCountedFilter" type="button" data-status-filter="counted" class="hidden px-3 py-1.5 rounded-full text-xs font-semibold transition border">Sayılan</button>
             <button id="btnZeroFilter" type="button" data-status-filter="zero" class="px-3 py-1.5 rounded-full text-xs font-semibold transition border">Biten (0/0)</button>
           </div>
           <p id="resultInfo" class="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">0 sonuç</p>
@@ -1360,7 +1361,7 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
         "btnOpenHistory", "btnOpenPrintReport", "countProgressWrap", "countProgressLabel", "countProgressBar",
         "searchInput", "btnClearSearch", "btnVoiceSearch", "regionFilter", "sortSelect",
         "btnViewCards", "btnViewTable", "statusFilterBar", "btnMachineFilter", "btnCriticalFilter",
-        "btnUncountedFilter", "btnZeroFilter", "resultInfo",
+        "btnUncountedFilter", "btnCountedFilter", "btnZeroFilter", "resultInfo",
         "loadingState", "loadingStateText", "zeroArchiveBar", "btnPurgeZeroItems", "emptyState", "emptyStateDesc",
         "cardsGrid", "tableWrap", "thTakipNo", "tableBody", "paginationBar", "btnLoadMore", "btnShowAll",
         "appFooter",
@@ -2978,6 +2979,7 @@ function hasItemPhoto(item) {
       const schemaIncomplete = adminTableMissing || depoColumnMissing || !hasMovementsTable || (hasSchema && missingCols.length > 0);
       if (els.sqlSetupDetails) els.sqlSetupDetails.classList.toggle("hidden", !isAdmin && !schemaIncomplete);
       if (els.btnUncountedFilter) els.btnUncountedFilter.classList.toggle("hidden", !detectedColumns.has("son_sayim_tarihi"));
+if (els.btnCountedFilter) els.btnCountedFilter.classList.toggle("hidden", !detectedColumns.has("son_sayim_tarihi"));
       if (els.countProgressWrap) els.countProgressWrap.classList.toggle("hidden", !detectedColumns.has("son_sayim_tarihi"));
     }
 
@@ -3123,6 +3125,7 @@ function hasItemPhoto(item) {
         els.countProgressLabel.textContent = `${countedCnt} / ${activeTotal} (%${pct})`;
         els.countProgressBar.style.width = `${pct}%`;
         els.btnUncountedFilter.textContent = uncountedCnt > 0 ? `Sayılmayan • ${uncountedCnt}` : "Sayılmayan";
+if (els.btnCountedFilter) els.btnCountedFilter.textContent = countedCnt > 0 ? `Sayılan • ${countedCnt}` : "Sayılan";
       }
 
       const qNorm = normTr(searchQuery);
@@ -3144,6 +3147,7 @@ function hasItemPhoto(item) {
           if (statusFilter === "photo" && !hasItemPhoto(it)) return false;
           if (statusFilter === "critical" && !isCriticalItem(it)) return false;
           if (statusFilter === "uncounted" && isCountedThisMonth(it)) return false;
+if (statusFilter === "counted" && !isCountedThisMonth(it)) return false;
         }
 
         if (regionFilter !== "all" && String(it.depo_bolgesi || "").trim() !== regionFilter) return false;
