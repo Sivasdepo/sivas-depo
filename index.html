@@ -741,20 +741,17 @@
         </div>
 
         <div class="space-y-2">
-          <label for="fPhotoInput" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Malzeme Fotoğrafı</label>
+          <label for="fPhotoInput" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Malzeme Fotoğrafları <span id="fPhotoCountLabel" class="ml-1 text-[11px] font-bold text-slate-500">0 / 3</span></label>
           <div class="flex flex-wrap items-center gap-3">
-            <label class="h-10 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-xs font-semibold flex items-center gap-2 cursor-pointer transition">
+            <label id="fPhotoAddLabel" class="h-10 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-xs font-semibold flex items-center gap-2 cursor-pointer transition">
               <svg class="w-4 h-4 text-slate-600 dark:text-slate-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
               </svg>
               <span>Fotoğraf Çek / Seç</span>
-              <input id="fPhotoInput" type="file" accept="image/*" capture="environment" class="hidden" />
+              <input id="fPhotoInput" type="file" accept="image/*" multiple class="hidden" />
             </label>
-            <div id="fPhotoPreviewWrap" class="hidden items-center gap-2">
-              <img id="fPhotoPreview" src="" alt="Önizleme" class="w-12 h-12 rounded-xl object-cover border border-slate-300 dark:border-slate-700 cursor-zoom-in" />
-              <button id="btnRemovePhoto" type="button" class="text-xs font-semibold text-rose-600 hover:underline">Kaldır</button>
-            </div>
+          <div id="fPhotoPreviewWrap" class="hidden flex-wrap items-center gap-2.5"></div>
           </div>
           <p id="fPhotoDbHint" class="hidden text-[11px] font-medium"></p>
         </div>
@@ -1088,10 +1085,16 @@
   </div>
 
   <!-- ===================== FOTOĞRAF BÜYÜTME MODALI ===================== -->
-  <div id="photoZoomModal" class="hidden fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4">
+  <div id="photoZoomModal" class="hidden fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4 gap-3">
+    <div id="photoZoomCounter" class="hidden absolute top-4 left-4 z-10 px-3 py-1 rounded-full bg-white/15 text-white text-xs font-bold">1 / 1</div>
     <button id="btnClosePhotoZoom" type="button" aria-label="Kapat"
-      class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/30 text-white text-2xl leading-none flex items-center justify-center">×</button>
-    <img id="photoZoomImg" src="" alt="Büyük fotoğraf" class="max-w-full max-h-[88vh] rounded-2xl object-contain shadow-2xl" />
+      class="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/15 hover:bg-white/30 text-white text-2xl leading-none flex items-center justify-center">×</button>
+    <button id="btnPhotoZoomPrev" type="button" aria-label="Önceki fotoğraf"
+      class="hidden absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-white/15 hover:bg-white/30 text-white text-3xl leading-none flex items-center justify-center">‹</button>
+    <img id="photoZoomImg" src="" alt="Büyük fotoğraf" class="max-w-full max-h-[78vh] rounded-2xl object-contain shadow-2xl" />
+    <button id="btnPhotoZoomNext" type="button" aria-label="Sonraki fotoğraf"
+      class="hidden absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-white/15 hover:bg-white/30 text-white text-3xl leading-none flex items-center justify-center">›</button>
+    <div id="photoZoomThumbs" class="hidden flex items-center justify-center gap-2 z-10"></div>
   </div>
 
   <!-- ===================== İŞLEM İLERLEME OVERLAY ===================== -->
@@ -1333,8 +1336,12 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
     let viewMode = "cards";
     let visibleCount = PAGE_SIZE;
 
-    let pendingPhotoData = null;
-    let removePhotoFlag = false;
+    const MAX_PHOTOS = 3;
+let modalPhotos = [];
+let modalOriginalPhotoUrls = [];
+let modalPhotosDirty = false;
+let zoomPhotos = [];
+let zoomIndex = 0;
     let confirmedModalQty = null;
     let duplicateCandidate = null;
     let failedLoginAttempts = 0;
@@ -1377,7 +1384,7 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
         "fDiffPreview", "fMinStock", "fSktWrap", "fSktDate",
         "quickIssueWrap", "quickIssueMachine", "quickIssueQty", "btnQuickIssue",
         "fRegion", "fRegionCustom", "fShelf", "fNote", "fMakineNoLabel", "fMakineNo", "btnClearMakineNo", "fMakineDbHint",
-        "fPhotoInput", "fPhotoPreviewWrap", "fPhotoPreview", "fPhotoDbHint", "btnRemovePhoto",
+        "fPhotoInput", "fPhotoAddLabel", "fPhotoCountLabel", "fPhotoPreviewWrap", "fPhotoDbHint",
         "btnDeleteItem", "btnCancelItemModal", "btnSaveItem",
         "takipSummaryModal", "takipSummaryTitle", "takipSummarySub", "btnCloseTakipSummary",
         "takipSearchInput", "btnExportTakipExcel", "takipSummaryBody",
@@ -1400,7 +1407,7 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
         "confirmMachineInput", "confirmMachineHint", "confirmClearMachineWrap",
         "confirmClearMachineCheck", "confirmClearMachineLabel", "confirmClearMachineHint",
         "btnConfirmCancel", "btnConfirmOk",
-        "photoZoomModal", "btnClosePhotoZoom", "photoZoomImg",
+        "photoZoomModal", "btnClosePhotoZoom", "photoZoomImg", "btnPhotoZoomPrev", "btnPhotoZoomNext", "photoZoomCounter", "photoZoomThumbs",
         "progressOverlay", "progressTitle", "progressBar", "progressSub",
         "printArea", "toastContainer",
       ];
@@ -1543,7 +1550,8 @@ function getPublicPhotoUrl(val) {
       const blob = dataUrlToBlob(dataUrl);
       const safeDepot = String(depotCode || "loko").replace(/[^a-z0-9_-]/gi, "");
       const safeId = String(itemIdHint || "yeni").replace(/[^a-z0-9_-]/gi, "");
-      const filePath = `${safeDepot}/${safeId}_${Date.now()}.jpg`;
+      const rand = Math.random().toString(36).slice(2, 7);
+  const filePath = `${safeDepot}/${safeId}_${Date.now()}_${rand}.jpg`;
       const uploadUrl = `${supabaseUrl}/storage/v1/object/${PHOTO_BUCKET}/${filePath}`;
       const headers = {
         apikey: supabaseAnonKey,
@@ -1561,41 +1569,75 @@ function getPublicPhotoUrl(val) {
       return `${supabaseUrl}/storage/v1/object/public/${PHOTO_BUCKET}/${filePath}`;
     }
 
-    async function deletePhotoFromStorage(photoVal) {
-      const s = String(photoVal || "").trim();
-      if (!s) return;
-      let filePath = "";
-      const publicPrefix = `${supabaseUrl}/storage/v1/object/public/${PHOTO_BUCKET}/`;
-      if (s.startsWith(publicPrefix)) filePath = s.slice(publicPrefix.length);
-      else if (s.startsWith("storage://")) filePath = s.slice("storage://".length);
-      if (!filePath) return;
-      try {
-        await ensureValidSession();
-        await fetch(`${supabaseUrl}/storage/v1/object/${PHOTO_BUCKET}/${filePath}`, {
-          method: "DELETE",
-          headers: buildHeaders(false),
-        });
-      } catch {}
-    }    
-function hasItemPhoto(item) {
-      if (!item) return false;
-      const idStr = String(item.id);
-      if (photoCache.has(idStr)) return Boolean(photoCache.get(idStr));
-      if (String(item.foto_data || "").trim()) return true;
-      return item.foto_var === true;
-    }
-
-    function getCachedPhoto(item) {
-      if (!item) return "";
-      const idStr = String(item.id);
-      if (photoCache.has(idStr)) return photoCache.get(idStr) || "";
-      const raw = getPublicPhotoUrl(item.foto_data);
-      if (raw) {
-        photoCache.set(idStr, raw);
-        return raw;
+    function parsePhotoList(rawVal) {
+  if (Array.isArray(rawVal)) {
+    return rawVal.map((v) => getPublicPhotoUrl(v)).filter(Boolean).slice(0, MAX_PHOTOS);
+  }
+  const s = String(rawVal || "").trim();
+  if (!s) return [];
+  if (s.startsWith("[")) {
+    try {
+      const arr = JSON.parse(s);
+      if (Array.isArray(arr)) {
+        return arr.map((v) => getPublicPhotoUrl(v)).filter(Boolean).slice(0, MAX_PHOTOS);
       }
-      return "";
-    }
+    } catch {}
+  }
+  const single = getPublicPhotoUrl(s);
+  return single ? [single] : [];
+}
+
+function serializePhotoList(list) {
+  const clean = (Array.isArray(list) ? list : []).map((v) => String(v || "").trim()).filter(Boolean).slice(0, MAX_PHOTOS);
+  if (clean.length === 0) return "";
+  if (clean.length === 1) return clean[0];
+  return JSON.stringify(clean);
+}
+
+async function deleteSinglePhotoFromStorage(photoVal) {
+  const s = String(photoVal || "").trim();
+  if (!s) return;
+  let filePath = "";
+  const publicPrefix = `${supabaseUrl}/storage/v1/object/public/${PHOTO_BUCKET}/`;
+  if (s.startsWith(publicPrefix)) filePath = s.slice(publicPrefix.length);
+  else if (s.startsWith("storage://")) filePath = s.slice("storage://".length);
+  if (!filePath) return;
+  try {
+    await ensureValidSession();
+    await fetch(`${supabaseUrl}/storage/v1/object/${PHOTO_BUCKET}/${filePath}`, {
+      method: "DELETE",
+      headers: buildHeaders(false),
+    });
+  } catch {}
+}
+
+async function deletePhotoFromStorage(photoVal) {
+  const urls = Array.isArray(photoVal) ? photoVal : parsePhotoList(photoVal);
+  for (const u of urls) {
+    await deleteSinglePhotoFromStorage(u);
+  }
+}
+
+function hasItemPhoto(item) {
+  if (!item) return false;
+  const idStr = String(item.id);
+  if (photoCache.has(idStr)) return parsePhotoList(photoCache.get(idStr)).length > 0;
+  if (parsePhotoList(item.foto_data).length > 0) return true;
+  return item.foto_var === true;
+}
+
+function getCachedPhotos(item) {
+  if (!item) return [];
+  const idStr = String(item.id);
+  if (photoCache.has(idStr)) return parsePhotoList(photoCache.get(idStr));
+  const list = parsePhotoList(item.foto_data);
+  if (list.length > 0) photoCache.set(idStr, serializePhotoList(list));
+  return list;
+}
+
+function getCachedPhoto(item) {
+  return getCachedPhotos(item)[0] || "";
+}
 
     function parseMachineEntries(rawStr) {
       const s = String(rawStr || "").trim();
@@ -2871,9 +2913,9 @@ function hasItemPhoto(item) {
         });
         if (!resp.ok) return "";
         const rows = await resp.json().catch(() => []);
-        const data = getPublicPhotoUrl(rows?.[0]?.foto_data || "");
-        photoCache.set(idStr, data);
-        return data;
+        const data = serializePhotoList(parsePhotoList(rows?.[0]?.foto_data || ""));
+    photoCache.set(idStr, data);
+    return data;
       } catch { return ""; }
     }
 
@@ -2902,20 +2944,28 @@ function hasItemPhoto(item) {
           for (const r of rows) {
             const sid = String(r.id);
             returnedIds.add(sid);
-            const data = getPublicPhotoUrl(r.foto_data || "");
-            photoCache.set(sid, data);
-            if (targetDepot === activeDepotCode && data) {
-              const slot = els.cardsGrid.querySelector(`[data-lazy-photo="${CSS.escape(sid)}"]`);
-              if (slot) {
-                const img = document.createElement("img");
-                img.src = data;
-                img.alt = "";
-                img.className = "w-full h-full object-cover";
-                slot.replaceWith(img);
+            const list = parsePhotoList(r.foto_data || "");
+        photoCache.set(sid, serializePhotoList(list));
+        if (targetDepot === activeDepotCode && list.length > 0) {
+          const slot = els.cardsGrid.querySelector(`[data-lazy-photo="${CSS.escape(sid)}"]`);
+          if (slot) {
+            const btn = slot.parentElement;
+            const img = document.createElement("img");
+            img.src = list[0];
+            img.alt = "";
+            img.className = "w-full h-full object-cover";
+            slot.replaceWith(img);
+            if (list.length > 1 && btn && !btn.querySelector("[data-photo-count-badge]")) {
+              const badge = document.createElement("span");
+              badge.setAttribute("data-photo-count-badge", "1");
+              badge.className = "absolute bottom-0.5 right-0.5 px-1.5 py-0.5 rounded-md bg-black/75 text-white text-[10px] font-bold leading-none";
+              badge.textContent = String(list.length);
+             btn.appendChild(badge);
               }
             }
           }
-          for (const id of chunk) {
+        }
+        for (const id of chunk) {
             if (!returnedIds.has(id)) photoCache.set(id, "");
           }
         } catch {
@@ -3278,13 +3328,15 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
           stripeCls = "bg-rose-500";
         }
 
-        const photoHtml = showPhotoSlot
-          ? `<button type="button" data-zoom-photo="${idStr}" class="shrink-0 w-14 h-14 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 shadow-sm">
-              ${cachedPhoto
-                ? `<img src="${escapeHtml(cachedPhoto)}" alt="" class="w-full h-full object-cover" loading="lazy" />`
-                : `<div data-lazy-photo="${idStr}" class="w-full h-full flex items-center justify-center bg-slate-200 dark:bg-slate-800 text-base text-slate-400 animate-pulse">📷</div>`}
-            </button>`
-          : "";
+        const photoCount = showPhotoSlot ? getCachedPhotos(it).length : 0;
+  const photoHtml = showPhotoSlot
+    ? `<button type="button" data-zoom-photo="${idStr}" class="relative shrink-0 w-14 h-14 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 shadow-sm">
+        ${cachedPhoto
+          ? `<img src="${escapeHtml(cachedPhoto)}" alt="" class="w-full h-full object-cover" loading="lazy" />`
+          : `<div data-lazy-photo="${idStr}" class="w-full h-full flex items-center justify-center bg-slate-200 dark:bg-slate-800 text-base text-slate-400 animate-pulse">📷</div>`}
+        ${photoCount > 1 ? `<span data-photo-count-badge="1" class="absolute bottom-0.5 right-0.5 px-1.5 py-0.5 rounded-md bg-black/75 text-white text-[10px] font-bold leading-none">${photoCount}</span>` : ""}
+      </button>`
+    : "";
 
         const sktBadge = sktInfo
           ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -3900,8 +3952,10 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
 
     async function openItemModal(item = null) {
       const dep = getActiveDepot();
-      pendingPhotoData = null;
-      removePhotoFlag = false;
+      modalPhotos = [];
+  modalOriginalPhotoUrls = [];
+  modalPhotosDirty = false;
+  renderModalPhotoPreviews();
       confirmedModalQty = null;
       duplicateCandidate = null;
       els.fDuplicateWarn.classList.add("hidden");
@@ -3931,25 +3985,26 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
         else if (Array.from(els.fRegion.options).some((o) => o.value === reg)) { els.fRegion.value = reg; els.fRegionCustom.classList.add("hidden"); els.fRegionCustom.value = ""; }
         else { els.fRegion.value = "__CUSTOM__"; els.fRegionCustom.classList.remove("hidden"); els.fRegionCustom.value = reg; }
 
-        const cached = getCachedPhoto(item);
-        if (cached) {
-          els.fPhotoPreview.src = cached;
-          els.fPhotoPreviewWrap.classList.remove("hidden");
-          els.fPhotoPreviewWrap.classList.add("flex");
-        } else {
-          els.fPhotoPreview.src = "";
-          els.fPhotoPreviewWrap.classList.add("hidden");
-          els.fPhotoPreviewWrap.classList.remove("flex");
-          if (item.foto_var) {
-            fetchSinglePhoto(String(item.id)).then((data) => {
-              if (data && els.fItemId.value === String(item.id)) {
-                els.fPhotoPreview.src = data;
-                els.fPhotoPreviewWrap.classList.remove("hidden");
-                els.fPhotoPreviewWrap.classList.add("flex");
-              }
-            });
+        const cachedList = getCachedPhotos(item);
+    if (cachedList.length > 0) {
+      modalPhotos = [...cachedList];
+      modalOriginalPhotoUrls = [...cachedList];
+      renderModalPhotoPreviews();
+    } else {
+      modalPhotos = [];
+      modalOriginalPhotoUrls = [];
+      renderModalPhotoPreviews();
+      if (item.foto_var) {
+        fetchSinglePhoto(String(item.id)).then((data) => {
+          if (data && els.fItemId.value === String(item.id) && !modalPhotosDirty) {
+            const fetchedList = parsePhotoList(data);
+            modalPhotos = [...fetchedList];
+            modalOriginalPhotoUrls = [...fetchedList];
+            renderModalPhotoPreviews();
           }
-        }
+        });
+      }
+    }
         els.quickIssueWrap.classList.remove("hidden");
         els.quickIssueQty.value = "1";
         els.btnDeleteItem.classList.toggle("hidden", !isAdmin);
@@ -3970,9 +4025,10 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
         els.fShelf.value = "";
         els.fNote.value = "";
         els.fMakineNo.value = "";
-        els.fPhotoPreview.src = "";
-        els.fPhotoPreviewWrap.classList.add("hidden");
-        els.fPhotoPreviewWrap.classList.remove("flex");
+        modalPhotos = [];
+    modalOriginalPhotoUrls = [];
+    modalPhotosDirty = false;
+    renderModalPhotoPreviews();
         els.quickIssueWrap.classList.add("hidden");
         els.btnDeleteItem.classList.add("hidden");
       }
@@ -3985,35 +4041,136 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
     function closeItemModal() {
       els.itemModal.classList.add("hidden");
     }
+function renderModalPhotoPreviews() {
+  if (els.fPhotoCountLabel) els.fPhotoCountLabel.textContent = `${modalPhotos.length} / ${MAX_PHOTOS}`;
+  const full = modalPhotos.length >= MAX_PHOTOS;
+  if (els.fPhotoInput) els.fPhotoInput.disabled = full;
+  if (els.fPhotoAddLabel) {
+    els.fPhotoAddLabel.classList.toggle("opacity-50", full);
+    els.fPhotoAddLabel.classList.toggle("pointer-events-none", full);
+  }
+  if (!els.fPhotoPreviewWrap) return;
+  els.fPhotoPreviewWrap.innerHTML = "";
+  if (modalPhotos.length === 0) {
+    els.fPhotoPreviewWrap.classList.add("hidden");
+    els.fPhotoPreviewWrap.classList.remove("flex");
+    return;
+  }
+  els.fPhotoPreviewWrap.classList.remove("hidden");
+  els.fPhotoPreviewWrap.classList.add("flex");
+  modalPhotos.forEach((src, idx) => {
+    const wrap = document.createElement("div");
+    wrap.className = "relative w-14 h-14 shrink-0";
+    const img = document.createElement("img");
+    img.src = src;
+    img.alt = `Fotoğraf ${idx + 1}`;
+    img.className = "w-14 h-14 rounded-xl object-cover border border-slate-300 dark:border-slate-700 cursor-zoom-in";
+    img.addEventListener("click", () => openPhotoZoom(modalPhotos, idx));
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.setAttribute("aria-label", "Fotoğrafı kaldır");
+    delBtn.className = "absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold leading-none flex items-center justify-center shadow";
+    delBtn.textContent = "×";
+    delBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      modalPhotos.splice(idx, 1);
+      modalPhotosDirty = true;
+      renderModalPhotoPreviews();
+    });
+    wrap.appendChild(img);
+    wrap.appendChild(delBtn);
+    els.fPhotoPreviewWrap.appendChild(wrap);
+  });
+}
 
-    function compressImageFile(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error("Fotoğraf okunamadı."));
-        reader.onload = () => {
-          const img = new Image();
-          img.onerror = () => reject(new Error("Geçersiz görsel dosyası."));
-          img.onload = () => {
-            const maxDim = 960;
-            let { width, height } = img;
-            if (width > maxDim || height > maxDim) {
-              if (width >= height) { height = Math.round((height * maxDim) / width); width = maxDim; }
-              else { width = Math.round((width * maxDim) / height); height = maxDim; }
-            }
-            const canvas = document.createElement("canvas");
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext("2d");
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(0, 0, width, height);
-            ctx.drawImage(img, 0, 0, width, height);
-            resolve(canvas.toDataURL("image/jpeg", 0.72));
-          };
-          img.src = reader.result;
-        };
-        reader.readAsDataURL(file);
+function openPhotoZoom(photos, startIndex = 0) {
+  const list = Array.isArray(photos) ? photos.filter(Boolean) : [];
+  if (list.length === 0) return;
+  zoomPhotos = list;
+  zoomIndex = ((startIndex % list.length) + list.length) % list.length;
+  renderPhotoZoom();
+  els.photoZoomModal.classList.remove("hidden");
+}
+
+function renderPhotoZoom() {
+  if (zoomPhotos.length === 0) return;
+  els.photoZoomImg.src = zoomPhotos[zoomIndex];
+  const multi = zoomPhotos.length > 1;
+  if (els.photoZoomCounter) {
+    els.photoZoomCounter.textContent = `${zoomIndex + 1} / ${zoomPhotos.length}`;
+    els.photoZoomCounter.classList.toggle("hidden", !multi);
+  }
+  if (els.btnPhotoZoomPrev) els.btnPhotoZoomPrev.classList.toggle("hidden", !multi);
+  if (els.btnPhotoZoomNext) els.btnPhotoZoomNext.classList.toggle("hidden", !multi);
+  if (els.photoZoomThumbs) {
+    els.photoZoomThumbs.classList.toggle("hidden", !multi);
+    els.photoZoomThumbs.innerHTML = "";
+    if (multi) {
+      zoomPhotos.forEach((src, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `w-12 h-12 rounded-lg overflow-hidden border-2 transition ${i === zoomIndex ? "border-white opacity-100 scale-105" : "border-white/30 opacity-60 hover:opacity-100"}`;
+        btn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          zoomIndex = i;
+          renderPhotoZoom();
+        });
+        const th = document.createElement("img");
+        th.src = src;
+        th.alt = `Önizleme ${i + 1}`;
+        th.className = "w-full h-full object-cover";
+        btn.appendChild(th);
+        els.photoZoomThumbs.appendChild(btn);
       });
     }
+  }
+}
+
+function stepPhotoZoom(delta) {
+  if (zoomPhotos.length <= 1) return;
+  zoomIndex = (zoomIndex + delta + zoomPhotos.length) % zoomPhotos.length;
+  renderPhotoZoom();
+}
+    function compressImageFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || (file.type && !String(file.type).startsWith("image/"))) {
+      return reject(new Error("Lütfen geçerli bir görsel dosyası seçin."));
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      return reject(new Error("Görsel 15 MB sınırını aşıyor."));
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Fotoğraf okunamadı."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Geçersiz görsel dosyası."));
+      img.onload = () => {
+        const renderAt = (maxDim, quality) => {
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) { height = Math.round((height * maxDim) / width); width = maxDim; }
+            else { width = Math.round((width * maxDim) / height); height = maxDim; }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          return canvas.toDataURL("image/jpeg", quality);
+        };
+        const approxBytes = (url) => Math.round(((url.length - 23) * 3) / 4);
+        let out = renderAt(1280, 0.78);
+        if (approxBytes(out) > 450 * 1024) out = renderAt(1280, 0.62);
+        if (approxBytes(out) > 600 * 1024) out = renderAt(960, 0.62);
+        resolve(out);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
     async function handleItemFormSubmit(e) {
       e.preventDefault();
@@ -4106,35 +4263,45 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
         payload.son_sayim_tarihi = new Date().toISOString();
         if (detectedColumns.has("son_sayim_yapan")) payload.son_sayim_yapan = authSession?.user?.email || "";
       }
-     let uploadedPhotoUrl = null;
-      let oldPhotoToDelete = "";
-      if (id) {
-        const existingForPhoto = allItems.find((x) => String(x.id) === id);
-        if (existingForPhoto) oldPhotoToDelete = getCachedPhoto(existingForPhoto) || existingForPhoto.foto_data || "";
-      }
+    let newlyUploadedUrls = [];
+  let removedOldUrls = [];
+  let serializedPhotoPayload = null;
 
-      if (detectedColumns.has("foto_data")) {
-        if (removePhotoFlag) {
-          payload.foto_data = "";
-        } else if (pendingPhotoData !== null) {
-          if (pendingPhotoData.startsWith("data:image/")) {
-            try {
-              els.btnSaveItem.disabled = true;
-              els.btnSaveItem.textContent = "Fotoğraf yükleniyor...";
-              uploadedPhotoUrl = await uploadPhotoToStorage(pendingPhotoData, activeDepotCode, id || tasnif || "yeni");
-              payload.foto_data = uploadedPhotoUrl;
-            } catch (uploadErr) {
-              showToast(uploadErr.message || "Fotoğraf yüklenemedi.", true);
-              els.btnSaveItem.disabled = false;
-              els.btnSaveItem.textContent = "Kaydet";
-              return;
-            }
+  if (modalPhotosDirty) {
+    if (detectedColumns.has("foto_data")) {
+      try {
+        const nextUrls = [];
+        const toUpload = modalPhotos.filter((src) => src && src.startsWith("data:image/"));
+        let uploadedIdx = 0;
+        for (const src of modalPhotos) {
+          if (!src) continue;
+          if (src.startsWith("data:image/")) {
+            uploadedIdx += 1;
+            els.btnSaveItem.disabled = true;
+            els.btnSaveItem.textContent = toUpload.length > 1 ? `Fotoğraf yükleniyor (${uploadedIdx}/${toUpload.length})...` : "Fotoğraf yükleniyor...";
+            const upUrl = await uploadPhotoToStorage(src, activeDepotCode, id || tasnif || "yeni");
+            newlyUploadedUrls.push(upUrl);
+            nextUrls.push(upUrl);
           } else {
-            payload.foto_data = pendingPhotoData;
+            nextUrls.push(src);
           }
         }
+        const finalPhotoUrls = nextUrls.slice(0, MAX_PHOTOS);
+        serializedPhotoPayload = serializePhotoList(finalPhotoUrls);
+        payload.foto_data = serializedPhotoPayload;
+        removedOldUrls = modalOriginalPhotoUrls.filter((u) => u && !finalPhotoUrls.includes(u));
+      } catch (uploadErr) {
+        if (newlyUploadedUrls.length > 0) deletePhotoFromStorage(newlyUploadedUrls);
+        showToast(uploadErr.message || "Fotoğraf yüklenemedi.", true);
+        els.btnSaveItem.disabled = false;
+        els.btnSaveItem.textContent = "Kaydet";
+        return;
       }
-      els.btnSaveItem.disabled = true;
+    } else {
+      serializedPhotoPayload = serializePhotoList(modalPhotos.slice(0, MAX_PHOTOS));
+    }
+  }
+              els.btnSaveItem.disabled = true;
       els.btnSaveItem.textContent = "Kaydediliyor...";
       try {
         const saved = id ? await patchMaterial(id, payload, rawGuard) : await insertMaterial(payload);
@@ -4145,22 +4312,17 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
         if (!detectedColumns.has("makine_no")) existingLocal.makine_no = makineVal;
         if (!detectedColumns.has("min_stok")) existingLocal.min_stok = minStockVal;
         if (!detectedColumns.has("skt_tarihi") && sktVal !== undefined) existingLocal.skt_tarihi = sktVal;
-        if (!detectedColumns.has("foto_data")) {
-          if (removePhotoFlag) existingLocal.foto_data = "";
-          else if (pendingPhotoData !== null) existingLocal.foto_data = pendingPhotoData;
-        }
-        if (Object.keys(existingLocal).length > 0) { localMetaMap[sid] = existingLocal; saveLocalMeta(); }
+        if (!detectedColumns.has("foto_data") && modalPhotosDirty) {
+      existingLocal.foto_data = serializedPhotoPayload || "";
+    }
+    if (Object.keys(existingLocal).length > 0) { localMetaMap[sid] = existingLocal; saveLocalMeta(); }
 
-        if (removePhotoFlag) {
-          if (oldPhotoToDelete) deletePhotoFromStorage(oldPhotoToDelete);
-          photoCache.set(sid, "");
-          saved.foto_var = false;
-        } else if (pendingPhotoData !== null) {
-          const finalUrl = uploadedPhotoUrl || pendingPhotoData;
-          if (oldPhotoToDelete && oldPhotoToDelete !== finalUrl) deletePhotoFromStorage(oldPhotoToDelete);
-          photoCache.set(sid, finalUrl);
-          saved.foto_var = true;
-        }
+    if (modalPhotosDirty) {
+      if (removedOldUrls.length > 0) deletePhotoFromStorage(removedOldUrls);
+      photoCache.set(sid, serializedPhotoPayload || "");
+      saved.foto_var = Boolean(serializedPhotoPayload);
+      if (detectedColumns.has("foto_data")) saved.foto_data = serializedPhotoPayload || "";
+    }
 
         const merged = mergeLocalMeta(saved);
         const idxSrv = serverItems.findIndex((x) => String(x.id) === sid);
@@ -4202,9 +4364,13 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       const ok = await openConfirm("Malzemeyi Kalıcı Sil", `${getActiveDepot().ad} • ${item?.tasnif_no || ""} (${item?.sistem_adi || ""}) kaydını kalıcı olarak silmek istediğinize emin misiniz?`, "Kalıcı Sil", "Vazgeç", "danger");
       if (!ok) return;
       try {
-        const oldPhotoUrl = getCachedPhoto(item) || item?.foto_data || "";
-        await deleteMaterial(id);
-        if (oldPhotoUrl) deletePhotoFromStorage(oldPhotoUrl);
+        const oldPhotoUrls = Array.from(new Set([
+      ...getCachedPhotos(item),
+      ...parsePhotoList(item?.foto_data),
+      ...modalOriginalPhotoUrls,
+    ]));
+    await deleteMaterial(id);
+    if (oldPhotoUrls.length > 0) deletePhotoFromStorage(oldPhotoUrls);
         logMovement({
           malzeme_id: item?.id ?? null,
           tasnif_no: item?.tasnif_no || "",
@@ -5292,8 +5458,9 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
         if (zoomBtn) {
           const item = allItems.find((x) => String(x.id) === zoomBtn.dataset.zoomPhoto);
           if (!item) return;
-          const src = getCachedPhoto(item) || await fetchSinglePhoto(String(item.id));
-          if (src) { els.photoZoomImg.src = src; els.photoZoomModal.classList.remove("hidden"); }
+          let list = getCachedPhotos(item);
+      if (list.length === 0) list = parsePhotoList(await fetchSinglePhoto(String(item.id)));
+      if (list.length > 0) openPhotoZoom(list, 0);
           return;
         }
         const editBtn = e.target.closest("[data-edit-item]");
@@ -5363,25 +5530,36 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
         showToast(`Çıkış uygulandı${res.machineNo ? ` (${dep.takipEtiketi}: ${els.fMakineNo.value})` : ""}. Kaydet'e basın.`);
       });
 
-      els.fPhotoInput.addEventListener("change", async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        try {
-          const dataUrl = await compressImageFile(file);
-          pendingPhotoData = dataUrl; removePhotoFlag = false;
-          els.fPhotoPreview.src = dataUrl;
-          els.fPhotoPreviewWrap.classList.remove("hidden"); els.fPhotoPreviewWrap.classList.add("flex");
-        } catch (err) { showToast(err.message || "Fotoğraf işlenemedi.", true); }
-      });
-      els.btnRemovePhoto.addEventListener("click", () => {
-        pendingPhotoData = null; removePhotoFlag = true; els.fPhotoInput.value = ""; els.fPhotoPreview.src = "";
-        els.fPhotoPreviewWrap.classList.add("hidden"); els.fPhotoPreviewWrap.classList.remove("flex");
-      });
-      els.fPhotoPreview.addEventListener("click", () => {
-        if (els.fPhotoPreview.src) { els.photoZoomImg.src = els.fPhotoPreview.src; els.photoZoomModal.classList.remove("hidden"); }
-      });
-      els.btnClosePhotoZoom.addEventListener("click", () => els.photoZoomModal.classList.add("hidden"));
-      els.photoZoomModal.addEventListener("click", (e) => { if (e.target === els.photoZoomModal) els.photoZoomModal.classList.add("hidden"); });
+     els.fPhotoInput.addEventListener("change", async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (files.length === 0) return;
+    const remaining = MAX_PHOTOS - modalPhotos.length;
+    if (remaining <= 0) {
+      showToast(`En fazla ${MAX_PHOTOS} fotoğraf eklenebilir.`, true);
+      return;
+    }
+    const selected = files.slice(0, remaining);
+    if (files.length > remaining) {
+      showToast(`En fazla ${MAX_PHOTOS} fotoğraf eklenebilir; ilk ${remaining} görsel alındı.`, true);
+    }
+    let added = 0;
+    for (const file of selected) {
+      try {
+        const dataUrl = await compressImageFile(file);
+        modalPhotos.push(dataUrl);
+        modalPhotosDirty = true;
+        added += 1;
+      } catch (err) {
+        showToast(err.message || "Fotoğraf işlenemedi.", true);
+      }
+    }
+    if (added > 0) renderModalPhotoPreviews();
+  });
+  els.btnClosePhotoZoom.addEventListener("click", () => els.photoZoomModal.classList.add("hidden"));
+  if (els.btnPhotoZoomPrev) els.btnPhotoZoomPrev.addEventListener("click", (e) => { e.stopPropagation(); stepPhotoZoom(-1); });
+  if (els.btnPhotoZoomNext) els.btnPhotoZoomNext.addEventListener("click", (e) => { e.stopPropagation(); stepPhotoZoom(1); });
+  els.photoZoomModal.addEventListener("click", (e) => { if (e.target === els.photoZoomModal) els.photoZoomModal.classList.add("hidden"); });
 
       window.addEventListener("online", () => {
         isOfflineMode = false;
@@ -5396,6 +5574,10 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       });
 
       document.addEventListener("keydown", (e) => {
+if (!els.photoZoomModal.classList.contains("hidden")) {
+      if (e.key === "ArrowLeft") { e.preventDefault(); stepPhotoZoom(-1); return; }
+      if (e.key === "ArrowRight") { e.preventDefault(); stepPhotoZoom(1); return; }
+    }
         if (e.key !== "Escape") return;
         if (!els.confirmModal.classList.contains("hidden")) closeConfirm(false);
         else if (!els.photoZoomModal.classList.contains("hidden")) els.photoZoomModal.classList.add("hidden");
