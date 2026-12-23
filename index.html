@@ -466,7 +466,7 @@
 
       <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 sm:p-4 shadow-sm space-y-3">
         <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
-          <div class="md:col-span-5 relative">
+          <div class="md:col-span-4 relative">
             <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
             </svg>
@@ -1327,6 +1327,7 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
 
     let searchQuery = "";
     let regionFilter = "all";
+    let tasnifFilter = "all";
     let statusFilter = "all";
     let sortMode = "tasnif_asc";
     let viewMode = "cards";
@@ -1364,7 +1365,7 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
         "kpiTotal", "kpiEqual", "kpiSurplus", "kpiDeficit",
         "btnOpenDashboard", "btnOpenTakipSummary", "takipSummaryIcon", "takipSummaryBtnText",
         "btnOpenHistory", "btnOpenPrintReport", "countProgressWrap", "countProgressLabel", "countProgressBar",
-        "searchInput", "btnClearSearch", "btnVoiceSearch", "regionFilter", "sortSelect",
+        "searchInput", "btnClearSearch", "btnVoiceSearch", "regionFilter", "tasnifFilter", "sortSelect",
         "btnViewCards", "btnViewTable", "statusFilterBar", "btnMachineFilter", "btnCriticalFilter",
         "btnUncountedFilter", "btnCountedFilter", "btnZeroFilter", "resultInfo",
         "loadingState", "loadingStateText", "zeroArchiveBar", "btnPurgeZeroItems", "emptyState", "emptyStateDesc",
@@ -3054,7 +3055,11 @@ if (els.btnCountedFilter) els.btnCountedFilter.classList.toggle("hidden", !detec
       }
       return Array.from(set).sort((a, b) => a.localeCompare(b, "tr"));
     }
-
+function getTasnifPrefix(val) {
+  const s = String(val || "").trim();
+  const m = s.match(/^(\d{2})/) || s.match(/^(\d)(?=\.|-|\s|$)/);
+  return m ? m[1].padStart(2, "0") : "";
+}
     function updateRegionsDropdown() {
       const regions = getAllRegions();
       const prevFilter = regionFilter;
@@ -3068,6 +3073,19 @@ if (els.btnCountedFilter) els.btnCountedFilter.classList.toggle("hidden", !detec
         regions.map((r) => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("") +
         `<option value="__CUSTOM__">+ Yeni Bölge Ekle...</option>`;
       if (prevModalReg && (prevModalReg === "__CUSTOM__" || regions.includes(prevModalReg))) els.fRegion.value = prevModalReg;
+if (els.tasnifFilter) {
+    const set = new Set();
+    for (const it of allItems) {
+      const p = getTasnifPrefix(it.tasnif_no);
+      if (p) set.add(p);
+    }
+    const groups = Array.from(set).sort((a, b) => a.localeCompare(b, "tr", { numeric: true }));
+    const prevTasnif = tasnifFilter;
+    els.tasnifFilter.innerHTML = `<option value="all">Tüm Tasnifler</option>` +
+      groups.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join("");
+    if (prevTasnif === "all" || groups.includes(prevTasnif)) els.tasnifFilter.value = prevTasnif;
+    else { tasnifFilter = "all"; els.tasnifFilter.value = "all"; }
+  }
     }
 
     function updateViewButtons() {
@@ -3155,7 +3173,7 @@ if (statusFilter === "counted" && !isCountedThisMonth(it)) return false;
         }
 
         if (regionFilter !== "all" && String(it.depo_bolgesi || "").trim() !== regionFilter) return false;
-
+if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) return false;
         if (qTokens.length > 0) {
           const hay = normTr([
             it.tasnif_no, it.sistem_adi, it.isci_adi, it.depo_bolgesi,
@@ -5256,6 +5274,7 @@ if (statusFilter === "counted" && !isCountedThisMonth(it)) return false;
         applyFiltersAndRender();
       });
       els.regionFilter.addEventListener("change", () => { regionFilter = els.regionFilter.value; visibleCount = PAGE_SIZE; applyFiltersAndRender(); });
+      els.tasnifFilter.addEventListener("change", () => { tasnifFilter = els.tasnifFilter.value; visibleCount = PAGE_SIZE; applyFiltersAndRender(); });
       els.sortSelect.addEventListener("change", () => { sortMode = els.sortSelect.value; applyFiltersAndRender(); });
       els.btnViewCards.addEventListener("click", () => { viewMode = "cards"; applyFiltersAndRender(); });
       els.btnViewTable.addEventListener("click", () => { viewMode = "table"; applyFiltersAndRender(); });
