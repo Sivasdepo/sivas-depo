@@ -838,6 +838,7 @@
           <option value="excel_esitleme">Excel Eşitleme</option>
           <option value="sayim_dogrulama">Sayım Doğrulandı</option>
           <option value="silme">Silme</option>
+          <option value="geri_getirme">Geri Getirme</option>
           <option value="geri_al">Geri Al</option>
 <option value="takip_temizle">Takip Temizlendi</option>
         </select>
@@ -1017,6 +1018,20 @@
             </div>
             <p class="text-[11px] text-slate-500 dark:text-slate-400">Haftada bir indirip güvenli bir klasörde saklamanız önerilir (ücretsiz Supabase otomatik günlük yedek almaz).</p>
           </div>
+          <div class="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <button id="btnShowTrash" type="button"
+                class="h-10 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition">
+                🗑️ Silinen Malzemeler
+              </button>
+              <button id="btnRestoreAllTrash" type="button"
+                class="hidden h-9 px-3 rounded-xl border border-emerald-600 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold transition">
+                Tümünü Geri Getir
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Bu depoda silinen kayıtlar burada saklanır. Biten (0/0) kayıtlar silinmiş sayılmaz.</p>
+            <div id="trashList" class="hidden space-y-2 max-h-72 overflow-y-auto"></div>
+          </div>
         </div>
 
         <details id="sqlSetupDetails" class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 overflow-hidden">
@@ -1067,7 +1082,7 @@
         <button id="btnCloseClearAll" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none">×</button>
       </div>
       <p class="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
-        <strong>DİKKAT:</strong> Yalnızca <strong id="clearAllDepotName">-</strong> deposundaki <span id="clearAllCountText" class="font-bold">0 malzemenin</span> tamamı kalıcı olarak silinecektir. Devam etmek için <strong>Yönetici şifrenizi</strong> girin ve <strong>SIL</strong> yazın.
+        <strong>DİKKAT:</strong> Yalnızca <strong id="clearAllDepotName">-</strong> deposundaki <span id="clearAllCountText" class="font-bold">0 malzemenin</span> tamamı silinecektir; gerekirse Ayarlar &gt; Silinen Malzemeler bölümünden geri getirilebilir. Devam etmek için <strong>Yönetici şifrenizi</strong> girin ve <strong>SIL</strong> yazın.
       </p>
       <form id="clearAllForm" class="space-y-3">
         <div>
@@ -1285,6 +1300,7 @@
       sayim_dogrulama: { label: "Sayım Doğrulandı", cls: "bg-lime-100 text-lime-800 dark:bg-lime-950/70 dark:text-lime-300" },
       takip_temizle: { label: "Takip Temizlendi", cls: "bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300" },
       silme: { label: "Silme", cls: "bg-rose-600 text-white" },
+      geri_getirme: { label: "Geri Getirme", cls: "bg-emerald-600 text-white" },
       geri_al: { label: "Geri Al", cls: "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200" },
     };
 
@@ -1467,6 +1483,7 @@ let zoomIndex = 0;
         "offlineCacheStatusBox", "offlineCacheStatusText", "btnPrefetchAllDepots",
         "sqlSetupDetails", "sqlSetupCode", "btnCopySql", "adminToolsBox", "adminToolsDepotName",
         "excelFileInput", "btnClearAllTrigger", "btnDownloadJsonBackup", "chkBackupIncludePhotos",
+        "btnShowTrash", "btnRestoreAllTrash", "trashList",
         "connSettingsDetails", "sSupabaseUrl", "sSupabaseKey", "btnSaveConnSettings", "btnResetConnSettings",
         "clearAllModal", "btnCloseClearAll", "clearAllDepotName", "clearAllCountText", "clearAllForm",
         "clearAllPassword", "clearAllConfirmWord", "clearAllError",
@@ -4476,16 +4493,11 @@ if (id) loadMaterials(false, true);
       const id = els.fItemId.value.trim();
       if (!id || !isAdmin) return;
       const item = allItems.find((x) => String(x.id) === id);
-      const ok = await openConfirm("Malzemeyi Kalıcı Sil", `${getActiveDepot().ad} • ${item?.tasnif_no || ""} (${item?.sistem_adi || ""}) kaydını kalıcı olarak silmek istediğinize emin misiniz?`, "Kalıcı Sil", "Vazgeç", "danger");
+      const ok = await openConfirm("Malzemeyi Sil", `${getActiveDepot().ad} • ${item?.tasnif_no || ""} (${item?.sistem_adi || ""}) kaydını silmek istediğinize emin misiniz? Gerekirse Ayarlar > Silinen Malzemeler bölümünden geri getirebilirsiniz.`, "Sil", "Vazgeç", "danger");
       if (!ok) return;
       try {
-        const oldPhotoUrls = Array.from(new Set([
-      ...getCachedPhotos(item),
-      ...parsePhotoList(item?.foto_data),
-      ...modalOriginalPhotoUrls,
-    ]));
+        // Fotoğraf dosyaları silinmez: kayıt "Silinen Malzemeler"den geri getirilebilir
     await deleteMaterial(id);
-    if (oldPhotoUrls.length > 0) deletePhotoFromStorage(oldPhotoUrls);
         logMovement({
           malzeme_id: item?.id ?? null,
           tasnif_no: item?.tasnif_no || "",
@@ -4505,9 +4517,125 @@ if (id) loadMaterials(false, true);
         updateSettingsCounts();
         applyFiltersAndRender();
         closeItemModal();
-        showToast("Malzeme kalıcı olarak silindi.");
+        showToast("Malzeme silindi. Silinen Malzemeler bölümünden geri getirilebilir.");
       } catch (err) {
         showToast(err.message || "Silme başarısız.", true);
+      }
+    }
+
+    // ---- SİLİNEN MALZEMELER (yalnız yönetici, aktif depo) ----
+    let trashDepot = "";
+
+    function resetTrashView() {
+      trashDepot = "";
+      els.trashList.classList.add("hidden");
+      els.trashList.innerHTML = "";
+      els.btnRestoreAllTrash.classList.add("hidden");
+    }
+
+    async function fetchTrashRows(depotCode, limit, offset = 0) {
+      const cols = "id,silinme_zamani,silen_email,tasnif_no:kayit->>tasnif_no,sistem_adi:kayit->>sistem_adi,sistem_sayisi:kayit->>sistem_sayisi,fiziki_sayisi:kayit->>fiziki_sayisi";
+      const resp = await fetch(`${supabaseUrl}/rest/v1/silinen_malzemeler?select=${encodeURIComponent(cols)}&depo_kodu=eq.${encodeURIComponent(depotCode)}&geri_yuklenme_zamani=is.null&order=silinme_zamani.desc,id.desc&limit=${limit}&offset=${offset}`, {
+        headers: buildHeaders(false),
+      });
+      if (!resp.ok) throw new Error(`Silinen kayıtlar okunamadı (HTTP ${resp.status})`);
+      return await resp.json();
+    }
+
+    async function loadTrash() {
+      if (!isAdmin) return;
+      if (!navigator.onLine) { showToast("Silinen kayıtlar için internet gerekli.", true); return; }
+      const depotCode = activeDepotCode;
+      trashDepot = depotCode;
+      els.trashList.classList.remove("hidden");
+      els.trashList.innerHTML = '<p class="text-slate-500">Yükleniyor...</p>';
+      els.btnRestoreAllTrash.classList.add("hidden");
+      try {
+        await ensureValidSession();
+        const rows = await fetchTrashRows(depotCode, 100);
+        if (trashDepot !== depotCode || activeDepotCode !== depotCode) return;
+        if (!rows.length) {
+          els.trashList.innerHTML = '<p class="text-slate-500 dark:text-slate-400">Bu depoda silinen kayıt yok.</p>';
+          return;
+        }
+        els.btnRestoreAllTrash.classList.toggle("hidden", rows.length < 2);
+        const more = rows.length === 100 ? '<p class="text-[11px] text-slate-500">En son silinen 100 kayıt gösteriliyor.</p>' : "";
+        els.trashList.innerHTML = rows.map((r) => `
+          <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-2.5 flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-mono font-bold text-slate-900 dark:text-white">${escapeHtml(r.tasnif_no || "-")}</p>
+              <p class="text-slate-700 dark:text-slate-200 break-words">${escapeHtml(r.sistem_adi || "")}</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Tahditsiz ${escapeHtml(String(cleanNum(r.sistem_sayisi)))} • Fiziki ${escapeHtml(String(cleanNum(r.fiziki_sayisi)))}</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(new Date(r.silinme_zamani).toLocaleString("tr-TR"))} • ${escapeHtml(String(r.silen_email || "").split("@")[0] || "-")} sildi</p>
+            </div>
+            <button type="button" data-restore-id="${Number(r.id)}" class="shrink-0 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition">Geri Getir</button>
+          </div>`).join("") + more;
+      } catch (err) {
+        els.trashList.innerHTML = `<p class="text-rose-600">${escapeHtml(err.message || "Liste alınamadı.")}</p>`;
+      }
+    }
+
+    async function restoreTrashRow(trashId) {
+      const resp = await fetch(`${supabaseUrl}/rest/v1/rpc/silinen_geri_getir`, {
+        method: "POST",
+        headers: buildHeaders(true, false),
+        body: JSON.stringify({ p_id: trashId }),
+      });
+      if (!resp.ok) {
+        const info = await resp.json().catch(() => null);
+        throw new Error(info?.message || `Geri getirilemedi (HTTP ${resp.status})`);
+      }
+    }
+
+    async function handleRestoreOne(row, button) {
+      if (!isAdmin || !navigator.onLine) { showToast("Geri getirmek için internet ve yönetici yetkisi gerekli.", true); return; }
+      const trashId = Number(button.dataset.restoreId);
+      const lines = button.parentElement.querySelectorAll("p");
+      const tasnif = lines[0]?.textContent || "";
+      const ad = lines[1]?.textContent || "";
+      button.disabled = true;
+      try {
+        await ensureValidSession();
+        await restoreTrashRow(trashId);
+        logMovement({ islem_turu: "geri_getirme", tasnif_no: tasnif === "-" ? "" : tasnif, sistem_adi: ad, not_aciklama: "Silinen kayıt geri getirildi" });
+        showToast("Kayıt geri getirildi.");
+        await loadMaterials(false, true);
+        await loadTrash();
+      } catch (err) {
+        button.disabled = false;
+        showToast(err.message || "Geri getirilemedi.", true);
+      }
+    }
+
+    async function handleRestoreAll() {
+      if (!isAdmin || !navigator.onLine) { showToast("Geri getirmek için internet ve yönetici yetkisi gerekli.", true); return; }
+      const dep = getActiveDepot();
+      const depotCode = activeDepotCode;
+      try {
+        await ensureValidSession();
+        const all = [];
+        while (true) {
+          const batch = await fetchTrashRows(depotCode, 1000, all.length);
+          all.push(...batch);
+          if (batch.length < 1000) break;
+        }
+        if (!all.length) { await loadTrash(); return; }
+        const ok = await openConfirm("Tümünü Geri Getir", `${dep.ad} deposunda silinen ${all.length} kaydın hepsi geri getirilsin mi? Bilerek sildiğiniz hatalı kayıtlar da geri gelir.`, "Hepsini Geri Getir", "Vazgeç", "danger");
+        if (!ok) return;
+        let done = 0, failed = 0;
+        showProgress("Kayıtlar geri getiriliyor...", `0 / ${all.length}`, 5);
+        for (const r of all) {
+          try { await ensureValidSession(); await restoreTrashRow(Number(r.id)); done++; } catch { failed++; }
+          showProgress("Kayıtlar geri getiriliyor...", `${done + failed} / ${all.length}`, ((done + failed) / all.length) * 100);
+        }
+        hideProgress();
+        if (done) logMovement({ islem_turu: "geri_getirme", not_aciklama: `Toplu geri getirme: ${done} kayıt` });
+        showToast(failed ? `${done} kayıt geri geldi, ${failed} kayıt getirilemedi (listede zaten olabilir).` : `${done} kayıt geri getirildi.`, failed > 0);
+        await loadMaterials(false, true);
+        await loadTrash();
+      } catch (err) {
+        hideProgress();
+        showToast(err.message || "Geri getirilemedi.", true);
       }
     }
 
@@ -4517,7 +4645,7 @@ if (!navigator.onLine) { showToast("Silmek için internet gerekli.", true); retu
 const dep = getActiveDepot();
 const zeroItems = allItems.filter(isZeroedItem);
       if (zeroItems.length === 0) return;
-      const ok = await openConfirm("Biten (0/0) Kayıtları Kalıcı Sil", `${dep.ad} deposunda ${zeroItems.length} biten (0/0) kayıt kalıcı olarak silinecek. Emin misiniz?`, "Hepsini Sil", "Vazgeç", "danger");
+      const ok = await openConfirm("Biten (0/0) Kayıtları Kalıcı Sil", `${dep.ad} deposunda ${zeroItems.length} biten (0/0) kayıt silinecek. Gerekirse Ayarlar > Silinen Malzemeler bölümünden geri getirebilirsiniz. Emin misiniz?`, "Hepsini Sil", "Vazgeç", "danger");
       if (!ok) return;
 
       showProgress("Biten (0/0) kayıtlar siliniyor...", `0 / ${zeroItems.length}`, 5);
@@ -5311,7 +5439,7 @@ for (const it of allItems) { delete localMetaMap[String(it.id)]; photoCache.dele
         updateSettingsCounts();
         applyFiltersAndRender();
         els.settingsModal.classList.add("hidden");
-        showToast(`${dep.ad} deposu kalıcı olarak temizlendi.`);
+        showToast(`${dep.ad} deposu temizlendi.`);
       } catch (err) {
         hideProgress();
         els.clearAllModal.classList.remove("hidden");
@@ -5647,6 +5775,7 @@ updateOfflineCacheStatusUI();
         els.sSupabaseUrl.value = supabaseUrl;
         els.sSupabaseKey.value = supabaseAnonKey;
         applyDepotUI(); updateSettingsCounts(); applyRoleUI();
+        resetTrashView();
         els.settingsModal.classList.remove("hidden");
       });
       els.btnCloseSettings.addEventListener("click", () => els.settingsModal.classList.add("hidden"));
@@ -5657,6 +5786,14 @@ updateOfflineCacheStatusUI();
         showToast(ok ? "SQL panoya kopyalandı." : "Kopyalanamadı.", !ok);
       });
       els.btnDownloadJsonBackup.addEventListener("click", downloadJsonBackup);
+      els.btnShowTrash.addEventListener("click", () => {
+        if (els.trashList.classList.contains("hidden")) loadTrash(); else resetTrashView();
+      });
+      els.btnRestoreAllTrash.addEventListener("click", handleRestoreAll);
+      els.trashList.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-restore-id]");
+        if (btn) handleRestoreOne(null, btn);
+      });
 
       els.btnSaveConnSettings.addEventListener("click", () => {
         if (!isAdmin) return;
