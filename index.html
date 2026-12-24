@@ -310,7 +310,7 @@
     <header class="sticky top-0 z-30 bg-depot-900 dark:bg-slate-900/95 backdrop-blur border-b border-white/10 text-white shadow-md">
       <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
         <button id="btnBackToDepots" type="button" title="Depo seçim ekranına dön"
-          class="w-full md:w-auto flex items-center gap-2.5 min-w-0 text-left hover:opacity-90 transition"
+          class="w-full md:w-auto flex items-center gap-2.5 min-w-0 text-left hover:opacity-90 transition">
           <div id="headerDepotIconWrap" class="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/30 text-sky-300 flex items-center justify-center shrink-0 text-base">
             🚆
           </div>
@@ -1148,7 +1148,34 @@
   <!-- ===================== BİLDİRİM TOAST ALANI ===================== -->
   <div id="toastContainer" class="fixed bottom-4 right-4 left-4 sm:left-auto z-[70] flex flex-col gap-2 sm:max-w-sm pointer-events-none"></div>
 
-  <script>
+<div id="changePasswordModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 shadow-2xl space-y-4">
+    <div class="flex items-center justify-between">
+      <h3 class="text-base font-bold text-slate-900 dark:text-white">Şifre Değiştir</h3>
+      <button id="btnCloseChangePassword" type="button" class="text-xl leading-none text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">×</button>
+    </div>
+    <form id="changePasswordForm" class="space-y-3">
+      <div>
+        <label for="cpCurrentPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Mevcut Şifre</label>
+        <input id="cpCurrentPassword" type="password" required class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm" />
+      </div>
+      <div>
+        <label for="cpNewPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Yeni Şifre (en az 6 karakter)</label>
+        <input id="cpNewPassword" type="password" minlength="6" required class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm" />
+      </div>
+      <div>
+        <label for="cpConfirmPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Yeni Şifre (Tekrar)</label>
+        <input id="cpConfirmPassword" type="password" minlength="6" required class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm" />
+      </div>
+      <p id="cpError" class="hidden text-xs font-semibold text-rose-500"></p>
+      <div class="flex items-center gap-2 pt-1">
+        <button id="btnCancelChangePassword" type="button" class="flex-1 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">İptal</button>
+        <button id="btnSubmitChangePassword" type="submit" class="flex-1 h-10 rounded-xl bg-depot-800 dark:bg-sky-500 text-white dark:text-slate-950 text-xs font-extrabold">Kaydet</button>
+      </div>
+    </form>
+  </div>
+</div>  
+<script>
     "use strict";
 
     const DEFAULT_SUPABASE_URL = "https://hjxfbxzjqbeonmhkgzxi.supabase.co";
@@ -1730,11 +1757,7 @@ function getCachedPhoto(item) {
       return kept.map((e) => (e.hasQty ? `${e.label} (${String(cleanNum(e.qty))})` : e.label)).join(", ");
     }
 
-    function resolveEmail(rawId) {
-      const clean = String(rawId || "").trim().toLowerCase();
-      if (!clean) return "";
-      return clean.includes("@") ? clean : `${clean}@${DEFAULT_EMAIL_DOMAIN}`;
-    }
+    
 
     function shortUserLabel(email) {
       const s = String(email || "").trim();
@@ -1817,6 +1840,7 @@ function getCachedPhoto(item) {
         els.confirmMessage.textContent = message;
         els.btnConfirmOk.textContent = okLabel;
         els.btnConfirmCancel.textContent = cancelLabel;
+        els.btnConfirmCancel.classList.toggle("hidden", !cancelLabel);
 
         const okToneCls = {
           danger: "h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition",
@@ -3182,8 +3206,10 @@ if (els.tasnifFilter) {
       buttons.forEach((btn) => {
         const key = btn.dataset.statusFilter;
         const active = key === statusFilter;
-        const isHidden = key === "uncounted" && !detectedColumns.has("son_sayim_tarihi");
-        const styleMap = {
+        const isHidden = (key === "uncounted" || key === "counted") && !detectedColumns.has("son_sayim_tarihi");
+        const styleMap = {counted: active
+  ? "bg-emerald-700 text-white border-emerald-700"
+  : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/60",
           all: active ? "bg-depot-800 text-white border-depot-800 dark:bg-sky-500 dark:text-slate-950 dark:border-sky-500" : "bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700",
           equal: active ? "bg-emerald-600 text-white border-emerald-600" : "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/60",
           surplus: active ? "bg-amber-400 text-slate-950 border-amber-500" : "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/60",
@@ -3656,6 +3682,8 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       els.btnClearSearch.classList.add("hidden");
       regionFilter = "all";
       statusFilter = "all";
+tasnifFilter = "all";
+if (els.tasnifFilter) els.tasnifFilter.value = "all";
       visibleCount = PAGE_SIZE;
 
       els.depotSelectScreen.classList.add("hidden");
@@ -4340,8 +4368,10 @@ function stepPhotoZoom(delta) {
   }
               els.btnSaveItem.disabled = true;
       els.btnSaveItem.textContent = "Kaydediliyor...";
+      let dbSaved = false;
       try {
         const saved = id ? await patchMaterial(id, payload, rawGuard) : await insertMaterial(payload);
+        dbSaved = true;
         const sid = String(saved.id);
         const existingLocal = localMetaMap[sid] || {};
         if (!detectedColumns.has("isci_adi")) existingLocal.isci_adi = workerVal;
@@ -4387,6 +4417,7 @@ function stepPhotoZoom(delta) {
         closeItemModal();
         showToast(id ? (clearedMachineByConfirm ? `Güncellendi (${dep.takipEtiketi} notu temizlendi).` : "Malzeme güncellendi.") : `${dep.ad} deposuna eklendi.`);
       } catch (err) {
+        if (!dbSaved && newlyUploadedUrls.length > 0) deletePhotoFromStorage(newlyUploadedUrls);
         showToast(err.message || "Kayıt kaydedilemedi.", true);
       } finally {
         els.btnSaveItem.disabled = false;
@@ -4996,8 +5027,14 @@ function stepPhotoZoom(delta) {
         const cTasnif = findCol((h) => h.includes("tasnif") || h.includes("malzeme kodu") || h === "kod", 0);
         const cMakine = findCol((h) => h.includes("makine") || h.includes("makina") || h.includes("lokomotif") || h.includes("loko no") || h.includes("arac no") || h.includes("vagon") || h.includes("bolum") || h.includes("kullanim yeri"));
         const cName = findCol((h) => h.includes("malzeme adi") || h.includes("sistem adi") || h.includes("tanim") || h.includes("isim") || (h.includes("malzeme") && !h.includes("kodu") && !h.includes("grubu") && !h.includes("turu")) || h === "ad" || h === "adi", 1);
-        const cSystem = findCol((h) => h.includes("tahditsiz") || h.includes("sistem"), 2);
-        const cFiziki = findCol((h) => h.includes("fiziki") || h.includes("sayim"), 4);
+        const cSystem = findCol(
+  (h) => h.includes("tahditsiz"),
+  findCol((h) => h.includes("sistem") && !h.includes("adi") && !h.includes("adı") && h !== "sistem", 2)
+);
+        const cFiziki = findCol(
+    (h) => h.includes("fiziki"),
+    findCol((h) => (h.includes("sayim") || h.includes("sayım")) && !h.includes("tarih") && !h.includes("son"), 4)
+  );
         const cUnit = findCol((h) => (h.includes("birim") && !h.includes("bolum")) || h.includes("olcu"));
         const cLoc = findCol((h) => h.includes("depo / raf") || h.includes("depo/raf") || (h.includes("depo") && h.includes("raf")));
         const cRegion = findCol((h) => h.includes("bolge") || (h.includes("depo") && !h.includes("raf")));
@@ -5172,7 +5209,7 @@ function stepPhotoZoom(delta) {
       }
     }
 
-    async function handleClearAllSubmit(e) {
+   async function handleClearAllSubmit(e) {
       e.preventDefault();
       els.clearAllError.classList.add("hidden");
       const dep = getActiveDepot();
@@ -5188,11 +5225,17 @@ function stepPhotoZoom(delta) {
         await signInWithPassword(email, pw);
         els.clearAllModal.classList.add("hidden");
         showProgress(`${dep.ad} temizleniyor...`, "Diğer depolar etkilenmez", 35);
+        const hadItems = allItems.length > 0;
         const filterPart = depoColumnMissing ? "" : `&depo_kodu=eq.${encodeURIComponent(activeDepotCode)}`;
         const resp = await fetch(`${supabaseUrl}/rest/v1/${TABLE_NAME}?id=not.is.null${filterPart}`, {
-          method: "DELETE", headers: buildHeaders(true, false),
+          method: "DELETE",
+          headers: { ...buildHeaders(true, false), Prefer: "return=representation" },
         });
         if (!resp.ok) throw new Error(`Toplu silme başarısız (HTTP ${resp.status})`);
+        const deleted = await resp.json().catch(() => []);
+        if (hadItems && (!Array.isArray(deleted) || deleted.length === 0)) {
+          throw new Error("Yetki (RLS) nedeniyle veritabanından kayıt silinemedi. Hiçbir kayıt temizlenmedi.");
+        }
         for (const it of allItems) { delete localMetaMap[String(it.id)]; photoCache.delete(String(it.id)); }
         serverItems = [];
         allItems = [];
@@ -5205,6 +5248,7 @@ function stepPhotoZoom(delta) {
         showToast(`${dep.ad} deposu kalıcı olarak temizlendi.`);
       } catch (err) {
         hideProgress();
+        els.clearAllModal.classList.remove("hidden");
         els.clearAllError.textContent = err.message || "İşlem başarısız.";
         els.clearAllError.classList.remove("hidden");
       } finally {
@@ -5310,7 +5354,11 @@ function stepPhotoZoom(delta) {
       }
     }
 function resolveEmail(rawInput) {
-  const cleaned = String(rawInput || "").trim().toLowerCase();
+  const cleaned = String(rawInput || "")
+    .trim()
+    .replace(/İ/g, "i")
+    .toLowerCase()
+    .replace(/\u0307/g, "");
   if (!cleaned) return "";
   if (cleaned.includes("@")) return cleaned;
   const ascii = cleaned
@@ -5321,7 +5369,7 @@ function resolveEmail(rawInput) {
     .replace(/ö/g, "o")
     .replace(/ç/g, "c")
     .replace(/\s+/g, "");
-  return `${ascii}@sivasdepo.local`;
+  return `${ascii}@${DEFAULT_EMAIL_DOMAIN}`;
 }
 
 async function updateOwnPassword(currentPassword, newPassword) {
@@ -5344,14 +5392,25 @@ async function updateOwnPassword(currentPassword, newPassword) {
     throw new Error(data.msg || data.message || "Şifre güncellenemedi.");
   }
   if (data && data.email) {
-    saveSession({ ...authSession, user: data }, Boolean(loadStoredSession()));
+    saveSession({ ...authSession, user: data }, sessionStoreType === "local");
   }
 }
-    async function handleLogout(silent = false) {
+   async function handleLogout(silent = false) {
       stopLiveSync();
       saveSession(null, true);
       isAdmin = false; adminTableMissing = false; schemaProbed = false;
       serverItems = []; allItems = []; filteredItems = []; depotStats = {};
+      if (els.confirmModal && !els.confirmModal.classList.contains("hidden")) closeConfirm(false);
+      [
+        "changePasswordModal",
+        "photoZoomModal",
+        "offlineQueueModal",
+        "clearAllModal",
+        "printReportModal",
+        "takipSummaryModal",
+        "historyModal",
+        "dashboardModal",
+      ].forEach((id) => document.getElementById(id)?.classList.add("hidden"));
       els.settingsModal.classList.add("hidden");
       els.itemModal.classList.add("hidden");
       els.depotSelectScreen.classList.add("hidden");
@@ -5362,6 +5421,19 @@ async function updateOwnPassword(currentPassword, newPassword) {
     }
 
     function bindEvents() {
+const cpModal = document.getElementById("changePasswordModal");
+  cpModal?.addEventListener("click", (e) => {
+    if (e.target === cpModal) cpModal.classList.add("hidden");
+  });
+  els.btnPrefetchAllDepots?.addEventListener("click", () => prefetchAllDepotsCache(true));
+
+  els.offlineQueueBody?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-remove-queue-op]");
+    if (btn) removeOfflineOp(btn.dataset.removeQueueOp);
+  });
+
+ 
+
       els.btnLoginTheme.addEventListener("click", toggleTheme);
       els.btnDsTheme.addEventListener("click", toggleTheme);
       els.btnTheme.addEventListener("click", toggleTheme);
@@ -5381,7 +5453,9 @@ if (els.btnForgotPassword) {
       openConfirm(
         "Şifremi Unuttum",
         "Yerel kullanıcı hesaplarında e-posta ile sıfırlama yapılamaz. Şifrenizin sıfırlanması için lütfen Yönetici ile iletişime geçin.",
-        "Tamam"
+        "Tamam",
+        "",
+        "primary"
       );
     });
   }
@@ -5498,6 +5572,7 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
         saveOfflineQueue();
         allItems = applyQueueOverlay(serverItems, activeDepotCode);
         applyFiltersAndRender();
+updateOfflineCacheStatusUI();
         els.offlineQueueModal.classList.add("hidden");
       });
 
@@ -5713,6 +5788,7 @@ if (!els.photoZoomModal.classList.contains("hidden")) {
         if (e.key !== "Escape") return;
         if (!els.confirmModal.classList.contains("hidden")) closeConfirm(false);
         else if (!els.photoZoomModal.classList.contains("hidden")) els.photoZoomModal.classList.add("hidden");
+else if (document.getElementById("changePasswordModal")?.classList.contains("hidden") === false) document.getElementById("changePasswordModal").classList.add("hidden");
         else if (!els.offlineQueueModal.classList.contains("hidden")) els.offlineQueueModal.classList.add("hidden");
         else if (!els.clearAllModal.classList.contains("hidden")) els.clearAllModal.classList.add("hidden");
         else if (!els.printReportModal.classList.contains("hidden")) els.printReportModal.classList.add("hidden");
@@ -5798,32 +5874,6 @@ if (!els.photoZoomModal.classList.contains("hidden")) {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initApp);
     else initApp();
   </script>
-<div id="changePasswordModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-  <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 shadow-2xl space-y-4">
-    <div class="flex items-center justify-between">
-      <h3 class="text-base font-bold text-slate-900 dark:text-white">Şifre Değiştir</h3>
-      <button id="btnCloseChangePassword" type="button" class="text-xl leading-none text-slate-400 hover:text-slate-200">×</button>
-    </div>
-    <form id="changePasswordForm" class="space-y-3">
-      <div>
-        <label for="cpCurrentPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Mevcut Şifre</label>
-        <input id="cpCurrentPassword" type="password" required class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm" />
-      </div>
-      <div>
-        <label for="cpNewPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Yeni Şifre (en az 6 karakter)</label>
-        <input id="cpNewPassword" type="password" minlength="6" required class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm" />
-      </div>
-      <div>
-        <label for="cpConfirmPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Yeni Şifre (Tekrar)</label>
-        <input id="cpConfirmPassword" type="password" minlength="6" required class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm" />
-      </div>
-      <p id="cpError" class="hidden text-xs font-semibold text-rose-500"></p>
-      <div class="flex items-center gap-2 pt-1">
-        <button id="btnCancelChangePassword" type="button" class="flex-1 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">İptal</button>
-        <button id="btnSubmitChangePassword" type="submit" class="flex-1 h-10 rounded-xl bg-depot-800 dark:bg-sky-500 text-white dark:text-slate-950 text-xs font-extrabold">Kaydet</button>
-      </div>
-    </form>
-  </div>
-</div>
+
 </body>
 </html>
