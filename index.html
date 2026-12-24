@@ -17,8 +17,9 @@
   <meta property="og:site_name" content="Sivas Depo Mobil" />
   <meta property="og:title" content="Sivas Depo Mobil" />
   <meta property="og:description" content="051F Loko Ambar, 001F Vagon Ambar ve Sat4 Temizlik Ambar — Mobil Depo ve Sayım Uygulaması." />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1930'/%3E%3Cpath d='M32 14L50 23.5V40.5L32 50L14 40.5V23.5L32 14Z' fill='none' stroke='%2338bdf8' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M14 23.5L32 33L50 23.5M32 33V50' fill='none' stroke='%23e0f2fe' stroke-width='3.5' stroke-linejoin='round'/%3E%3C/svg%3E" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1930'/%3E%3Cpath d='M32 14L50 23.5V40.5L32 50L14 40.5V23.5L32 14Z' fill='none' stroke='%2338bdf8' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M14 23.5L32 33L50 23.5M32 33V50' fill='none' stroke='%23e0f2fe' stroke-width='3.5' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="icon" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <meta property="og:image" content="https://sivasdepo.github.io/sivas-depo/og-image.png" />
   <title>Sivas Depo Mobil</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -836,6 +837,7 @@
           <option value="sayim_dogrulama">Sayım Doğrulandı</option>
           <option value="silme">Silme</option>
           <option value="geri_al">Geri Al</option>
+<option value="takip_temizle">Takip Temizlendi</option>
         </select>
         <button id="btnExportHistoryExcel" type="button"
           class="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shrink-0">
@@ -1401,6 +1403,8 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
 let modalPhotos = [];
 let modalOriginalPhotoUrls = [];
 let modalPhotosDirty = false;
+let photosLocked = false;
+let modalGuard = null;
 let zoomPhotos = [];
 let zoomIndex = 0;
     let confirmedModalQty = null;
@@ -2315,7 +2319,7 @@ function getCachedPhoto(item) {
             let applied = false;
             for (let attempt = 0; attempt < 2; attempt++) {
               const filterPart = depoColumnMissing ? "" : `&depo_kodu=eq.${encodeURIComponent(op.depo_kodu)}`;
-              const selCols = "id,sistem_sayisi,fiziki_sayisi" + (detectedColumns.has("makine_no") ? ",makine_no" : "");
+              const selCols = "id,sistem_sayisi,fiziki_sayisi" + (detectedColumns.has("makine_no") ? ",makine_no" : "") + (detectedColumns.has("son_sayim_tarihi") ? ",son_sayim_tarihi" : "");
               const getResp = await fetchWithTimeout(
                 `${supabaseUrl}/rest/v1/${TABLE_NAME}?select=${selCols}&id=eq.${encodeURIComponent(op.id)}${filterPart}`,
                 { headers: buildHeaders(false) },
@@ -2327,6 +2331,12 @@ function getCachedPhoto(item) {
                 throw new Error("Kayıt sunucuda bulunamadı (silinmiş olabilir).");
               }
               const cur = rows[0];
+// Bu işlem sunucuya daha önce yazılmışsa tekrar uygulama
+if (op.type === "fiziki_delta" && cur.son_sayim_tarihi && Date.parse(cur.son_sayim_tarihi) === Date.parse(op.createdAt)) {
+await logMovement({ depo_kodu: op.depo_kodu, malzeme_id: op.id, tasnif_no: op.tasnif_no, sistem_adi: op.sistem_adi, islem_turu: cleanNum(op.delta) < 0 ? "inline_eksi" : "inline_arti", yeni_fiziki: cleanNum(cur.fiziki_sayisi), fark_fiziki: cleanNum(op.delta), not_aciklama: "Gecikmeli bağlantıda kaydedildi" });
+applied = true;
+break;
+}
               const nowIso = op.createdAt || new Date().toISOString();
               const patch = {};
               if (detectedColumns.has("son_sayim_tarihi")) patch.son_sayim_tarihi = nowIso;
@@ -2919,7 +2929,7 @@ function getCachedPhoto(item) {
       const updated = await resp.json().catch(() => []);
       if (!Array.isArray(updated) || updated.length === 0) {
         throw new Error(expected
-          ? "Kaydedilmedi: bu malzemenin sayısı başka bir cihazda değişmiş olabilir. Güncel sayıyı kontrol edip tekrar deneyin."
+          ? "Kaydedilmedi: bu malzemenin sayısı başka bir cihazda değişmiş olabilir. Pencereyi kapatıp güncel sayıyı kontrol edin."
           : "Kayıt güncellenemedi (RLS yetkisini kontrol edin).");
       }
       return updated[0];
@@ -3879,7 +3889,13 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
           isOfflineMode = true;
           item.fiziki_sayisi = prevVal;
           item.makine_no = prevMachine;
-          const opEntry = enqueueOfflineOp({
+if (isUndo) {
+showToast("Bağlantı koptu: geri alma doğrulanamadı, sayıyı kontrol edin.", true);
+loadMaterials(false, true);
+return;
+}
+const opEntry = enqueueOfflineOp({
+createdAt: nowIso,
             type: "fiziki_delta",
             depo_kodu: activeDepotCode,
             id: item.id,
@@ -3921,7 +3937,14 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
       }
 
       const oldVal = cleanNum(item.fiziki_sayisi);
-      if (toNum(newVal) < 0) showToast("Fiziki sayı 0'ın altına düşemez.");
+const stale = () => {
+const f = allItems.find((x) => String(x.id) === String(idStr));
+if (f && cleanNum(f.fiziki_sayisi) === oldVal) return false;
+showToast("Kaydedilmedi: sayı bu sırada değişti. Tekrar deneyin.", true);
+applyFiltersAndRender();
+return true;
+};
+if (toNum(newVal) < 0) showToast("Fiziki sayı 0'ın altına düşemez.");
       const parsed = Math.max(0, cleanNum(newVal));
       if (Math.abs(parsed - oldVal) < 1e-9) {
         if (inputEl) inputEl.value = oldVal;
@@ -3946,7 +3969,7 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
         );
         if (!res.ok) { if (inputEl) inputEl.value = oldVal; return; }
         const nextMachine = res.machineNo ? mergeMachineNo(item.makine_no, res.machineNo, Math.abs(diff)) : null;
-        await applyInlineFizikiImmediate(idStr, parsed, nextMachine, res.machineNo ? { mode: "merge", input: res.machineNo, qty: Math.abs(diff) } : null);
+        if (!stale()) await applyInlineFizikiImmediate(idStr, parsed, nextMachine, res.machineNo ? { mode: "merge", input: res.machineNo, qty: Math.abs(diff) } : null);
         return;
       }
 
@@ -3967,7 +3990,7 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
           { askClearMachine: true, existingMachine, defaultClearMachine: defaultClear, clearLabel }
         );
         if (!res.ok) { if (inputEl) inputEl.value = oldVal; return; }
-        await applyInlineFizikiImmediate(idStr, parsed, res.clearMachine ? "" : null, res.clearMachine ? { mode: "clear" } : null);
+        if (!stale()) await applyInlineFizikiImmediate(idStr, parsed, res.clearMachine ? "" : null, res.clearMachine ? { mode: "clear" } : null);
         return;
       }
 
@@ -3977,7 +4000,7 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
         "Evet", "Hayır", "primary"
       );
       if (!ok) { if (inputEl) inputEl.value = oldVal; return; }
-      await applyInlineFizikiImmediate(idStr, parsed, null, null);
+      if (!stale()) await applyInlineFizikiImmediate(idStr, parsed, null, null);
     }
 
     function updateModalDiffPreview() {
@@ -4020,8 +4043,10 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
       modalPhotos = [];
   modalOriginalPhotoUrls = [];
   modalPhotosDirty = false;
-  renderModalPhotoPreviews();
-      confirmedModalQty = null;
+photosLocked = false;
+modalGuard = item ? { fiziki_sayisi: item.fiziki_sayisi, sistem_sayisi: item.sistem_sayisi } : null;
+renderModalPhotoPreviews();
+confirmedModalQty = null;
       duplicateCandidate = null;
       els.fDuplicateWarn.classList.add("hidden");
       els.fPhotoInput.value = "";
@@ -4060,17 +4085,20 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
       modalOriginalPhotoUrls = [];
       renderModalPhotoPreviews();
       if (item.foto_var) {
-        fetchSinglePhoto(String(item.id)).then((data) => {
-          if (data && els.fItemId.value === String(item.id) && !modalPhotosDirty) {
-            const fetchedList = parsePhotoList(data);
-            modalPhotos = [...fetchedList];
-            modalOriginalPhotoUrls = [...fetchedList];
-            renderModalPhotoPreviews();
-          }
-        });
-      }
-    }
-        els.quickIssueWrap.classList.remove("hidden");
+photosLocked = true;
+renderModalPhotoPreviews();
+const pid = String(item.id);
+fetchSinglePhoto(pid).then((data) => {
+if (els.fItemId.value !== pid) return;
+if (!photoCache.has(pid)) { showToast("Eski fotoğraflar yüklenemedi. Fotoğraf eklemek için pencereyi kapatıp tekrar açın.", true); return; }
+photosLocked = false;
+modalPhotos = parsePhotoList(data);
+modalOriginalPhotoUrls = [...modalPhotos];
+renderModalPhotoPreviews();
+});
+}
+}
+els.quickIssueWrap.classList.remove("hidden");
         els.quickIssueQty.value = "1";
         els.btnDeleteItem.classList.toggle("hidden", !isAdmin);
       } else {
@@ -4108,7 +4136,7 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
     }
 function renderModalPhotoPreviews() {
   if (els.fPhotoCountLabel) els.fPhotoCountLabel.textContent = `${modalPhotos.length} / ${MAX_PHOTOS}`;
-  const full = modalPhotos.length >= MAX_PHOTOS;
+  const full = photosLocked || modalPhotos.length >= MAX_PHOTOS;
   if (els.fPhotoInput) els.fPhotoInput.disabled = full;
   if (els.fPhotoAddLabel) {
     els.fPhotoAddLabel.classList.toggle("opacity-50", full);
@@ -4266,7 +4294,7 @@ function stepPhotoZoom(delta) {
       if (id) {
         const existing = allItems.find((x) => String(x.id) === id);
         if (existing) {
-          rawGuard = { fiziki_sayisi: existing.fiziki_sayisi, sistem_sayisi: existing.sistem_sayisi };
+          rawGuard = modalGuard;
           prevSys = cleanNum(existing.sistem_sayisi);
           prevFiz = cleanNum(existing.fiziki_sayisi);
           const sChanged = Math.abs(sysQty - prevSys) >= 1e-9;
@@ -4419,6 +4447,7 @@ function stepPhotoZoom(delta) {
       } catch (err) {
         if (!dbSaved && newlyUploadedUrls.length > 0) deletePhotoFromStorage(newlyUploadedUrls);
         showToast(err.message || "Kayıt kaydedilemedi.", true);
+if (id) loadMaterials(false, true);
       } finally {
         els.btnSaveItem.disabled = false;
         els.btnSaveItem.textContent = "Kaydet";
@@ -4559,20 +4588,21 @@ function stepPhotoZoom(delta) {
       const grp = takipGroupsCache.find((g) => g.key === groupKey);
       if (!grp || grp.rows.length === 0) return;
       const dep = getActiveDepot();
-      const ok = await openConfirm(
-        `${dep.takipEtiketi} Grubunu Temizle`,
+      if (!navigator.onLine) { showToast("Temizlemek için internet gerekli.", true); return; }
+const ok = await openConfirm(
+`${dep.takipEtiketi} Grubunu Temizle`,
         `'${groupLabel}' notu ${grp.rows.length} malzemeden temizlenecek (sayılar değişmez). SAP/KKY düşümünü yaptıysanız onaylayın.`,
         "Temizle", "Vazgeç", "primary"
       );
       if (!ok) return;
 
       showProgress("Takip notları temizleniyor...", `0 / ${grp.rows.length}`, 10);
-      let done = 0;
-      for (const r of grp.rows) {
+      let done = 0, failed = 0;
+for (const r of grp.rows) {
         const nextStr = removeMachineEntry(r.item.makine_no, groupKey);
         try {
           if (detectedColumns.has("makine_no")) {
-            await patchMaterial(r.item.id, { makine_no: nextStr });
+            await patchMaterial(r.item.id, { makine_no: nextStr }, { makine_no: r.item.makine_no ?? null });
           } else {
             const loc = localMetaMap[String(r.item.id)] || {};
             loc.makine_no = nextStr;
@@ -4589,8 +4619,8 @@ function stepPhotoZoom(delta) {
             takip_no: groupLabel,
             not_aciklama: `${groupLabel} düşümü tamamlandı / temizlendi`,
           });
-        } catch {}
-        done++;
+        } catch { failed++; }
+done++;
         showProgress("Takip notları temizleniyor...", `${done} / ${grp.rows.length}`, (done / grp.rows.length) * 100);
       }
       saveLocalMeta();
@@ -4599,7 +4629,8 @@ function stepPhotoZoom(delta) {
       updateSettingsCounts();
       applyFiltersAndRender();
       renderTakipSummary();
-      showToast(`'${groupLabel}' grubu temizlendi.`);
+      if (failed) { showToast(`${failed} kalem temizlenemedi. Listeyi kontrol edip tekrar deneyin.`, true); await loadMaterials(false, true); renderTakipSummary(); }
+else showToast(`'${groupLabel}' grubu temizlendi.`);
     }
 
     async function exportTakipExcel() {
@@ -4661,33 +4692,37 @@ function stepPhotoZoom(delta) {
     // ---- HAREKET GEÇMİŞİ (AUDIT LOG) ----
     async function openHistoryModal() {
       els.historyModal.classList.remove("hidden");
-      if (!hasMovementsTable) {
+historyCache = [];
+if (!hasMovementsTable) {
         els.historyBody.innerHTML = `<div class="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 p-4 text-amber-900 dark:text-amber-200 leading-relaxed"><strong>Kurulum Gerekli:</strong> Hareket geçmişi tablosu (<code>stok_hareketleri</code>) henüz oluşturulmamış. <strong>supabase_tum_kurulum_sql.txt</strong> dosyasını Supabase SQL Editor'de çalıştırdıktan sonra tüm işlemler otomatik kaydedilecektir.</div>`;
         return;
       }
       els.historyBody.innerHTML = `<div class="py-10 text-center text-slate-500">Geçmiş yükleniyor...</div>`;
       try {
         const depEnc = encodeURIComponent(activeDepotCode);
-        const resp = await fetch(`${supabaseUrl}/rest/v1/${MOVEMENTS_TABLE}?select=*&depo_kodu=eq.${depEnc}&order=created_at.desc&limit=200`, {
+        const resp = await fetch(`${supabaseUrl}/rest/v1/${MOVEMENTS_TABLE}?select=*&depo_kodu=eq.${depEnc}&order=created_at.desc&limit=1000`, {
           headers: buildHeaders(false),
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        historyCache = await resp.json();
-        renderHistoryList();
+        const data = await resp.json();
+if (depEnc !== encodeURIComponent(activeDepotCode)) return;
+historyCache = data;
+renderHistoryList();
       } catch (err) {
         els.historyBody.innerHTML = `<div class="py-10 text-center text-rose-600">Geçmiş alınamadı: ${escapeHtml(err.message)}</div>`;
       }
     }
 
-    function renderHistoryList() {
-      const q = normTr(els.historySearchInput.value);
-      const tFilter = els.historyTypeFilter.value;
-      const list = historyCache.filter((m) => {
-        if (tFilter !== "all" && m.islem_turu !== tFilter) return false;
-        if (!q) return true;
-        return normTr(`${m.tasnif_no} ${m.sistem_adi} ${m.yapan_email} ${m.takip_no} ${m.not_aciklama}`).includes(q);
-      });
-      if (list.length === 0) {
+    function filteredHistory() {
+const q = normTr(els.historySearchInput.value);
+const tFilter = els.historyTypeFilter.value;
+return historyCache.filter((m) => (tFilter === "all" || m.islem_turu === tFilter) &&
+(!q || normTr(`${m.tasnif_no} ${m.sistem_adi} ${m.yapan_email} ${m.takip_no} ${m.not_aciklama}`).includes(q)));
+}
+
+function renderHistoryList() {
+const list = filteredHistory();
+if (list.length === 0) {
         els.historyBody.innerHTML = `<div class="py-10 text-center text-slate-500">Gösterilecek hareket kaydı yok.</div>`;
         return;
       }
@@ -4721,7 +4756,8 @@ function stepPhotoZoom(delta) {
     }
 
     async function exportHistoryExcel() {
-      if (historyCache.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); return; }
+      const list = filteredHistory();
+if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); return; }
       if (typeof window.ExcelJS === "undefined") { showToast("ExcelJS yüklenmedi.", true); return; }
       const wb = new window.ExcelJS.Workbook();
       const ws = wb.addWorksheet("Hareket Geçmişi");
@@ -4737,7 +4773,7 @@ function stepPhotoZoom(delta) {
         { header: "Takip No", key: "tk", width: 22 },
         { header: "Not", key: "nt", width: 26 },
       ];
-      for (const m of historyCache) {
+      for (const m of list) {
         ws.addRow({
           t: formatDateTimeTr(m.created_at),
           u: shortUserLabel(m.yapan_email),
@@ -4999,7 +5035,14 @@ function stepPhotoZoom(delta) {
     }
 
     // ---- EXCEL İÇE & DIŞA AKTARIM ----
-    async function handleExcelImportFile(file) {
+    function excelDate(v) {
+if (typeof v === "number") return new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10);
+const t = String(v).trim(), m = t.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+return /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : "";
+}
+
+async function handleExcelImportFile(file) {
       if (!isAdmin || !file) return;
       const dep = getActiveDepot();
       if (depoColumnMissing && activeDepotCode !== "loko") {
@@ -5026,7 +5069,7 @@ function stepPhotoZoom(delta) {
 
         const cTasnif = findCol((h) => h.includes("tasnif") || h.includes("malzeme kodu") || h === "kod", 0);
         const cMakine = findCol((h) => h.includes("makine") || h.includes("makina") || h.includes("lokomotif") || h.includes("loko no") || h.includes("arac no") || h.includes("vagon") || h.includes("bolum") || h.includes("kullanim yeri"));
-        const cName = findCol((h) => h.includes("malzeme adi") || h.includes("sistem adi") || h.includes("tanim") || h.includes("isim") || (h.includes("malzeme") && !h.includes("kodu") && !h.includes("grubu") && !h.includes("turu")) || h === "ad" || h === "adi", 1);
+        const cName = findCol((h) => !h.includes("tasnif") && !h.includes("not") && (h.includes("malzeme adi") || h.includes("sistem adi") || h.includes("tanim") || h.includes("isim") || (h.includes("malzeme") && !h.includes("kodu") && !h.includes("grubu") && !h.includes("turu")) || h === "ad" || h === "adi"), 1);
         const cSystem = findCol(
   (h) => h.includes("tahditsiz"),
   findCol((h) => h.includes("sistem") && !h.includes("adi") && !h.includes("adı") && h !== "sistem", 2)
@@ -5037,11 +5080,13 @@ function stepPhotoZoom(delta) {
   );
         const cUnit = findCol((h) => (h.includes("birim") && !h.includes("bolum")) || h.includes("olcu"));
         const cLoc = findCol((h) => h.includes("depo / raf") || h.includes("depo/raf") || (h.includes("depo") && h.includes("raf")));
-        const cRegion = findCol((h) => h.includes("bolge") || (h.includes("depo") && !h.includes("raf")));
+        const cRegion = findCol((h) => h.includes("bolge") || (h.includes("depo") && !h.includes("raf") && !h.includes("kod")));
         const cShelf = findCol((h) => h.includes("raf") && !h.includes("depo"));
         const cNote = findCol((h) => h.includes("not") || h.includes("aciklama"));
         const cWorker = findCol((h) => h.includes("isci") || h.includes("usta") || h.includes("saha"));
-        const cMin = findCol((h) => h.includes("min stok") || h.includes("kritik") || h.includes("asgari"));
+        const cAdres = findCol((h) => h.includes("adres"));
+const cSkt = findCol((h) => h === "skt" || h.includes("son kullanma"));
+const cMin = findCol((h) => h.includes("min stok") || h.includes("kritik") || h.includes("asgari"));
 
         const byPair = new Map(), byTasnif = new Map();
         for (const it of allItems) {
@@ -5052,7 +5097,8 @@ function stepPhotoZoom(delta) {
           byTasnif.get(tk).push(it);
         }
 
-        const updates = [], inserts = [];
+        const updates = [], inserts = [], used = new Set();
+const regions = getAllRegions().sort((a, b) => b.length - a.length);
         for (let r = headerIdx + 1; r < rows.length; r++) {
           const row = rows[r];
           const tasnif = String(row[cTasnif] ?? "").trim();
@@ -5060,41 +5106,36 @@ function stepPhotoZoom(delta) {
           if (!tasnif && !name) continue;
           if (["toplam", "genel toplam", "ara toplam"].includes(normTr(tasnif))) continue;
 
-          const record = {
-            tasnif_no: tasnif || name,
-            sistem_adi: name || tasnif,
-            sistem_sayisi: Math.max(0, cleanNum(row[cSystem])),
-            fiziki_sayisi: Math.max(0, cleanNum(row[cFiziki])),
-          };
-          if (cUnit >= 0 && detectedColumns.has("birim")) record.birim = String(row[cUnit] ?? "").trim().toUpperCase();
-          if (cNote >= 0) record.not_aciklama = String(row[cNote] ?? "").trim();
-          if (cMakine >= 0 && detectedColumns.has("makine_no")) record.makine_no = String(row[cMakine] ?? "").trim();
-          if (cWorker >= 0 && detectedColumns.has("isci_adi")) record.isci_adi = String(row[cWorker] ?? "").trim();
-          if (cMin >= 0 && detectedColumns.has("min_stok")) record.min_stok = Math.max(0, cleanNum(row[cMin]));
-          if (cLoc >= 0) {
-            const locStr = String(row[cLoc] ?? "").trim();
-            if (locStr) {
-              const parts = locStr.split("/").map((p) => p.trim());
-              record.depo_bolgesi = parts[0] || "";
-              record.raf_adresi = parts.slice(1).join(" / ") || "";
-            }
-          } else {
-            if (cRegion >= 0) record.depo_bolgesi = String(row[cRegion] ?? "").trim();
-            if (cShelf >= 0) record.raf_adresi = String(row[cShelf] ?? "").trim();
-          }
+          const cell = (c) => (c >= 0 ? String(row[c] ?? "").trim() : "");
+const record = {};
+const text = (c, key, col) => { if (cell(c) && (!col || detectedColumns.has(col))) record[key] = cell(c); };
+if (tasnif) record.tasnif_no = tasnif;
+if (name) record.sistem_adi = name;
+if (cell(cSystem)) record.sistem_sayisi = Math.max(0, cleanNum(row[cSystem]));
+if (cell(cFiziki)) record.fiziki_sayisi = Math.max(0, cleanNum(row[cFiziki]));
+text(cNote, "not_aciklama"); text(cMakine, "makine_no", "makine_no"); text(cWorker, "isci_adi", "isci_adi"); text(cUnit, "birim", "birim");
+if (record.birim) record.birim = record.birim.toUpperCase();
+if (cell(cMin) && detectedColumns.has("min_stok")) record.min_stok = Math.max(0, cleanNum(row[cMin]));
+if (cell(cSkt) && detectedColumns.has("skt_tarihi")) { const d = excelDate(row[cSkt]); if (d) record.skt_tarihi = d; }
+const adr = cell(cLoc) || cell(cAdres);
+if (adr) {
+const n = normTr(adr);
+const reg = regions.find((r) => n === normTr(r) || [" ", "/", "-"].some((x) => n.startsWith(normTr(r) + x)));
+const parts = adr.split("/").map((p) => p.trim());
+let raf = adr;
+if (reg) { record.depo_bolgesi = reg; raf = adr.slice(reg.length).replace(/^[\s\/\-]+/, ""); }
+else if (parts.length > 1) { record.depo_bolgesi = parts[0]; raf = parts.slice(1).join(" / "); }
+if (raf) record.raf_adresi = raf;
+} else { text(cRegion, "depo_bolgesi"); text(cShelf, "raf_adresi"); }
+const tk = normTr(tasnif), nk = normTr(name);
+const all = byTasnif.get(tk) || [], free = all.filter((x) => !used.has(x.id));
+const matched = free.find((x) => String(x.sistem_adi || "").trim() === name) || free.find((x) => normTr(x.sistem_adi) === nk) || (all.length === 1 ? free[0] : undefined);
+if (matched) { used.add(matched.id); updates.push({ id: matched.id, patch: record }); }
+else inserts.push({ sistem_sayisi: 0, fiziki_sayisi: 0, ...record, tasnif_no: tasnif || name, sistem_adi: name || tasnif });
+}
 
-          const tk = normTr(tasnif), nk = normTr(name);
-          let matched = byPair.get(`${tk}||${nk}`);
-          if (!matched) {
-            const cands = byTasnif.get(tk) || [];
-            if (cands.length === 1) matched = cands[0];
-          }
-          if (matched) updates.push({ id: matched.id, patch: record });
-          else inserts.push(record);
-        }
-
-        if (updates.length === 0 && inserts.length === 0) { showToast("Geçerli satır bulunamadı.", true); return; }
-        const ok = await openConfirm(`${dep.ad} — Excel İçe Aktarım`, `${updates.length} mevcut güncellenecek, ${inserts.length} yeni eklenecek. Emin misiniz?`, "Aktar", "Vazgeç", "primary");
+if (updates.length === 0 && inserts.length === 0) { showToast("Geçerli satır bulunamadı.", true); return; }
+        const ok = await openConfirm(`${dep.ad} — Excel İçe Aktarım`, `${updates.length} mevcut güncellenecek, ${inserts.length} yeni eklenecek. Excel'de DOLU olan hücreler (fiziki sayı dahil) sitedekinin yerine yazılacak. Emin misiniz?`, "Aktar", "Vazgeç", "primary");
         if (!ok) return;
 
         const total = updates.length + inserts.length;
