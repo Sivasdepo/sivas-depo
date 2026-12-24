@@ -1083,8 +1083,12 @@
           </div>
           <div class="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <button id="btnDownloadJsonBackup" type="button"
+              <button id="btnDownloadXlsxBackup" type="button"
                 class="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+                📊 3 Depo Tam Yedek İndir (Excel)
+              </button>
+              <button id="btnDownloadJsonBackup" type="button"
+                class="h-10 px-4 rounded-xl border border-emerald-600 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition">
                 💾 3 Depo Tam Yedek İndir (.json)
               </button>
               <label class="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
@@ -1092,7 +1096,7 @@
                 <span>Fotoğrafları dahil et</span>
               </label>
             </div>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Haftada bir indirip güvenli bir klasörde saklamanız önerilir (ücretsiz Supabase otomatik günlük yedek almaz).</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Haftada bir indirip güvenli bir klasörde saklamanız önerilir (ücretsiz Supabase otomatik günlük yedek almaz). Excel dosyası okumak için, .json dosyası sistemi geri kurmak içindir.</p>
           </div>
           <div class="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1559,7 +1563,7 @@ let zoomIndex = 0;
         "sServerUrl", "sRecordCount", "sSchemaStatus", "sAdminNotice", "sNonAdminBox",
         "offlineCacheStatusBox", "offlineCacheStatusText", "btnPrefetchAllDepots",
         "sqlSetupDetails", "sqlSetupCode", "btnCopySql", "adminToolsBox", "adminToolsDepotName",
-        "excelFileInput", "btnClearAllTrigger", "btnDownloadJsonBackup", "chkBackupIncludePhotos",
+        "excelFileInput", "btnClearAllTrigger", "btnDownloadJsonBackup", "btnDownloadXlsxBackup", "chkBackupIncludePhotos",
         "btnShowTrash", "btnRestoreAllTrash", "trashList",
         "btnScan", "scanModal", "btnCloseScan", "scanVideo", "scanStatus", "btnScanTorch",
         "barcodeModal", "barcodePos", "btnCloseBarcode", "barcodeTasnif", "barcodeBox", "barcodeName", "barcodeLoc", "btnBarcodePrev", "btnBarcodeNext",
@@ -5709,57 +5713,220 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       `;
     }
 
-    // ---- TEK TIK JSON TAM YEDEK (3 DEPO) ----
+    // ---- TAM YEDEK (3 DEPO) ----
+    async function fetchBackupTable(table, order) {
+      const rows = [];
+      let offset = 0;
+      while (true) {
+        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${table}?select=*&order=${order}&limit=1000&offset=${offset}`, {
+          headers: buildHeaders(false),
+        }, 30000);
+        if (!resp.ok) throw new Error(`Yedek okunamadı: ${table} (HTTP ${resp.status})`);
+        const batch = await resp.json();
+        if (!batch.length) break;
+        rows.push(...batch);
+        if (batch.length < 1000) break;
+        offset += 1000;
+      }
+      return rows;
+    }
+
+    function blobToDataUrl(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function getItemPhotos(it) {
+      return parsePhotoList(it.foto_data || it.foto_url);
+    }
+
+    async function collectBackupData(includePhotos) {
+      if (!(await ensureValidSession())) throw new Error("Oturum süresi doldu, lütfen yeniden giriş yapın.");
+      showProgress("Yedek hazırlanıyor...", "Malzemeler okunuyor...", 20);
+      const items = await fetchBackupTable(TABLE_NAME, "id.asc");
+      showProgress("Yedek hazırlanıyor...", `${items.length} malzeme okundu, hareket geçmişi ekleniyor...`, 50);
+      const movements = hasMovementsTable ? await fetchBackupTable(MOVEMENTS_TABLE, "created_at.desc,id.desc") : [];
+      const trash = await fetchBackupTable("silinen_malzemeler", "silinme_zamani.desc,id.desc");
+
+      const photos = [];
+      let failedPhotos = 0;
+      if (includePhotos) {
+        for (const it of items) {
+          for (const url of getItemPhotos(it)) {
+            showProgress("Yedek hazırlanıyor...", `${photos.length + 1}. fotoğraf indiriliyor...`, 70);
+            const photo = { id: it.id, depo_kodu: it.depo_kodu, tasnif_no: it.tasnif_no, sistem_adi: it.sistem_adi, url, veri: "" };
+            try {
+              if (url.startsWith("data:")) {
+                photo.veri = url;
+                photo.url = "";
+              } else {
+                const resp = await fetchWithTimeout(url, { cache: "reload" }, 30000);
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                photo.veri = await blobToDataUrl(await resp.blob());
+              }
+            } catch { failedPhotos++; }
+            photos.push(photo);
+          }
+        }
+      }
+      return { items, movements, trash, photos, failedPhotos };
+    }
+
+    function saveBlob(blob, fileName) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function showBackupResult(data) {
+      const counts = `${data.items.length} malzeme, ${data.movements.length} hareket, ${data.trash.length} silinen`;
+      if (data.failedPhotos) showToast(`Yedek indirildi ama ${data.failedPhotos} fotoğraf alınamadı. Tekrar deneyin.`, true);
+      else showToast(`Tam yedek indirildi (${counts}).`);
+    }
+
     async function downloadJsonBackup() {
       if (!isAdmin) return;
       const includePhotos = Boolean(els.chkBackupIncludePhotos.checked);
-      showProgress("3 Depo tam yedeği hazırlanıyor...", "Veriler toplanıyor...", 15);
       try {
-        const selCols = includePhotos ? "*" : getListSelectColumns();
-        const items = [];
-        let offset = 0;
-        while (true) {
-          const resp = await fetch(`${supabaseUrl}/rest/v1/${TABLE_NAME}?select=${encodeURIComponent(selCols)}&order=id.asc&limit=1000&offset=${offset}`, {
-            headers: buildHeaders(false),
-          });
-          if (!resp.ok) throw new Error(`Malzemeler okunamadı (HTTP ${resp.status})`);
-          const batch = await resp.json();
-          if (!batch.length) break;
-          items.push(...batch);
-          if (batch.length < 1000) break;
-          offset += 1000;
-          showProgress("3 Depo tam yedeği hazırlanıyor...", `${items.length} malzeme okundu`, 45);
-        }
-
-        let movements = [];
-        if (hasMovementsTable) {
-          showProgress("3 Depo tam yedeği hazırlanıyor...", "Hareket geçmişi ekleniyor...", 75);
-          const mr = await fetch(`${supabaseUrl}/rest/v1/${MOVEMENTS_TABLE}?select=*&order=created_at.desc&limit=2000`, {
-            headers: buildHeaders(false),
-          });
-          if (mr.ok) movements = await mr.json();
-        }
-
+        const data = await collectBackupData(includePhotos);
         const backup = {
           yedek_tarihi: new Date().toISOString(),
           uygulama: "Sivas Depo Mobil v2.0",
           fotograflar_dahil: includePhotos,
           depolar: depots,
-          malzemeler_sayisi: items.length,
-          malzemeler: items,
-          son_hareketler: movements,
+          malzemeler_sayisi: data.items.length,
+          malzemeler: data.items,
+          son_hareketler: data.movements,
+          silinen_malzemeler: data.trash,
+          fotograf_dosyalari: data.photos,
         };
         const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `sivas_depo_tam_yedek_${new Date().toISOString().slice(0, 10)}${includePhotos ? "_fotolu" : ""}.json`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        saveBlob(blob, `sivas_depo_tam_yedek_${new Date().toISOString().slice(0, 10)}${includePhotos ? "_fotolu" : ""}.json`);
         hideProgress();
-        showToast(`Tam yedek indirildi (${items.length} kayıt).`);
+        showBackupResult(data);
+      } catch (err) {
+        hideProgress();
+        showToast(err.message || "Yedek indirilemedi.", true);
+      }
+    }
+
+    function addBackupSheet(wb, name, cols, rows) {
+      const ws = wb.addWorksheet(name.replace(/[\\\/?*\[\]:]/g, " ").slice(0, 31), { views: [{ state: "frozen", ySplit: 1 }] });
+      ws.columns = cols.map(([header, width], i) => ({ header, key: `c${i}`, width }));
+      rows.forEach((r) => ws.addRow(r));
+      ws.getRow(1).font = { bold: true };
+      ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFC0C0C0" } };
+      ws.autoFilter = { from: "A1", to: `${ws.getColumn(cols.length).letter}${rows.length + 1}` };
+      return ws;
+    }
+
+    function measureImage(dataUrl) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+        img.onerror = () => resolve(null);
+        img.src = dataUrl;
+      });
+    }
+
+    async function addPhotoSheet(wb, photos, depotName) {
+      const ws = addBackupSheet(wb, "Fotoğraflar",
+        [["Depo", 18], ["Tasnif No", 22], ["Malzeme adı", 45], ["Bağlantı", 50], ["Fotoğraf", 34]],
+        photos.map((p) => [depotName(p.depo_kodu), p.tasnif_no || "", p.sistem_adi || "", p.url || "", p.veri ? "" : "Alınamadı"]));
+      for (let i = 0; i < photos.length; i++) {
+        const m = /^data:image\/(jpeg|png|gif)/.exec(photos[i].veri);
+        if (!m) continue;
+        const size = await measureImage(photos[i].veri);
+        if (!size || !size.width || !size.height) continue;
+        const scale = Math.min(220 / size.width, 180 / size.height);
+        const imageId = wb.addImage({ base64: photos[i].veri, extension: m[1] });
+        ws.addImage(imageId, {
+          tl: { col: 4.05, row: i + 1.05 },
+          ext: { width: Math.round(size.width * scale), height: Math.round(size.height * scale) },
+        });
+        ws.getRow(i + 2).height = 140;
+      }
+    }
+
+    async function downloadXlsxBackup() {
+      if (!isAdmin) return;
+      if (typeof window.ExcelJS === "undefined") { showToast("ExcelJS yüklenmedi.", true); return; }
+      const includePhotos = Boolean(els.chkBackupIncludePhotos.checked);
+      try {
+        const data = await collectBackupData(includePhotos);
+        showProgress("Yedek hazırlanıyor...", "Excel dosyası oluşturuluyor...", 85);
+        const wb = new window.ExcelJS.Workbook();
+        const depotOf = (kod) => depots.find((d) => d.kod === kod);
+        const depotName = (kod) => (depotOf(kod) || {}).ad || kod || "";
+        const codes = depots.map((d) => d.kod);
+        data.items.forEach((it) => { const kod = it.depo_kodu || "loko"; if (!codes.includes(kod)) codes.push(kod); });
+        const groups = codes.map((kod) => ({ kod, list: data.items.filter((it) => (it.depo_kodu || "loko") === kod) }));
+        const userName = (email) => (email ? shortUserLabel(email) : "");
+        const num = (v) => (v === null || v === undefined || v === "" ? "" : cleanNum(v));
+
+        addBackupSheet(wb, "Özet", [["Bilgi", 36], ["Değer", 24]], [
+          ["Yedek tarihi", formatDateTimeTr(new Date().toISOString())],
+          ...groups.map((g) => [`${depotName(g.kod)} (kayıt)`, g.list.length]),
+          ["Toplam malzeme", data.items.length],
+          ["Hareket kaydı", data.movements.length],
+          ["Silinen kayıt", data.trash.length],
+        ]);
+
+        for (const g of groups) {
+          addBackupSheet(wb, depotName(g.kod), [
+            ["Tasnif No", 22], ["Malzeme adı", 60], ["Sistem", 12], ["Fiziki", 12], ["Fark", 10], ["Birim", 9],
+            ["Depo bölgesi", 18], ["Raf", 18], ["Not", 36], [(depotOf(g.kod) || {}).takipEtiketi || "Takip no", 18],
+            ["Min Stok", 11], ["Son Sayım", 19], ["Sayan", 14], ["SKT", 13], ["Fotoğraf bağlantısı", 40], ["Son değişiklik", 19],
+          ], g.list.map((it) => {
+            const photos = getItemPhotos(it);
+            const links = photos.filter((u) => !u.startsWith("data:")).join(" ");
+            return [
+              it.tasnif_no || "", it.sistem_adi || "", cleanNum(it.sistem_sayisi), cleanNum(it.fiziki_sayisi),
+              cleanNum(cleanNum(it.fiziki_sayisi) - cleanNum(it.sistem_sayisi)), it.birim || "",
+              it.depo_bolgesi || "", it.raf_adresi || "", it.not_aciklama || "", it.makine_no || "",
+              cleanNum(it.min_stok), formatDateTimeTr(it.son_sayim_tarihi), userName(it.son_sayim_yapan),
+              formatShortDateTr(it.skt_tarihi), links || (photos.length ? "Var" : ""), formatDateTimeTr(it.updated_at),
+            ];
+          }));
+        }
+
+        addBackupSheet(wb, "Hareketler", [
+          ["Tarih", 19], ["Depo", 18], ["Tasnif No", 22], ["Malzeme adı", 55], ["İşlem", 20], ["Eski sistem", 13],
+          ["Yeni sistem", 13], ["Eski fiziki", 13], ["Yeni fiziki", 13], ["Fiziki fark", 12], ["Takip no", 18], ["Not", 40], ["Yapan", 14],
+        ], data.movements.map((m) => [
+          formatDateTimeTr(m.created_at), depotName(m.depo_kodu), m.tasnif_no || "", m.sistem_adi || "",
+          (MOVEMENT_LABELS[m.islem_turu] || {}).label || m.islem_turu || "", num(m.eski_sistem), num(m.yeni_sistem),
+          num(m.eski_fiziki), num(m.yeni_fiziki), num(m.fark_fiziki), m.takip_no || "", m.not_aciklama || "", userName(m.yapan_email),
+        ]));
+
+        addBackupSheet(wb, "Silinenler", [
+          ["Silinme", 19], ["Silen", 14], ["Depo", 18], ["Tasnif No", 22], ["Malzeme adı", 55], ["Sistem", 12],
+          ["Fiziki", 12], ["Depo bölgesi", 18], ["Raf", 18], ["Not", 36], ["Geri getirildi", 19],
+        ], data.trash.map((t) => {
+          const k = t.kayit || {};
+          return [
+            formatDateTimeTr(t.silinme_zamani), userName(t.silen_email), depotName(t.depo_kodu), k.tasnif_no || "", k.sistem_adi || "",
+            num(k.sistem_sayisi), num(k.fiziki_sayisi), k.depo_bolgesi || "", k.raf_adresi || "", k.not_aciklama || "",
+            formatDateTimeTr(t.geri_yuklenme_zamani),
+          ];
+        }));
+
+        if (data.photos.length) await addPhotoSheet(wb, data.photos, depotName);
+
+        const buf = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        saveBlob(blob, `sivas_depo_tam_yedek_${new Date().toISOString().slice(0, 10)}${includePhotos ? "_fotolu" : ""}.xlsx`);
+        hideProgress();
+        showBackupResult(data);
       } catch (err) {
         hideProgress();
         showToast(err.message || "Yedek indirilemedi.", true);
@@ -6387,6 +6554,7 @@ updateOfflineCacheStatusUI();
         showToast(ok ? "SQL panoya kopyalandı." : "Kopyalanamadı.", !ok);
       });
       els.btnDownloadJsonBackup.addEventListener("click", downloadJsonBackup);
+      els.btnDownloadXlsxBackup.addEventListener("click", downloadXlsxBackup);
       els.btnBulkMin.addEventListener("click", openBulkMin);
       els.btnCloseBulkMin.addEventListener("click", closeBulkMin);
       els.btnScan.addEventListener("click", openScanner);
