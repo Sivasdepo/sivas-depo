@@ -553,7 +553,11 @@
             <button id="btnCountedFilter" type="button" data-status-filter="counted" class="hidden px-3 py-1.5 rounded-full text-xs font-semibold transition border">Sayılan</button>
             <button id="btnZeroFilter" type="button" data-status-filter="zero" class="px-3 py-1.5 rounded-full text-xs font-semibold transition border">Biten (0/0)</button>
           </div>
-          <p id="resultInfo" class="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">0 sonuç</p>
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="btnBulkMin" type="button"
+              class="hidden px-3 py-1.5 rounded-full text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition">Toplu Kritik Stok</button>
+            <p id="resultInfo" class="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">0 sonuç</p>
+          </div>
         </div>
       </section>
 
@@ -839,6 +843,7 @@
           <option value="sayim_dogrulama">Sayım Doğrulandı</option>
           <option value="silme">Silme</option>
           <option value="geri_getirme">Geri Getirme</option>
+          <option value="toplu_min">Toplu Kritik Stok</option>
           <option value="geri_al">Geri Al</option>
 <option value="takip_temizle">Takip Temizlendi</option>
         </select>
@@ -928,6 +933,35 @@
       <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
         <button id="btnClearQueue" type="button" class="h-9 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 font-bold">Kuyruğu Temizle</button>
         <button id="btnFlushQueueNow" type="button" class="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">Şimdi Eşitle</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== TOPLU KRİTİK STOK ===================== -->
+  <div id="bulkMinModal" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full sm:max-w-md max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Toplu Kritik Stok</h2>
+        <button id="btnCloseBulkMin" type="button" aria-label="Kapat"
+          class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none flex items-center justify-center">×</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs text-slate-700 dark:text-slate-200">
+        <p>Ekrandaki liste: <strong id="bulkMinScope" class="text-slate-900 dark:text-white"></strong></p>
+        <label class="block font-bold">Minimum miktar (0 = kaldır)
+          <input id="bulkMinValue" type="number" min="0" step="any" inputmode="decimal"
+            class="mt-1 w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-base font-bold text-slate-900 dark:text-white" />
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer select-none">
+          <input id="bulkMinOnlyEmpty" type="checkbox" checked class="w-4 h-4 rounded border-slate-300" />
+          <span>Daha önce minimum verilmiş olanlara dokunma</span>
+        </label>
+        <p id="bulkMinPreview" class="rounded-xl bg-slate-100 dark:bg-slate-800 p-3 leading-relaxed"></p>
+        <button id="btnBulkMinUndo" type="button"
+          class="hidden w-full h-10 rounded-xl border border-rose-500 text-rose-600 dark:text-rose-300 font-bold transition"></button>
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="btnBulkMinCancel" type="button" class="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 font-bold">Vazgeç</button>
+          <button id="btnBulkMinApply" type="button" class="h-10 px-5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold disabled:opacity-40">Uygula</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1301,6 +1335,7 @@
       takip_temizle: { label: "Takip Temizlendi", cls: "bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300" },
       silme: { label: "Silme", cls: "bg-rose-600 text-white" },
       geri_getirme: { label: "Geri Getirme", cls: "bg-emerald-600 text-white" },
+      toplu_min: { label: "Toplu Kritik Stok", cls: "bg-orange-100 text-orange-900 dark:bg-orange-950/70 dark:text-orange-300" },
       geri_al: { label: "Geri Al", cls: "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200" },
     };
 
@@ -1484,6 +1519,7 @@ let zoomIndex = 0;
         "sqlSetupDetails", "sqlSetupCode", "btnCopySql", "adminToolsBox", "adminToolsDepotName",
         "excelFileInput", "btnClearAllTrigger", "btnDownloadJsonBackup", "chkBackupIncludePhotos",
         "btnShowTrash", "btnRestoreAllTrash", "trashList",
+        "btnBulkMin", "bulkMinModal", "btnCloseBulkMin", "bulkMinScope", "bulkMinValue", "bulkMinOnlyEmpty", "bulkMinPreview", "btnBulkMinUndo", "btnBulkMinCancel", "btnBulkMinApply",
         "connSettingsDetails", "sSupabaseUrl", "sSupabaseKey", "btnSaveConnSettings", "btnResetConnSettings",
         "clearAllModal", "btnCloseClearAll", "clearAllDepotName", "clearAllCountText", "clearAllForm",
         "clearAllPassword", "clearAllConfirmWord", "clearAllError",
@@ -3146,6 +3182,7 @@ if (els.btnCountedFilter) els.btnCountedFilter.classList.toggle("hidden", !detec
       els.dsUserEmail.textContent = email;
       els.sServerUrl.textContent = supabaseUrl;
       isAdmin = adminDepots.includes(activeDepotCode);
+      els.btnBulkMin.classList.toggle("hidden", !isAdmin);
 
       if (isAdmin) {
         els.roleBadge.textContent = "Yönetici";
@@ -4639,6 +4676,172 @@ if (id) loadMaterials(false, true);
       }
     }
 
+    // ---- TOPLU KRİTİK STOK (yalnız yönetici, ekrandaki süzülmüş liste) ----
+    const BULK_MIN_KEY = "sivas_depo_toplu_min_son_";
+    let bulkMinList = [];   // pencere açıldığı andaki süzülmüş liste
+    let bulkMinDepot = "";
+
+    function describeCurrentFilter() {
+      const parts = [];
+      if (statusFilter !== "all") {
+        const chip = document.querySelector(`[data-status-filter="${statusFilter}"]`);
+        parts.push((chip?.textContent || statusFilter).split("•")[0].trim());
+      }
+      if (tasnifFilter !== "all") parts.push(`Tasnif ${tasnifFilter}`);
+      if (regionFilter !== "all") parts.push(regionFilter);
+      if (String(searchQuery || "").trim()) parts.push(`Arama: "${String(searchQuery).trim()}"`);
+      return parts.join(" • ");
+    }
+
+    function readLastBulkMin(depotCode) {
+      try { return JSON.parse(safeStorageGet("local", BULK_MIN_KEY + depotCode) || "null"); } catch { return null; }
+    }
+
+    function bulkMinInput() {
+      const raw = String(els.bulkMinValue.value).trim();
+      if (raw === "") return null;
+      const n = Number(raw.replace(",", "."));
+      return Number.isFinite(n) && n >= 0 ? cleanNum(n) : null;
+    }
+
+    function bulkMinTargets(value) {
+      const onlyEmpty = els.bulkMinOnlyEmpty.checked && value > 0;
+      return bulkMinList.filter((it) => {
+        const current = cleanNum(it.min_stok);
+        if (onlyEmpty) return current <= 0;
+        return Math.abs(current - value) > 1e-9;
+      });
+    }
+
+    function updateBulkMinPreview() {
+      const value = bulkMinInput();
+      if (value === null) {
+        els.bulkMinPreview.textContent = "Bir sayı yazın. Fiziki sayısı bu sayıya inen malzeme \"Kritik\" görünür.";
+        els.btnBulkMinApply.disabled = true;
+        return;
+      }
+      const targets = bulkMinTargets(value);
+      let text = value === 0
+        ? `${targets.length} malzemenin minimumu kaldırılacak.`
+        : `${targets.length} malzemenin minimumu ${formatNum(value)} yapılacak.`;
+      if (value > 0 && targets.length) {
+        const crit = targets.filter((it) => cleanNum(it.fiziki_sayisi) <= value).length;
+        const overwrite = targets.filter((it) => cleanNum(it.min_stok) > 0).length;
+        text += ` Bunlardan ${crit} tanesi hemen "Kritik" görünecek.`;
+        if (overwrite) text += ` ${overwrite} tanesinde eski minimumun üzerine yazılacak.`;
+      }
+      els.bulkMinPreview.textContent = text;
+      els.btnBulkMinApply.disabled = targets.length === 0;
+    }
+
+    function openBulkMin() {
+      if (!isAdmin) return;
+      bulkMinDepot = activeDepotCode;
+      bulkMinList = filteredItems.slice();
+      const filterText = describeCurrentFilter();
+      els.bulkMinScope.textContent = filterText
+        ? `${bulkMinList.length} malzeme (${filterText})`
+        : `${bulkMinList.length} malzeme — süzme yok, deponun tüm aktif listesi`;
+      els.bulkMinValue.value = "";
+      els.bulkMinOnlyEmpty.checked = true;
+      const last = readLastBulkMin(bulkMinDepot);
+      els.btnBulkMinUndo.classList.toggle("hidden", !last?.items?.length);
+      if (last?.items?.length) {
+        els.btnBulkMinUndo.textContent = `↩ Son toplu işlemi geri al (${last.items.length} malzeme, ${new Date(last.at).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" })})`;
+      }
+      updateBulkMinPreview();
+      els.bulkMinModal.classList.remove("hidden");
+    }
+
+    function closeBulkMin() { els.bulkMinModal.classList.add("hidden"); }
+
+    async function writeMinStock(depotCode, groups) {
+      const total = Array.from(groups.values()).reduce((sum, ids) => sum + ids.length, 0);
+      let written = 0;
+      showProgress("Kritik stok seviyesi yazılıyor...", `0 / ${total}`, 5);
+      for (const [value, ids] of groups) {
+        for (let i = 0; i < ids.length; i += 200) {
+          const chunk = ids.slice(i, i + 200);
+          await ensureValidSession();
+          const resp = await fetch(`${supabaseUrl}/rest/v1/${TABLE_NAME}?id=in.(${chunk.join(",")})&depo_kodu=eq.${encodeURIComponent(depotCode)}&select=id`, {
+            method: "PATCH",
+            headers: buildHeaders(true, true),
+            body: JSON.stringify({ min_stok: value }),
+          });
+          if (!resp.ok) throw new Error(`Yazılamadı (HTTP ${resp.status})`);
+          const rows = await resp.json().catch(() => []);
+          written += Array.isArray(rows) ? rows.length : 0;
+          showProgress("Kritik stok seviyesi yazılıyor...", `${written} / ${total}`, (written / total) * 100);
+        }
+      }
+      return written;
+    }
+
+    async function handleBulkMinApply() {
+      if (!isAdmin || bulkMinDepot !== activeDepotCode) return;
+      if (!navigator.onLine) { showToast("Toplu işlem için internet gerekli.", true); return; }
+      const value = bulkMinInput();
+      if (value === null) return;
+      const targets = bulkMinTargets(value);
+      if (!targets.length) return;
+      const filterText = describeCurrentFilter();
+      closeBulkMin();
+      const ok = await openConfirm("Toplu Kritik Stok",
+        `${getActiveDepot().ad}: ${targets.length} malzemenin minimumu ${value === 0 ? "kaldırılsın" : formatNum(value) + " yapılsın"} mı?${filterText ? ` (${filterText})` : " Süzme yapmadınız; deponun tüm aktif listesi değişecek."}`,
+        "Uygula", "Vazgeç", "danger");
+      if (!ok) return;
+      const depotCode = bulkMinDepot;
+      const ids = targets.map((it) => it.id);
+      // Geri alabilmek için eski değerler yazmadan önce saklanır
+      safeStorageSet("local", BULK_MIN_KEY + depotCode, JSON.stringify({
+        at: new Date().toISOString(),
+        items: targets.map((it) => [it.id, cleanNum(it.min_stok), value]),
+      }));
+      try {
+        const written = await writeMinStock(depotCode, new Map([[value, ids]]));
+        logMovement({ islem_turu: "toplu_min", not_aciklama: `Minimum ${value === 0 ? "kaldırıldı" : formatNum(value) + " yapıldı"}: ${written} malzeme (${filterText || "tüm liste"})` });
+        await loadMaterials(false, true);
+        hideProgress();
+        showToast(`${written} malzeme güncellendi. Geri almak için "Toplu Kritik Stok" düğmesine tekrar basın.`);
+      } catch (err) {
+        await loadMaterials(false, true);
+        hideProgress();
+        showToast(`${err.message || "İşlem yarıda kaldı."} "Toplu Kritik Stok" penceresinden geri alabilirsiniz.`, true);
+      }
+    }
+
+    async function handleBulkMinUndo() {
+      if (!isAdmin || bulkMinDepot !== activeDepotCode) return;
+      if (!navigator.onLine) { showToast("Geri almak için internet gerekli.", true); return; }
+      const depotCode = bulkMinDepot;
+      const last = readLastBulkMin(depotCode);
+      if (!last?.items?.length) return;
+      closeBulkMin();
+      const ok = await openConfirm("Toplu İşlemi Geri Al", `${last.items.length} malzemenin minimumu toplu işlemden önceki haline dönsün mü?`, "Geri Al", "Vazgeç", "danger");
+      if (!ok) return;
+      try {
+        await loadMaterials(false, true);
+        const byId = new Map(allItems.map((it) => [String(it.id), it]));
+        const groups = new Map();
+        for (const [id, oldValue, newValue] of last.items) {
+          const item = byId.get(String(id));
+          // Sonradan elle değiştirilmiş kayıtlara dokunulmaz
+          if (!item || Math.abs(cleanNum(item.min_stok) - newValue) > 1e-9) continue;
+          if (!groups.has(oldValue)) groups.set(oldValue, []);
+          groups.get(oldValue).push(id);
+        }
+        const written = groups.size ? await writeMinStock(depotCode, groups) : 0;
+        safeStorageSet("local", BULK_MIN_KEY + depotCode, "null");
+        logMovement({ islem_turu: "toplu_min", not_aciklama: `Toplu işlem geri alındı: ${written} malzeme` });
+        await loadMaterials(false, true);
+        hideProgress();
+        showToast(`${written} malzeme eski haline döndü.`);
+      } catch (err) {
+        hideProgress();
+        showToast(err.message || "Geri alınamadı.", true);
+      }
+    }
+
     async function handlePurgeZeroItems() {
       if (!isAdmin) return;
 if (!navigator.onLine) { showToast("Silmek için internet gerekli.", true); return; }
@@ -5786,6 +5989,14 @@ updateOfflineCacheStatusUI();
         showToast(ok ? "SQL panoya kopyalandı." : "Kopyalanamadı.", !ok);
       });
       els.btnDownloadJsonBackup.addEventListener("click", downloadJsonBackup);
+      els.btnBulkMin.addEventListener("click", openBulkMin);
+      els.btnCloseBulkMin.addEventListener("click", closeBulkMin);
+      els.btnBulkMinCancel.addEventListener("click", closeBulkMin);
+      els.bulkMinModal.addEventListener("click", (e) => { if (e.target === els.bulkMinModal) closeBulkMin(); });
+      els.bulkMinValue.addEventListener("input", updateBulkMinPreview);
+      els.bulkMinOnlyEmpty.addEventListener("change", updateBulkMinPreview);
+      els.btnBulkMinApply.addEventListener("click", handleBulkMinApply);
+      els.btnBulkMinUndo.addEventListener("click", handleBulkMinUndo);
       els.btnShowTrash.addEventListener("click", () => {
         if (els.trashList.classList.contains("hidden")) loadTrash(); else resetTrashView();
       });
