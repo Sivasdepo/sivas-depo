@@ -937,6 +937,27 @@
     </div>
   </div>
 
+  <!-- ===================== ETİKET BARKODU ===================== -->
+  <div id="barcodeModal" class="hidden fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full sm:max-w-xl max-h-[92vh] overflow-y-auto bg-white text-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h2 class="text-base font-extrabold">Etiket Barkodu <span id="barcodePos" class="ml-2 text-xs font-bold text-slate-500 tabular-nums"></span></h2>
+        <button id="btnCloseBarcode" type="button" aria-label="Kapat"
+          class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 text-xl leading-none flex items-center justify-center">×</button>
+      </div>
+      <div class="px-3 py-5 space-y-3 text-center">
+        <p id="barcodeTasnif" class="font-mono text-2xl font-extrabold"></p>
+        <div id="barcodeBox" class="w-full flex justify-center py-2"></div>
+        <p id="barcodeName" class="text-sm font-bold leading-snug px-2"></p>
+        <p id="barcodeLoc" class="text-xs font-medium text-slate-500"></p>
+      </div>
+      <div class="px-5 pb-5 grid grid-cols-2 gap-3">
+        <button id="btnBarcodePrev" type="button" class="h-12 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-sm font-bold disabled:opacity-40">‹ Önceki</button>
+        <button id="btnBarcodeNext" type="button" class="h-12 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold disabled:opacity-40">Sonraki ›</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ===================== TOPLU KRİTİK STOK ===================== -->
   <div id="bulkMinModal" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="w-full sm:max-w-md max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl">
@@ -1519,6 +1540,7 @@ let zoomIndex = 0;
         "sqlSetupDetails", "sqlSetupCode", "btnCopySql", "adminToolsBox", "adminToolsDepotName",
         "excelFileInput", "btnClearAllTrigger", "btnDownloadJsonBackup", "chkBackupIncludePhotos",
         "btnShowTrash", "btnRestoreAllTrash", "trashList",
+        "barcodeModal", "barcodePos", "btnCloseBarcode", "barcodeTasnif", "barcodeBox", "barcodeName", "barcodeLoc", "btnBarcodePrev", "btnBarcodeNext",
         "btnBulkMin", "bulkMinModal", "btnCloseBulkMin", "bulkMinScope", "bulkMinValue", "bulkMinOnlyEmpty", "bulkMinPreview", "btnBulkMinUndo", "btnBulkMinCancel", "btnBulkMinApply",
         "connSettingsDetails", "sSupabaseUrl", "sSupabaseKey", "btnSaveConnSettings", "btnResetConnSettings",
         "clearAllModal", "btnCloseClearAll", "clearAllDepotName", "clearAllCountText", "clearAllForm",
@@ -3499,7 +3521,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
             <div class="pl-1.5 flex items-start justify-between gap-2.5">
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="font-mono text-[11px] font-bold text-slate-700 dark:text-slate-200 bg-black/5 dark:bg-white/10 px-2 py-0.5 rounded-md">${escapeHtml(it.tasnif_no || "-")}</span>
+                  <button type="button" data-barcode="${idStr}" title="Barkodu göster" class="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold text-slate-800 dark:text-slate-100 bg-white/80 dark:bg-white/10 border border-slate-400/70 dark:border-slate-500 hover:border-slate-900 dark:hover:border-white px-2 py-1 rounded-md"><svg viewBox="0 0 16 12" class="w-3.5 h-3 shrink-0" fill="currentColor" aria-hidden="true"><path d="M0 0h2v12H0zM3 0h1v12H3zM5 0h3v12H5zM9 0h1v12H9zM11 0h2v12h-2zM14 0h2v12h-2z"/></svg>${escapeHtml(it.tasnif_no || "-")}</button>
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${badgeCls}">${escapeHtml(diffText)}</span>
                   ${critical ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-red-700 text-white">⚠ Kritik (Min ${formatNum(it.min_stok)})</span>` : ""}
                   ${sktBadge}
@@ -3546,6 +3568,70 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       els.cardsGrid.innerHTML = html;
     }
 
+    // ---- Etiket barkodu (Code 128) ----
+    const CODE128_PATTERNS = ("212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112").split(" ");
+    let barcodeList = [];
+    let barcodeIndex = 0;
+
+    function code128Svg(text, maxWidth) {
+      const vals = Array.from(text, (c) => c.charCodeAt(0) - 32);
+      if (!vals.length || vals.some((v) => v < 0 || v > 94)) return "";
+      const check = vals.reduce((sum, v, i) => sum + v * (i + 1), 104) % 103;
+      const widths = [104, ...vals, check, 106].map((v) => CODE128_PATTERNS[v]).join("");
+      let x = 10; // iki yanda 10 modüllük boşluk
+      let bars = "";
+      for (let i = 0; i < widths.length; i++) {
+        const w = Number(widths[i]);
+        if (i % 2 === 0) bars += `<rect x="${x}" y="0" width="${w}" height="1"/>`;
+        x += w;
+      }
+      const total = x + 10;
+      const dpr = window.devicePixelRatio || 1;
+      // Her çizgi tam ekran pikseline otursun diye genişlik tam katlara yuvarlanır
+      const width = total * Math.max(1, Math.floor(maxWidth * dpr / total)) / dpr;
+      return `<svg width="${width}" height="150" viewBox="0 0 ${total} 1" preserveAspectRatio="none" shape-rendering="crispEdges" fill="#000" role="img" aria-label="Barkod ${escapeHtml(text)}">${bars}</svg>`;
+    }
+
+    function renderBarcode() {
+      const it = barcodeList[barcodeIndex];
+      if (!it) return;
+      const tasnif = String(it.tasnif_no || "").trim();
+      els.barcodeTasnif.textContent = tasnif || "-";
+      els.barcodeName.textContent = it.sistem_adi || "-";
+      els.barcodeLoc.textContent = [it.depo_bolgesi, it.raf_adresi].map((v) => String(v || "").trim()).filter(Boolean).join(" / ");
+      els.barcodePos.textContent = `${barcodeIndex + 1} / ${barcodeList.length}`;
+      els.barcodeBox.innerHTML = code128Svg(tasnif, Math.min(els.barcodeBox.clientWidth, 560))
+        || `<p class="text-sm font-bold text-rose-700">Bu tasnif numarasından barkod çizilemiyor.</p>`;
+      els.btnBarcodePrev.disabled = barcodeIndex === 0;
+      els.btnBarcodeNext.disabled = barcodeIndex === barcodeList.length - 1;
+    }
+
+    function openBarcode(id) {
+      barcodeList = filteredItems.slice(); // ekrandaki süzme ve sıralama ile gezilir
+      let i = barcodeList.findIndex((x) => String(x.id) === String(id));
+      if (i < 0) {
+        const item = allItems.find((x) => String(x.id) === String(id));
+        if (!item) return;
+        barcodeList = [item];
+        i = 0;
+      }
+      barcodeIndex = i;
+      els.barcodeModal.classList.remove("hidden");
+      renderBarcode();
+    }
+
+    function stepBarcode(delta) {
+      const next = barcodeIndex + delta;
+      if (next < 0 || next >= barcodeList.length) return;
+      barcodeIndex = next;
+      renderBarcode();
+    }
+
+    function closeBarcode() {
+      els.barcodeModal.classList.add("hidden");
+      barcodeList = [];
+    }
+
     function renderTable(items) {
       const dep = getActiveDepot();
       const html = items.map((it) => {
@@ -3565,7 +3651,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
 
         return `
           <tr style="${rowStyle}" class="text-xs font-semibold">
-            <td class="px-3 py-2 border-r border-black/15 font-mono whitespace-nowrap">${escapeHtml(it.tasnif_no || "-")}</td>
+            <td class="px-2 py-2 border-r border-black/15 font-mono whitespace-nowrap"><button type="button" data-barcode="${idStr}" title="Barkodu göster" class="inline-flex items-center gap-1.5 px-1 py-1 rounded hover:bg-white/60"><svg viewBox="0 0 16 12" class="w-3.5 h-3 shrink-0" fill="currentColor" aria-hidden="true"><path d="M0 0h2v12H0zM3 0h1v12H3zM5 0h3v12H5zM9 0h1v12H9zM11 0h2v12h-2zM14 0h2v12h-2z"/></svg><span class="underline decoration-dotted underline-offset-2">${escapeHtml(it.tasnif_no || "-")}</span></button></td>
             <td class="px-3 py-2 border-r border-black/15">
               <div>${escapeHtml(it.sistem_adi || "-")} ${!zeroed && isCriticalItem(it) ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-black/80 text-white text-[9px]">KRİTİK</span>` : ""}</div>
               ${worker ? `<div class="text-[10px] opacity-80 font-medium">Saha: ${escapeHtml(worker)}</div>` : ""}
@@ -5796,6 +5882,7 @@ async function updateOwnPassword(currentPassword, newPassword) {
       stopLiveSync();
       saveSession(null, true);
       isAdmin = false; adminDepots = []; adminTableMissing = false; schemaProbed = false;
+      closeBarcode();
       serverItems = []; allItems = []; filteredItems = []; depotStats = {};
       if (els.confirmModal && !els.confirmModal.classList.contains("hidden")) closeConfirm(false);
       [
@@ -5991,6 +6078,11 @@ updateOfflineCacheStatusUI();
       els.btnDownloadJsonBackup.addEventListener("click", downloadJsonBackup);
       els.btnBulkMin.addEventListener("click", openBulkMin);
       els.btnCloseBulkMin.addEventListener("click", closeBulkMin);
+      els.btnCloseBarcode.addEventListener("click", closeBarcode);
+      els.btnBarcodePrev.addEventListener("click", () => stepBarcode(-1));
+      els.btnBarcodeNext.addEventListener("click", () => stepBarcode(1));
+      els.barcodeModal.addEventListener("click", (e) => { if (e.target === els.barcodeModal) closeBarcode(); });
+      window.addEventListener("resize", () => { if (!els.barcodeModal.classList.contains("hidden")) renderBarcode(); });
       els.btnBulkMinCancel.addEventListener("click", closeBulkMin);
       els.bulkMinModal.addEventListener("click", (e) => { if (e.target === els.bulkMinModal) closeBulkMin(); });
       els.bulkMinValue.addEventListener("input", updateBulkMinPreview);
@@ -6073,6 +6165,9 @@ updateOfflineCacheStatusUI();
       els.btnShowAll.addEventListener("click", () => { visibleCount = filteredItems.length; applyFiltersAndRender(); });
 
       const handleGridOrTableClick = async (e) => {
+        const barcodeBtn = e.target.closest("[data-barcode]");
+        if (barcodeBtn) { openBarcode(barcodeBtn.dataset.barcode); return; }
+
         const markBtn = e.target.closest("[data-mark-counted]");
         if (markBtn) { markItemCounted(markBtn.dataset.markCounted); return; }
 
@@ -6201,6 +6296,12 @@ if (!els.photoZoomModal.classList.contains("hidden")) {
       if (e.key === "ArrowLeft") { e.preventDefault(); stepPhotoZoom(-1); return; }
       if (e.key === "ArrowRight") { e.preventDefault(); stepPhotoZoom(1); return; }
     }
+        if (!els.barcodeModal.classList.contains("hidden")) {
+          if (e.key === "ArrowLeft") { e.preventDefault(); stepBarcode(-1); }
+          else if (e.key === "ArrowRight") { e.preventDefault(); stepBarcode(1); }
+          else if (e.key === "Escape") closeBarcode();
+          return;
+        }
         if (e.key !== "Escape") return;
         if (!els.confirmModal.classList.contains("hidden")) closeConfirm(false);
         else if (!els.photoZoomModal.classList.contains("hidden")) els.photoZoomModal.classList.add("hidden");
