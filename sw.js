@@ -1,10 +1,10 @@
-const CACHE = "sivas-depo-v9";
+const CACHE = "sivas-depo-v10";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 const LIBS = [
-  "https://cdn.tailwindcss.com/",
+  "https://cdn.tailwindcss.com/3.4.17",
   "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js",
   "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js",
-  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"
+  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"
 ];
 const LIB_HOSTS = ["cdn.tailwindcss.com", "cdn.jsdelivr.net", "cdn.sheetjs.com", "fonts.googleapis.com", "fonts.gstatic.com"];
 
