@@ -5961,6 +5961,17 @@ if (updates.length === 0 && inserts.length === 0) { showToast("Geçerli satır b
         const lastColLet = String.fromCharCode(64 + cols.length);
         ws.autoFilter = { from: "A1", to: `${lastColLet}${exportList.length + 1}` };
 
+        // Elle tutulan Excel'deki gibi: renkler kurala bağlı, sayı değişince kendiliğinden güncellenir
+        const colorRule = (op, argb, priority) => ({
+          type: "expression", priority,
+          formulae: [`AND(ISNUMBER($C2),ISNUMBER($D2),$C2${op}$D2)`],
+          style: { fill: { type: "pattern", pattern: "solid", bgColor: { argb } } },
+        });
+        ws.addConditionalFormatting({
+          ref: `A2:${lastColLet}${Math.max(2000, exportList.length + 500)}`, // sonradan eklenen satırlar da renklensin
+          rules: [colorRule("<", "FFFFFF00", 1), colorRule(">", "FFFF0000", 2), colorRule("=", "FF70AD47", 3)],
+        });
+
         const buf = await wb.xlsx.writeBuffer();
         const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
         const url = URL.createObjectURL(blob);
