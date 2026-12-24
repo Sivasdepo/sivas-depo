@@ -1368,7 +1368,8 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
     let supabaseAnonKey = safeStorageGet("local", KEYS.connKey) || DEFAULT_SUPABASE_ANON_KEY;
     let authSession = null;
     let sessionStoreType = "local";
-    let isAdmin = false;
+    let isAdmin = false;      // açık olan depoda yönetici mi
+    let adminDepots = [];     // yönetici olduğu depolar
     let adminTableMissing = false;
     let depoColumnMissing = false;
     let hasMovementsTable = true;
@@ -2034,6 +2035,7 @@ function getCachedPhoto(item) {
       const meta = {
         userEmail: String(authSession?.user?.email || "").trim().toLowerCase(),
         isAdmin,
+        adminDepots,
         depots,
         detectedColumns: Array.from(detectedColumns),
         depoColumnMissing,
@@ -2062,8 +2064,12 @@ function getCachedPhoto(item) {
       if (typeof meta.hasMovementsTable === "boolean") hasMovementsTable = meta.hasMovementsTable;
       if (typeof meta.schemaProbed === "boolean") schemaProbed = meta.schemaProbed;
       const emailLower = String(forEmail || "").trim().toLowerCase();
-      if (emailLower && meta.userEmail === emailLower && typeof meta.isAdmin === "boolean") {
-        isAdmin = meta.isAdmin;
+      if (emailLower && meta.userEmail === emailLower) {
+        if (Array.isArray(meta.adminDepots)) adminDepots = meta.adminDepots;
+        else if (meta.isAdmin === true) adminDepots = ["loko", "vagon", "sat4"];
+        isAdmin = adminDepots.includes(activeDepotCode);
+      } else {
+        adminDepots = []; isAdmin = false;
       }
     }
 
@@ -2583,17 +2589,21 @@ break;
       const email = String(authSession?.user?.email || "").trim().toLowerCase();
       if (!email || !navigator.onLine) return;
       try {
-        const url = `${supabaseUrl}/rest/v1/depo_admins?select=email&email=eq.${encodeURIComponent(email)}`;
+        const url = `${supabaseUrl}/rest/v1/depo_admins?select=*&email=eq.${encodeURIComponent(email)}`;
         const resp = await fetchWithTimeout(url, { headers: buildHeaders(false) }, 6000);
-        if (resp.status === 404) { isAdmin = false; adminTableMissing = true; return; }
+        if (resp.status === 404) { adminDepots = []; isAdmin = false; adminTableMissing = true; return; }
         const text = await resp.text();
         if (!resp.ok) {
-          isAdmin = false;
+          adminDepots = []; isAdmin = false;
           if (/PGRST205|depo_admins|does not exist|relation/i.test(text)) adminTableMissing = true;
           return;
         }
         const rows = text ? JSON.parse(text) : [];
-        isAdmin = Array.isArray(rows) && rows.length > 0;
+        // "depolar" sütunu yoksa (eski kurulum) yönetici tüm depolarda yetkilidir
+        adminDepots = Array.isArray(rows) && rows.length > 0
+          ? (Array.isArray(rows[0].depolar) ? rows[0].depolar : ["loko", "vagon", "sat4"])
+          : [];
+        isAdmin = adminDepots.includes(activeDepotCode);
         await saveAppMeta();
       } catch {}
     }
@@ -2820,6 +2830,7 @@ if (Math.abs(s) < 1e-9 && Math.abs(f) < 1e-9) { st.zero++; return; }
             <div class="absolute inset-x-0 top-0 h-1.5 ${ac.bar}"></div>
             <div class="flex items-start justify-between gap-3 pt-1">
               <div class="w-12 h-12 rounded-2xl border flex items-center justify-center text-2xl shrink-0 ${ac.iconBg}">${d.takipIcon}</div>
+              ${adminDepots.includes(d.kod) ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">Yönetici</span>` : ""}
             </div>
             <div class="space-y-1">
               <h3 class="text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">${escapeHtml(d.ad)}</h3>
@@ -3117,21 +3128,18 @@ if (els.btnCountedFilter) els.btnCountedFilter.classList.toggle("hidden", !detec
       els.sUserEmail.textContent = email;
       els.dsUserEmail.textContent = email;
       els.sServerUrl.textContent = supabaseUrl;
+      isAdmin = adminDepots.includes(activeDepotCode);
 
       if (isAdmin) {
         els.roleBadge.textContent = "Yönetici";
         els.roleBadge.className = "hidden md:inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-400/20 text-amber-200 border border-amber-300/40";
-        els.dsRoleBadge.textContent = "Yönetici";
-        els.dsRoleBadge.className = "hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-400/20 text-amber-200 border border-amber-300/40";
         els.sUserRoleBadge.textContent = "Yönetici (Tam Yetki)";
         els.sUserRoleBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300";
         els.sAdminNotice.classList.add("hidden");
       } else {
         els.roleBadge.textContent = "Ekip";
         els.roleBadge.className = "hidden md:inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-500/20 text-sky-200 border border-sky-400/30";
-        els.dsRoleBadge.textContent = "Ekip";
-        els.dsRoleBadge.className = "hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-500/20 text-sky-200 border border-sky-400/30";
-        els.sUserRoleBadge.textContent = "Ekip (Silme Kapalı)";
+        els.sUserRoleBadge.textContent = adminDepots.length ? "Bu depoda Ekip (Silme Kapalı)" : "Ekip (Silme Kapalı)";
         els.sUserRoleBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300";
         if (adminTableMissing) {
           els.sAdminNotice.textContent = "Supabase'de 'depo_admins' tablosu bulunamadı. Yönetici yetkisi için tam kurulum SQL'ini çalıştırın.";
@@ -3140,6 +3148,11 @@ if (els.btnCountedFilter) els.btnCountedFilter.classList.toggle("hidden", !detec
           els.sAdminNotice.classList.add("hidden");
         }
       }
+
+      // Depo seçim ekranındaki rozet: herhangi bir depoda yöneticiyse
+      els.dsRoleBadge.textContent = adminDepots.length ? "Yönetici" : "Ekip";
+      els.dsRoleBadge.className = "hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold " +
+        (adminDepots.length ? "bg-amber-400/20 text-amber-200 border border-amber-300/40" : "bg-sky-500/20 text-sky-200 border border-sky-400/30");
 
       els.sNonAdminBox.classList.toggle("hidden", isAdmin);
       els.adminToolsBox.classList.toggle("hidden", !isAdmin);
@@ -5451,7 +5464,7 @@ async function updateOwnPassword(currentPassword, newPassword) {
    async function handleLogout(silent = false) {
       stopLiveSync();
       saveSession(null, true);
-      isAdmin = false; adminTableMissing = false; schemaProbed = false;
+      isAdmin = false; adminDepots = []; adminTableMissing = false; schemaProbed = false;
       serverItems = []; allItems = []; filteredItems = []; depotStats = {};
       if (els.confirmModal && !els.confirmModal.classList.contains("hidden")) closeConfirm(false);
       [
