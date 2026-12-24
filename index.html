@@ -321,6 +321,7 @@
             <div class="flex items-center gap-1.5 text-[11px] text-slate-300">
               <span id="connDot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
               <span id="connText" class="truncate">Canlı</span>
+              <span id="headerUser" class="md:hidden shrink-0 font-bold text-slate-100"></span>
               <span id="headerVersion" class="truncate text-slate-400"></span>
             </div>
           </div>
@@ -1527,7 +1528,7 @@ let zoomIndex = 0;
         "dsSchemaWarn", "btnCopySqlFromDs", "depotCardsGrid", "btnDsRefreshStats", "btnDsDashboard", "dsLastUpdated",
         "appShell", "btnBackToDepots", "headerDepotIconWrap", "headerDepotTitle",
         "connDot", "connText", "btnOfflineQueue", "offlineQueueCount", "btnExportExcel", "btnNewItem",
-        "btnRefresh", "btnTheme", "btnOpenSettings", "roleBadge", "btnLogout",
+        "btnRefresh", "btnTheme", "btnOpenSettings", "roleBadge", "headerUser", "btnLogout",
         "depotTabsBar", "btnOpenDepotMenu", "offlineBanner", "offlineBannerText", "btnRetryOnline",
         "kpiTotal", "kpiEqual", "kpiSurplus", "kpiDeficit",
         "btnOpenDashboard", "btnOpenTakipSummary", "takipSummaryIcon", "takipSummaryBtnText",
@@ -1861,10 +1862,18 @@ function getCachedPhoto(item) {
 
     
 
+    // Kullanıcı adlarının ekranda görünen hali (listede olmayanın ilk harfi büyütülür)
+    const USER_NAMES = {
+      yonetici: "Yönetici", yonetici1: "Yönetici 1", yonetici2: "Yönetici 2",
+      ramazan: "Ramazan", ahmet: "Ahmet", yildiray: "Yıldıray",
+    };
+
     function shortUserLabel(email) {
       const s = String(email || "").trim();
       if (!s) return "-";
-      return s.endsWith(`@${DEFAULT_EMAIL_DOMAIN}`) ? s.split("@")[0] : s;
+      if (!s.toLowerCase().endsWith(`@${DEFAULT_EMAIL_DOMAIN}`)) return s;
+      const user = s.split("@")[0].toLowerCase();
+      return USER_NAMES[user] || user.charAt(0).toLocaleUpperCase("tr-TR") + user.slice(1);
     }
 
     function copyTextFallback(text) {
@@ -3221,19 +3230,23 @@ if (els.btnCountedFilter) els.btnCountedFilter.classList.toggle("hidden", !detec
     function applyRoleUI() {
       const email = authSession?.user?.email || "-";
       els.sUserEmail.textContent = email;
-      els.dsUserEmail.textContent = email;
+      const userName = shortUserLabel(authSession?.user?.email);
+      els.dsUserEmail.textContent = userName;
+      els.headerUser.textContent = `• ${userName}`;
       els.sServerUrl.textContent = supabaseUrl;
       isAdmin = adminDepots.includes(activeDepotCode);
       els.btnBulkMin.classList.toggle("hidden", !isAdmin);
 
       if (isAdmin) {
-        els.roleBadge.textContent = "Yönetici";
+        els.roleBadge.textContent = userName;
+        els.roleBadge.title = "Bu depoda yönetici";
         els.roleBadge.className = "hidden md:inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-400/20 text-amber-200 border border-amber-300/40";
         els.sUserRoleBadge.textContent = "Yönetici (Tam Yetki)";
         els.sUserRoleBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300";
         els.sAdminNotice.classList.add("hidden");
       } else {
-        els.roleBadge.textContent = "Ekip";
+        els.roleBadge.textContent = userName;
+        els.roleBadge.title = "Bu depoda ekip yetkisi";
         els.roleBadge.className = "hidden md:inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-500/20 text-sky-200 border border-sky-400/30";
         els.sUserRoleBadge.textContent = adminDepots.length ? "Bu depoda Ekip (Silme Kapalı)" : "Ekip (Silme Kapalı)";
         els.sUserRoleBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300";
@@ -4969,7 +4982,7 @@ if (id) loadMaterials(false, true);
               <p class="font-mono font-bold text-slate-900 dark:text-white">${escapeHtml(r.tasnif_no || "-")}</p>
               <p class="text-slate-700 dark:text-slate-200 break-words">${escapeHtml(r.sistem_adi || "")}</p>
               <p class="text-[11px] text-slate-500 dark:text-slate-400">Tahditsiz ${escapeHtml(String(cleanNum(r.sistem_sayisi)))} • Fiziki ${escapeHtml(String(cleanNum(r.fiziki_sayisi)))}</p>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(new Date(r.silinme_zamani).toLocaleString("tr-TR"))} • ${escapeHtml(String(r.silen_email || "").split("@")[0] || "-")} sildi</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(new Date(r.silinme_zamani).toLocaleString("tr-TR"))} • ${escapeHtml(shortUserLabel(r.silen_email) || "-")} sildi</p>
             </div>
             <button type="button" data-restore-id="${Number(r.id)}" class="shrink-0 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition">Geri Getir</button>
           </div>`).join("") + more;
