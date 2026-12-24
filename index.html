@@ -244,6 +244,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-base font-extrabold tracking-tight truncate">Sivas Depo Mobil</h1>
             <p id="dsUserEmail" class="text-[11px] text-slate-300 truncate">-</p>
+            <p id="dsVersion" class="text-[10px] leading-tight text-slate-400 truncate"></p>
           </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
@@ -320,6 +321,7 @@
             <div class="flex items-center gap-1.5 text-[11px] text-slate-300">
               <span id="connDot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
               <span id="connText" class="truncate">Canlı</span>
+              <span id="headerVersion" class="truncate text-slate-400"></span>
             </div>
           </div>
         </button>
@@ -5876,10 +5878,8 @@ document.body.appendChild(modal);
 
 function registerOptionalServiceWorker() {
 const loaded = Date.parse(document.lastModified) || Date.now();
-const info = document.createElement("p");
-info.className = "text-center text-[11px] text-slate-400 py-3";
-info.textContent = `Uygulama sürümü: ${surumEtiketi()}`;
-els.depotSelectScreen.appendChild(info);
+document.getElementById("dsVersion").textContent = `Sürüm: ${surumEtiketi()}`;
+document.getElementById("headerVersion").textContent = `• Sürüm: ${surumEtiketi()}`;
 if (location.protocol !== "https:") return;
 const seen = Number(safeStorageGet("local", "sivas_depo_surum")) || 0;
 if (seen && loaded > seen) showToast(`Uygulama güncellendi ✓ Sürüm: ${surumEtiketi()}`);
