@@ -5899,76 +5899,85 @@ if (updates.length === 0 && inserts.length === 0) { showToast("Geçerli satır b
       showProgress(`${dep.ad} Excel hazırlanıyor...`, `${exportList.length} aktif kayıt`, 30);
       try {
         const wb = new window.ExcelJS.Workbook();
-        const ws = wb.addWorksheet(dep.ad.slice(0, 31));
-        const cols = [
-          { header: "Tasnif No", key: "tasnif_no", width: 20 },
-          { header: "Malzeme Adı", key: "sistem_adi", width: 42 },
-          { header: "Tahditsiz", key: "sistem_sayisi", width: 13 },
-          { header: "Fiziki Sayım", key: "fiziki_sayisi", width: 13 },
-          { header: "Fark", key: "fark", width: 11 },
-          { header: "Birim", key: "birim", width: 10 },
-          { header: "Depo / Raf", key: "loc", width: 26 },
-          { header: "Not / Açıklama", key: "not", width: 32 },
-          { header: dep.takipEtiketi, key: "makine_no", width: 24 },
-          { header: "Min Stok", key: "min_stok", width: 11 },
-          { header: "Son Sayım", key: "son_sayim", width: 14 },
-        ];
-        if (dep.kod === "sat4") cols.push({ header: "SKT", key: "skt", width: 13 });
-        ws.columns = cols;
-
-        const headerRow = ws.getRow(1);
-        headerRow.height = 24;
-        headerRow.eachCell((cell) => {
-          cell.font = { bold: true, color: { argb: "FFFFFFFF" }, name: "Calibri", size: 11 };
-          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0B1930" } };
-          cell.alignment = { vertical: "middle", horizontal: "center" };
-          cell.border = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
+        // Biçim, elle tutulan güncel depo Excel'iyle aynı: yazı tipi, ölçüler, sütun sırası, baskı ayarı
+        const ws = wb.addWorksheet(dep.kod === "loko" ? "KKY Güncel Depo Sayı" : dep.ad.slice(0, 31), {
+          views: [{ state: "frozen", ySplit: 1, zoomScale: 60, zoomScaleNormal: 60 }],
+          pageSetup: { orientation: "landscape", paperSize: 9, scale: 74, margins: { left: 0.75, right: 0.75, top: 1, bottom: 1, header: 0.5, footer: 0.5 } },
+          properties: { defaultRowHeight: 24.95 },
         });
+        const cols = [
+          { header: "Malzeme/\nTasnif No", key: "tasnif_no", width: 25.140625, align: "center" },
+          { header: "Malzeme kısa metni", key: "sistem_adi", width: 72.85546875 },
+          { header: "Tahditsiz\n klnb.", key: "sistem_sayisi", width: 23, align: "center", middle: true },
+          { header: "Birim", key: "birim", width: 17.7109375, align: "center" },
+          { header: "Fiziki ", key: "fiziki_sayisi", width: 18.28515625, align: "center" },
+          { header: "Adres", key: "adres", width: 47, align: "center" },
+          { header: "NOT", key: "not", width: 37.28515625, align: "center" },
+          { header: dep.takipEtiketi, key: "makine_no", width: 23.28515625, noFill: true },
+          // Sitedeki ek bilgiler, elle tutulan 8 sütunun sağında
+          { header: "Fark", key: "fark", width: 14, align: "center" },
+          { header: "Min Stok", key: "min_stok", width: 16, align: "center" },
+          { header: "Son Sayım", key: "son_sayim", width: 19, align: "center" },
+        ];
+        if (dep.kod === "sat4") cols.push({ header: "SKT", key: "skt", width: 17, align: "center", noFill: true });
+        const baseFont = { name: "Arial", size: 16 };
+        ws.columns = cols.map(({ header, key, width }) => ({ header, key, width, style: { font: baseFont } }));
 
-        const fillEq = { type: "pattern", pattern: "solid", fgColor: { argb: "FF70AD47" } };
-        const fillSur = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFF00" } };
-        const fillDef = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFF0000" } };
+        const thin = { style: "thin", color: { argb: "FF000000" } };
+        const border = { top: thin, left: thin, bottom: thin, right: thin };
+        const solid = (argb) => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
+        const headerRow = ws.getRow(1);
+        headerRow.height = 60.75;
+        for (let c = 1; c <= cols.length; c++) {
+          const cell = headerRow.getCell(c);
+          cell.font = { ...baseFont, bold: true };
+          cell.fill = solid(c <= 4 ? "FFC0C0C0" : "FFBFBFBF");
+          cell.alignment = { horizontal: "center", vertical: "middle", wrapText: c === 1 || c === 3 || c === 4 };
+          cell.border = border;
+        }
 
-        exportList.forEach((it, idx) => {
-          const rNum = idx + 2;
+        const ordered = exportList.slice().sort((a, b) => Number(a.id) - Number(b.id)); // Excel'deki satır sırası
+        ordered.forEach((it, idx) => {
           const sys = cleanNum(it.sistem_sayisi), fiz = cleanNum(it.fiziki_sayisi), diff = cleanNum(fiz - sys);
           const rowObj = {
             tasnif_no: String(it.tasnif_no || ""),
             sistem_adi: String(it.sistem_adi || ""),
             sistem_sayisi: sys,
+            birim: String(it.birim || "ADT").toUpperCase(),
             fiziki_sayisi: fiz,
-            fark: { formula: `D${rNum}-C${rNum}`, result: diff },
-            birim: String(it.birim || "AD").toUpperCase(),
-            loc: [String(it.depo_bolgesi || "").trim(), String(it.raf_adresi || "").trim()].filter(Boolean).join(" / "),
+            adres: [String(it.depo_bolgesi || "").trim(), String(it.raf_adresi || "").trim()].filter(Boolean).join(" "),
             not: String(it.not_aciklama || ""),
             makine_no: String(it.makine_no || ""),
-            min_stok: cleanNum(it.min_stok || 0) || "",
-            son_sayim: it.son_sayim_tarihi ? formatShortDateTr(it.son_sayim_tarihi) : "",
           };
           if (dep.kod === "sat4") rowObj.skt = it.skt_tarihi ? formatShortDateTr(it.skt_tarihi) : "";
+          const rNum = idx + 2;
+          rowObj.fark = { formula: `E${rNum}-C${rNum}`, result: diff };
+          rowObj.min_stok = cleanNum(it.min_stok || 0) || "";
+          rowObj.son_sayim = it.son_sayim_tarihi ? formatShortDateTr(it.son_sayim_tarihi) : "";
           const row = ws.addRow(rowObj);
-          const fill = Math.abs(diff) < 1e-9 ? fillEq : diff > 0 ? fillSur : fillDef;
-          for (let c = 1; c <= cols.length; c++) {
-            const cell = row.getCell(c);
-            cell.fill = fill;
-            cell.font = { name: "Calibri", size: 10, bold: c === 1 || c === 5, color: { argb: "FF000000" } };
-            cell.alignment = { vertical: "middle", horizontal: (c >= 3 && c <= 6) || c >= 10 ? "center" : "left", wrapText: c === 2 || c === 8 || c === 9 };
-            cell.border = { top: { style: "thin", color: { argb: "FF334155" } }, left: { style: "thin", color: { argb: "FF334155" } }, bottom: { style: "thin", color: { argb: "FF334155" } }, right: { style: "thin", color: { argb: "FF334155" } } };
-          }
+          row.height = 24.95;
+          const fill = solid(Math.abs(diff) < 1e-9 ? "FF70AD47" : diff > 0 ? "FFFFFF00" : "FFFF0000");
+          cols.forEach((col, i) => {
+            const cell = row.getCell(i + 1);
+            cell.font = baseFont;
+            cell.border = border;
+            cell.alignment = col.align ? { horizontal: col.align, vertical: col.middle ? "middle" : "top" } : { vertical: "top" };
+            if (!col.noFill) cell.fill = fill;
+          });
+          row.getCell(3).numFmt = Number.isInteger(sys) ? "#,##0" : "#,##0.##";
         });
 
-        ws.views = [{ state: "frozen", ySplit: 1 }];
         const lastColLet = String.fromCharCode(64 + cols.length);
-        ws.autoFilter = { from: "A1", to: `${lastColLet}${exportList.length + 1}` };
+        ws.autoFilter = { from: "A1", to: `${lastColLet}${ordered.length + 1}` };
 
-        // Elle tutulan Excel'deki gibi: renkler kurala bağlı, sayı değişince kendiliğinden güncellenir
+        // Renkler kurala bağlı: sayı değişince kendiliğinden güncellenir (C = Tahditsiz, E = Fiziki)
         const colorRule = (op, argb, priority) => ({
           type: "expression", priority,
-          formulae: [`AND(ISNUMBER($C2),ISNUMBER($D2),$C2${op}$D2)`],
+          formulae: [`AND(ISNUMBER($C2),ISNUMBER($E2),$C2${op}$E2)`],
           style: { fill: { type: "pattern", pattern: "solid", bgColor: { argb } } },
         });
         ws.addConditionalFormatting({
-          ref: `A2:${lastColLet}${Math.max(2000, exportList.length + 500)}`, // sonradan eklenen satırlar da renklensin
+          ref: `A2:${lastColLet}${Math.max(1999, ordered.length + 500)}`, // sonradan eklenen satırlar da renklensin
           rules: [colorRule("<", "FFFFFF00", 1), colorRule(">", "FFFF0000", 2), colorRule("=", "FF70AD47", 3)],
         });
 
