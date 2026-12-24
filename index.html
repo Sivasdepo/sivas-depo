@@ -485,7 +485,7 @@
             <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
             </svg>
-            <input id="searchInput" type="search" placeholder="Tasnif no, malzeme, işçi dili, raf, not veya makine no ara..."
+            <input id="searchInput" type="search" placeholder="Tasnif no, malzeme, raf, not veya makine no ara..."
               class="w-full h-10 pl-10 pr-16 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm focus:ring-2 focus:ring-depot-600 dark:focus:ring-sky-500 focus:outline-none" />
             <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
               <button id="btnClearSearch" type="button" aria-label="Aramayı temizle"
@@ -665,11 +665,6 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="sm:col-span-2">
-            <label for="fWorkerName" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">İşçi Dili (Usta / Saha Adı)</label>
-            <input id="fWorkerName" type="text" placeholder="Sahada bilinen farklı adı (isteğe bağlı)"
-              class="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm focus:ring-2 focus:ring-depot-600 focus:outline-none" />
-          </div>
           <div>
             <label for="fUnit" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Birim</label>
             <input id="fUnit" type="text" placeholder="AD"
@@ -1545,7 +1540,7 @@ let zoomIndex = 0;
         "appFooter",
         "itemModal", "itemModalTitle", "itemModalDepotBadge", "btnCloseItemModal", "itemForm", "fItemId",
         "fDuplicateWarn", "fDuplicateWarnText", "btnOpenDuplicate",
-        "fTasnif", "fSystemName", "fWorkerName", "fUnit", "fSystemQty", "fPhysicalQty",
+        "fTasnif", "fSystemName", "fUnit", "fSystemQty", "fPhysicalQty",
         "fDiffPreview", "fMinStock", "fSktWrap", "fSktDate",
         "quickIssueWrap", "quickIssueMachine", "quickIssueQty", "btnQuickIssue",
         "fRegion", "fRegionCustom", "fShelf", "fNote", "fMakineNoLabel", "fMakineNo", "btnClearMakineNo", "fMakineDbHint",
@@ -2969,7 +2964,7 @@ if (Math.abs(s) < 1e-9 && Math.abs(f) < 1e-9) { st.zero++; return; }
       els.headerDepotIconWrap.className = ac.headerIcon;
       els.headerDepotTitle.textContent = dep.ad;
       els.loadingStateText.textContent = `${dep.ad} kayıtları yükleniyor...`;
-      els.searchInput.placeholder = `Tasnif no, malzeme, işçi dili, raf, not veya ${dep.takipEtiketi.toLowerCase()} ara...`;
+      els.searchInput.placeholder = `Tasnif no, malzeme, raf, not veya ${dep.takipEtiketi.toLowerCase()} ara...`;
       els.thTakipNo.textContent = dep.takipEtiketi;
       els.takipSummaryIcon.textContent = dep.takipIcon;
       els.takipSummaryBtnText.textContent = dep.takipOzetEtiketi;
@@ -3414,7 +3409,7 @@ if (statusFilter === "counted" && !isCountedThisMonth(it)) return false;
 if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) return false;
         if (qTokens.length > 0) {
           const hay = normTr([
-            it.tasnif_no, it.sistem_adi, it.isci_adi, it.depo_bolgesi,
+            it.tasnif_no, it.sistem_adi, it.depo_bolgesi,
             it.raf_adresi, it.not_aciklama, it.makine_no, it.birim,
           ].join(" "));
           for (const tok of qTokens) {
@@ -3491,7 +3486,6 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
         const critical = isCriticalItem(it);
         const countedNow = canVerify && isCountedThisMonth(it);
         const loc = [String(it.depo_bolgesi || "").trim(), String(it.raf_adresi || "").trim()].filter(Boolean).join(" / ");
-        const worker = String(it.isci_adi || "").trim();
         const note = String(it.not_aciklama || "").trim();
         const makine = String(it.makine_no || "").trim();
         const unit = String(it.birim || "").trim().toUpperCase();
@@ -3558,7 +3552,6 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
                     : ""}
                 </div>
                 <h3 class="mt-1.5 text-sm font-bold text-slate-900 dark:text-white leading-snug line-clamp-2">${escapeHtml(it.sistem_adi || "-")}</h3>
-                ${worker ? `<p class="text-[11px] font-medium text-sky-700 dark:text-sky-400 mt-0.5 truncate">Saha: ${escapeHtml(worker)}</p>` : ""}
               </div>
               ${photoHtml}
             </div>
@@ -3936,7 +3929,6 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
         const diff = cleanNum(fiz - sys);
         const zeroed = isZeroedItem(it);
         const loc = [String(it.depo_bolgesi || "").trim(), String(it.raf_adresi || "").trim()].filter(Boolean).join(" / ");
-        const worker = String(it.isci_adi || "").trim();
         const makine = String(it.makine_no || "").trim();
 
         let rowStyle = "background:#70AD47;color:#000000;";
@@ -3949,7 +3941,6 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
             <td class="px-2 py-2 border-r border-black/15 font-mono whitespace-nowrap"><button type="button" data-barcode="${idStr}" title="Barkodu göster" class="inline-flex items-center gap-1.5 px-1 py-1 rounded hover:bg-white/60"><svg viewBox="0 0 16 12" class="w-3.5 h-3 shrink-0" fill="currentColor" aria-hidden="true"><path d="M0 0h2v12H0zM3 0h1v12H3zM5 0h3v12H5zM9 0h1v12H9zM11 0h2v12h-2zM14 0h2v12h-2z"/></svg><span class="underline decoration-dotted underline-offset-2">${escapeHtml(it.tasnif_no || "-")}</span></button></td>
             <td class="px-3 py-2 border-r border-black/15">
               <div>${escapeHtml(it.sistem_adi || "-")} ${!zeroed && isCriticalItem(it) ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-black/80 text-white text-[9px]">KRİTİK</span>` : ""}</div>
-              ${worker ? `<div class="text-[10px] opacity-80 font-medium">Saha: ${escapeHtml(worker)}</div>` : ""}
             </td>
             <td class="px-3 py-2 border-r border-black/15 text-center tabular-nums font-bold whitespace-nowrap">${formatNum(sys)}</td>
             <td class="px-2 py-1.5 border-r border-black/15 text-center whitespace-nowrap">
@@ -4513,7 +4504,6 @@ confirmedModalQty = null;
         els.fItemId.value = String(item.id);
         els.fTasnif.value = String(item.tasnif_no || "");
         els.fSystemName.value = String(item.sistem_adi || "");
-        els.fWorkerName.value = String(item.isci_adi || "");
         els.fUnit.value = String(item.birim || "");
         els.fSystemQty.value = cleanNum(item.sistem_sayisi);
         els.fPhysicalQty.value = cleanNum(item.fiziki_sayisi);
@@ -4559,7 +4549,6 @@ els.quickIssueWrap.classList.remove("hidden");
         els.fItemId.value = "";
         els.fTasnif.value = "";
         els.fSystemName.value = "";
-        els.fWorkerName.value = "";
         els.fUnit.value = "AD";
         els.fSystemQty.value = "0";
         els.fPhysicalQty.value = "0";
@@ -4737,7 +4726,6 @@ function stepPhotoZoom(delta) {
       if (!tasnif || !name) { showToast("Tasnif No ve Malzeme Adı zorunludur.", true); return; }
       if (sysQty < 0 || fizQty < 0) { showToast("Tahditsiz ve Fiziki sayılar 0'ın altına düşemez.", true); return; }
 
-      const workerVal = els.fWorkerName.value.trim();
       const unitVal = els.fUnit.value.trim().toUpperCase();
       let makineVal = els.fMakineNo.value.trim();
       let clearedMachineByConfirm = false;
@@ -4800,7 +4788,6 @@ function stepPhotoZoom(delta) {
         raf_adresi: els.fShelf.value.trim(),
         not_aciklama: els.fNote.value.trim(),
       };
-      if (detectedColumns.has("isci_adi")) payload.isci_adi = workerVal;
       if (detectedColumns.has("birim")) payload.birim = unitVal || "AD";
       if (detectedColumns.has("makine_no")) payload.makine_no = makineVal;
       if (detectedColumns.has("min_stok")) payload.min_stok = minStockVal;
@@ -4855,7 +4842,6 @@ function stepPhotoZoom(delta) {
         dbSaved = true;
         const sid = String(saved.id);
         const existingLocal = localMetaMap[sid] || {};
-        if (!detectedColumns.has("isci_adi")) existingLocal.isci_adi = workerVal;
         if (!detectedColumns.has("birim")) existingLocal.birim = unitVal || "AD";
         if (!detectedColumns.has("makine_no")) existingLocal.makine_no = makineVal;
         if (!detectedColumns.has("min_stok")) existingLocal.min_stok = minStockVal;
@@ -5282,7 +5268,7 @@ logMovement({ malzeme_id: it.id, tasnif_no: it.tasnif_no, sistem_adi: it.sistem_
 
       const filtered = !q ? takipGroupsCache : takipGroupsCache.filter((g) => (
         normTr(g.label).includes(q) ||
-        g.rows.some((r) => normTr(`${r.item.tasnif_no} ${r.item.sistem_adi} ${r.item.isci_adi}`).includes(q))
+        g.rows.some((r) => normTr(`${r.item.tasnif_no} ${r.item.sistem_adi}`).includes(q))
       ));
 
       if (filtered.length === 0) {
@@ -5817,7 +5803,6 @@ async function handleExcelImportFile(file) {
         const cRegion = findCol((h) => h.includes("bolge") || (h.includes("depo") && !h.includes("raf") && !h.includes("kod")));
         const cShelf = findCol((h) => h.includes("raf") && !h.includes("depo"));
         const cNote = findCol((h) => h.includes("not") || h.includes("aciklama"));
-        const cWorker = findCol((h) => h.includes("isci") || h.includes("usta") || h.includes("saha"));
         const cAdres = findCol((h) => h.includes("adres"));
 const cSkt = findCol((h) => h === "skt" || h.includes("son kullanma"));
 const cMin = findCol((h) => h.includes("min stok") || h.includes("kritik") || h.includes("asgari"));
@@ -5847,7 +5832,7 @@ if (tasnif) record.tasnif_no = tasnif;
 if (name) record.sistem_adi = name;
 if (cell(cSystem)) record.sistem_sayisi = Math.max(0, cleanNum(row[cSystem]));
 if (cell(cFiziki)) record.fiziki_sayisi = Math.max(0, cleanNum(row[cFiziki]));
-text(cNote, "not_aciklama"); text(cMakine, "makine_no", "makine_no"); text(cWorker, "isci_adi", "isci_adi"); text(cUnit, "birim", "birim");
+text(cNote, "not_aciklama"); text(cMakine, "makine_no", "makine_no"); text(cUnit, "birim", "birim");
 if (record.birim) record.birim = record.birim.toUpperCase();
 if (cell(cMin) && detectedColumns.has("min_stok")) record.min_stok = Math.max(0, cleanNum(row[cMin]));
 if (cell(cSkt) && detectedColumns.has("skt_tarihi")) { const d = excelDate(row[cSkt]); if (d) record.skt_tarihi = d; }
@@ -5912,7 +5897,6 @@ if (updates.length === 0 && inserts.length === 0) { showToast("Geçerli satır b
           { header: "Birim", key: "birim", width: 10 },
           { header: "Depo / Raf", key: "loc", width: 26 },
           { header: "Not / Açıklama", key: "not", width: 32 },
-          { header: "İşçi Dili", key: "isci", width: 24 },
           { header: dep.takipEtiketi, key: "makine_no", width: 24 },
           { header: "Min Stok", key: "min_stok", width: 11 },
           { header: "Son Sayım", key: "son_sayim", width: 14 },
@@ -5945,7 +5929,6 @@ if (updates.length === 0 && inserts.length === 0) { showToast("Geçerli satır b
             birim: String(it.birim || "AD").toUpperCase(),
             loc: [String(it.depo_bolgesi || "").trim(), String(it.raf_adresi || "").trim()].filter(Boolean).join(" / "),
             not: String(it.not_aciklama || ""),
-            isci: String(it.isci_adi || ""),
             makine_no: String(it.makine_no || ""),
             min_stok: cleanNum(it.min_stok || 0) || "",
             son_sayim: it.son_sayim_tarihi ? formatShortDateTr(it.son_sayim_tarihi) : "",
@@ -5957,7 +5940,7 @@ if (updates.length === 0 && inserts.length === 0) { showToast("Geçerli satır b
             const cell = row.getCell(c);
             cell.fill = fill;
             cell.font = { name: "Calibri", size: 10, bold: c === 1 || c === 5, color: { argb: "FF000000" } };
-            cell.alignment = { vertical: "middle", horizontal: (c >= 3 && c <= 6) || c >= 11 ? "center" : "left", wrapText: c === 2 || c === 8 || c === 10 };
+            cell.alignment = { vertical: "middle", horizontal: (c >= 3 && c <= 6) || c >= 10 ? "center" : "left", wrapText: c === 2 || c === 8 || c === 9 };
             cell.border = { top: { style: "thin", color: { argb: "FF334155" } }, left: { style: "thin", color: { argb: "FF334155" } }, bottom: { style: "thin", color: { argb: "FF334155" } }, right: { style: "thin", color: { argb: "FF334155" } } };
           }
         });
