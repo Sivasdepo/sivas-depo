@@ -308,9 +308,9 @@
   <div id="appShell" class="hidden min-h-screen flex flex-col">
 
     <header class="sticky top-0 z-30 bg-depot-900 dark:bg-slate-900/95 backdrop-blur border-b border-white/10 text-white shadow-md">
-      <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
+      <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
         <button id="btnBackToDepots" type="button" title="Depo seçim ekranına dön"
-          class="flex items-center gap-2.5 min-w-0 text-left hover:opacity-90 transition">
+          class="w-full md:w-auto flex items-center gap-2.5 min-w-0 text-left hover:opacity-90 transition"
           <div id="headerDepotIconWrap" class="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/30 text-sky-300 flex items-center justify-center shrink-0 text-base">
             🚆
           </div>
@@ -323,13 +323,20 @@
           </div>
         </button>
 
-        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div class="w-full md:w-auto flex items-center justify-between md:justify-end gap-1.5 sm:gap-2 shrink-0">
+
           <button id="btnOfflineQueue" type="button" title="Çevrimdışı bekleyen işlemler"
             class="hidden h-9 px-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold flex items-center gap-1 shadow-sm transition animate-pulse">
             <span>Bekleyen:</span>
             <span id="offlineQueueCount">0</span>
           </button>
-
+<button id="btnExportExcelPc" type="button" title="Renkli Excel (.xlsx) indir"
+  class="hidden md:flex h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold items-center gap-1.5 shadow-sm transition shrink-0">
+  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+  </svg>
+  <span>Renkli Excel</span>
+</button>
           
 
           <button id="btnNewItem" type="button" title="Yeni malzeme ekle"
@@ -346,7 +353,15 @@
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
             </svg>
           </button>
-
+<button id="btnThemePc" type="button" aria-label="Temayı değiştir" title="Tema"
+  class="hidden md:flex w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white items-center justify-center transition shrink-0">
+  <svg class="w-4 h-4 dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+  </svg>
+  <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+  </svg>
+</button>
           
 
           <button id="btnOpenSettings" type="button" aria-label="Ayarlar ve güvenlik" title="Ayarlar"
@@ -935,7 +950,7 @@
           <p id="sAdminNotice" class="hidden mt-1 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 px-3 py-2 text-amber-800 dark:text-amber-200 font-medium leading-relaxed"></p>
         </div>
 <!-- Renkli Excel ve Tema -->
-  <div class="space-y-2">
+  <div class="space-y-2 md:hidden">
     <button id="btnExportExcel" type="button" title="Renkli Excel (.xlsx) indir"
       class="w-full h-10 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition">
       <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -5441,7 +5456,8 @@ if (els.btnForgotPassword) {
   els.settingsModal?.classList.add("hidden");
   exportColoredExcel();
 });
-
+document.getElementById("btnExportExcelPc")?.addEventListener("click", exportColoredExcel);
+document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
       els.btnOpenDashboard.addEventListener("click", openDashboardModal);
       els.btnCloseDashboard.addEventListener("click", () => els.dashboardModal.classList.add("hidden"));
       els.dashboardModal.addEventListener("click", (e) => { if (e.target === els.dashboardModal) els.dashboardModal.classList.add("hidden"); });
