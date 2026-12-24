@@ -1359,7 +1359,7 @@ ALTER TABLE public.stok_hareketleri ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "hareket_read_auth" ON public.stok_hareketleri;
 CREATE POLICY "hareket_read_auth" ON public.stok_hareketleri FOR SELECT TO authenticated USING (true);
 DROP POLICY IF EXISTS "hareket_insert_auth" ON public.stok_hareketleri;
-CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO authenticated WITH CHECK (true);
+CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO authenticated WITH CHECK (lower(coalesce(yapan_email,'')) = lower(coalesce(auth.jwt() ->> 'email','')));
 -- Tam SQL icin: supabase_tum_kurulum_sql.txt dosyasini kullanin.`;
 
     let supabaseUrl = (safeStorageGet("local", KEYS.connUrl) || DEFAULT_SUPABASE_URL).replace(/\/+$/, "");
@@ -2764,13 +2764,14 @@ break;
       const s = cleanNum(row.sistem_sayisi);
       const f = cleanNum(row.fiziki_sayisi);
       if (String(row.makine_no || "").trim()) st.takip++;
-      if (Math.abs(s) < 1e-9 && Math.abs(f) < 1e-9) { st.zero++; return; }
+      if (cleanNum(row.min_stok) > 0 && f <= cleanNum(row.min_stok)) st.critical++;
+if (Math.abs(s) < 1e-9 && Math.abs(f) < 1e-9) { st.zero++; return; }
       st.active++;
       const diff = cleanNum(f - s);
       if (Math.abs(diff) < 1e-9) st.equal++;
       else if (diff > 0) st.surplus++;
       else st.deficit++;
-      if (cleanNum(row.min_stok) > 0 && f <= cleanNum(row.min_stok)) st.critical++;
+      
       if (isCountedThisMonth(row)) st.counted++;
     }
 
@@ -2869,7 +2870,7 @@ break;
       els.adminToolsDepotName.textContent = dep.ad;
       els.clearAllDepotName.textContent = dep.ad;
       els.printReportDepotLabel.textContent = `${dep.takipIcon} ${dep.ad}`;
-      els.appFooter.innerHTML = `Sivas Depo Mobil v2.0 • <strong>${escapeHtml(dep.ad)}</strong> • Çevrimdışı kuyruk ve canlı eşitleme aktif.`;
+      els.appFooter.innerHTML = `Sivas Depo Mobil v2.0 • <strong>${escapeHtml(dep.ad)}</strong> • Sürüm: ${surumEtiketi()}`;
       document.title = `${dep.ad} — Sivas Depo Mobil`;
       renderDepotTabs();
     }
@@ -3154,13 +3155,14 @@ if (els.btnCountedFilter) els.btnCountedFilter.classList.toggle("hidden", !detec
       let activeCount = 0, zeroCount = 0, machineCount = 0, eq = 0, sur = 0, def = 0, crit = 0, counted = 0;
       for (const it of allItems) {
         if (String(it.makine_no || "").trim() !== "") machineCount++;
-        if (isZeroedItem(it)) { zeroCount++; continue; }
+        if (isCriticalItem(it)) crit++;
+if (isZeroedItem(it)) { zeroCount++; continue; }
         activeCount++;
         const diff = getDiff(it);
         if (Math.abs(diff) < 1e-9) eq++;
         else if (diff > 0) sur++;
         else def++;
-        if (isCriticalItem(it)) crit++;
+        
         if (isCountedThisMonth(it)) counted++;
       }
       els.sRecordCount.textContent = `${activeCount} aktif${zeroCount > 0 ? `, ${zeroCount} biten (0/0)` : ""}${machineCount > 0 ? ` • ${machineCount} ${dep.takipNotluEtiketi}` : ""} malzeme`;
@@ -3240,13 +3242,14 @@ if (els.tasnifFilter) {
 
       for (const it of allItems) {
         if (String(it.makine_no || "").trim() !== "") machineCnt++;
-        if (isZeroedItem(it)) { zeroCnt++; continue; }
+        if (isCriticalItem(it)) critCnt++;
+if (isZeroedItem(it)) { zeroCnt++; continue; }
         activeTotal++;
         const diff = getDiff(it);
         if (Math.abs(diff) < 1e-9) equalCnt++;
         else if (diff > 0) surplusCnt++;
         else deficitCnt++;
-        if (isCriticalItem(it)) critCnt++;
+        
         if (isCountedThisMonth(it)) countedCnt++;
       }
 
@@ -3279,8 +3282,8 @@ if (els.btnCountedFilter) els.btnCountedFilter.textContent = countedCnt > 0 ? `S
         } else if (statusFilter === "machine") {
           if (!hasMachine) return false;
         } else {
-          if (zeroed) return false;
-          const diff = getDiff(it);
+          if (zeroed && !(statusFilter === "critical" && isCriticalItem(it))) return false;
+const diff = getDiff(it);
           if (statusFilter === "equal" && Math.abs(diff) >= 1e-9) return false;
           if (statusFilter === "surplus" && diff <= 1e-9) return false;
           if (statusFilter === "deficit" && diff >= -1e-9) return false;
@@ -3368,7 +3371,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
         const fiz = cleanNum(it.fiziki_sayisi);
         const diff = cleanNum(fiz - sys);
         const zeroed = isZeroedItem(it);
-        const critical = !zeroed && isCriticalItem(it);
+        const critical = isCriticalItem(it);
         const countedNow = canVerify && isCountedThisMonth(it);
         const loc = [String(it.depo_bolgesi || "").trim(), String(it.raf_adresi || "").trim()].filter(Boolean).join(" / ");
         const worker = String(it.isci_adi || "").trim();
@@ -3376,7 +3379,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
         const makine = String(it.makine_no || "").trim();
         const unit = String(it.birim || "").trim().toUpperCase();
         const cachedPhoto = getCachedPhoto(it);
-        const showPhotoSlot = Boolean(cachedPhoto) || it.foto_var === true;
+        const showPhotoSlot = Boolean(cachedPhoto) || (it.foto_var === true && !photoCache.has(String(it.id)));
         const sktInfo = dep.kod === "sat4" ? getSktStatus(it.skt_tarihi) : null;
 
         let cardCls = "bg-white dark:bg-slate-900 border-emerald-300 dark:border-emerald-800/80";
@@ -4495,8 +4498,9 @@ if (id) loadMaterials(false, true);
 
     async function handlePurgeZeroItems() {
       if (!isAdmin) return;
-      const dep = getActiveDepot();
-      const zeroItems = allItems.filter(isZeroedItem);
+if (!navigator.onLine) { showToast("Silmek için internet gerekli.", true); return; }
+const dep = getActiveDepot();
+const zeroItems = allItems.filter(isZeroedItem);
       if (zeroItems.length === 0) return;
       const ok = await openConfirm("Biten (0/0) Kayıtları Kalıcı Sil", `${dep.ad} deposunda ${zeroItems.length} biten (0/0) kayıt kalıcı olarak silinecek. Emin misiniz?`, "Hepsini Sil", "Vazgeç", "danger");
       if (!ok) return;
@@ -4506,6 +4510,7 @@ if (id) loadMaterials(false, true);
       for (const it of zeroItems) {
         try {
           await deleteMaterial(it.id);
+logMovement({ malzeme_id: it.id, tasnif_no: it.tasnif_no, sistem_adi: it.sistem_adi, islem_turu: "silme", not_aciklama: "Biten (0/0) toplu silme" });
           serverItems = serverItems.filter((x) => String(x.id) !== String(it.id));
           allItems = allItems.filter((x) => String(x.id) !== String(it.id));
           delete localMetaMap[String(it.id)];
@@ -4809,7 +4814,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       if (hasMovementsTable && navigator.onLine) {
         try {
           const since = new Date(Date.now() - 30 * 86400000).toISOString();
-          const resp = await fetch(`${supabaseUrl}/rest/v1/${MOVEMENTS_TABLE}?select=depo_kodu,tasnif_no,sistem_adi,fark_fiziki&created_at=gte.${encodeURIComponent(since)}&fark_fiziki=lt.0&limit=1000`, {
+          const resp = await fetch(`${supabaseUrl}/rest/v1/${MOVEMENTS_TABLE}?select=depo_kodu,tasnif_no,sistem_adi,fark_fiziki,islem_turu&created_at=gte.${encodeURIComponent(since)}&islem_turu=in.(inline_eksi,hizli_cikis,geri_al)&order=created_at.desc&limit=1000`, {
             headers: buildHeaders(false),
           });
           if (resp.ok) {
@@ -4818,10 +4823,12 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
             for (const r of rows) {
               const key = `${r.depo_kodu}||${r.tasnif_no}`;
               const prev = map.get(key) || { depo: r.depo_kodu, tasnif: r.tasnif_no, ad: r.sistem_adi, qty: 0 };
-              prev.qty += Math.abs(cleanNum(r.fark_fiziki));
+              const f = cleanNum(r.fark_fiziki);
+if (r.islem_turu === "geri_al" ? f <= 0 : f >= 0) continue;
+prev.qty -= f;
               map.set(key, prev);
             }
-            const top = Array.from(map.values()).sort((a, b) => b.qty - a.qty).slice(0, 8);
+            const top = Array.from(map.values()).filter((t) => t.qty > 0).sort((a, b) => b.qty - a.qty).slice(0, 8);
             if (top.length > 0) {
               topIssuedHtml = top.map((t) => `
                 <div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-200 dark:border-slate-800 last:border-0">
@@ -4928,9 +4935,9 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
         `;
       } else {
         const list = allItems.filter((it) => {
-          if (isZeroedItem(it)) return false;
-          const diff = getDiff(it);
-          if (scope === "diff") return Math.abs(diff) >= 1e-9;
+          if (isZeroedItem(it) && !(scope === "critical" && isCriticalItem(it))) return false;
+const diff = getDiff(it);
+if (scope === "diff") return Math.abs(diff) >= 1e-9;
           if (scope === "deficit") return diff < -1e-9;
           if (scope === "critical") return isCriticalItem(it);
           return false;
@@ -5277,7 +5284,10 @@ if (updates.length === 0 && inserts.length === 0) { showToast("Geçerli satır b
         if (hadItems && (!Array.isArray(deleted) || deleted.length === 0)) {
           throw new Error("Yetki (RLS) nedeniyle veritabanından kayıt silinemedi. Hiçbir kayıt temizlenmedi.");
         }
-        for (const it of allItems) { delete localMetaMap[String(it.id)]; photoCache.delete(String(it.id)); }
+        offlineQueue = offlineQueue.filter((op) => op.depo_kodu !== activeDepotCode);
+saveOfflineQueue();
+logMovement({ islem_turu: "silme", not_aciklama: `Depo temizlendi: ${deleted.length} kayıt` });
+for (const it of allItems) { delete localMetaMap[String(it.id)]; photoCache.delete(String(it.id)); }
         serverItems = [];
         allItems = [];
         saveLocalMeta();
@@ -5610,8 +5620,9 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
         const ok = await openConfirm("Kuyruğu Temizle", "Gönderilmemiş tüm çevrimdışı işlemler silinecek. Emin misiniz?", "Sil", "Vazgeç", "danger");
         if (!ok) return;
         offlineQueue = [];
-        saveOfflineQueue();
-        allItems = applyQueueOverlay(serverItems, activeDepotCode);
+saveOfflineQueue();
+allItems = applyQueueOverlay(serverItems, activeDepotCode);
+updateSettingsCounts();
         applyFiltersAndRender();
 updateOfflineCacheStatusUI();
         els.offlineQueueModal.classList.add("hidden");
@@ -5761,6 +5772,7 @@ updateOfflineCacheStatusUI();
         const curS = cleanNum(els.fSystemQty.value), curF = cleanNum(els.fPhysicalQty.value);
         const nextS = Math.max(0, cleanNum(curS - qty)), nextF = Math.max(0, cleanNum(curF - qty));
         const actualDec = Math.max(cleanNum(curS - nextS), cleanNum(curF - nextF));
+if (actualDec <= 0) { showToast("Stok zaten 0.", true); return; }
         const res = await openConfirm(
           "Hızlı Malzeme Çıkışı Onayı",
           `${els.fTasnif.value.trim() || "-"} için Tahditsiz (${formatNum(curS)} → ${formatNum(nextS)}) ve Fiziki (${formatNum(curF)} → ${formatNum(nextF)}) düşecek. Emin misiniz?`,
@@ -5841,56 +5853,53 @@ else if (document.getElementById("changePasswordModal")?.classList.contains("hid
       });
     }
 
-    function registerOptionalServiceWorker() {
-  if (!("serviceWorker" in navigator)) return;
-  if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return;
-  let refreshing = false;
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (refreshing) return;
-    refreshing = true;
-    location.reload();
-  });
-  const showUpdateToast = (worker) => {
-    if (!worker || document.getElementById("swUpdateModal")) return;
-    const modal = document.createElement("div");
-    modal.id = "swUpdateModal";
-    modal.className = "fixed inset-0 z-[100] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4";
-    modal.innerHTML = `
-      <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 shadow-2xl text-center space-y-4">
-        <div class="mx-auto w-12 h-12 rounded-full bg-sky-100 dark:bg-sky-900/40 text-sky-600 dark:text-sky-400 flex items-center justify-center text-2xl">↻</div>
-        <div class="space-y-1">
-          <h3 class="text-base font-bold text-slate-900 dark:text-white">Yeni Sürüm Hazır</h3>
-          <p class="text-xs text-slate-600 dark:text-slate-300">Uygulamanın güncel sürümü yüklendi. Değişikliklerin aktif olması için şimdi yenilemek ister misiniz?</p>
-        </div>
-        <div class="flex items-center gap-2 pt-1">
-          <button type="button" data-sw-later class="flex-1 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition">Daha Sonra</button>
-          <button type="button" data-sw-reload class="flex-1 h-10 rounded-xl bg-depot-800 hover:bg-depot-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-extrabold transition">Şimdi Yenile</button>
-        </div>
-      </div>
-    `;
-    modal.querySelector("[data-sw-later]").addEventListener("click", () => modal.remove());
-    modal.querySelector("[data-sw-reload]").addEventListener("click", () => {
-      modal.remove();
-      worker.postMessage({ type: "SKIP_WAITING" });
-    });
-    document.body.appendChild(modal);
-  };
-  navigator.serviceWorker.register("./sw.js").then((reg) => {
-    reg.update().catch(() => {});
-    if (reg.waiting) showUpdateToast(reg.waiting);
-    reg.addEventListener("updatefound", () => {
-      const nw = reg.installing;
-      if (!nw) return;
-      nw.addEventListener("statechange", () => {
-        if (nw.state === "installed" && navigator.serviceWorker.controller) {
-          showUpdateToast(nw);
-        }
-      });
-    });
-  }).catch(() => {});
+    function surumEtiketi() {
+return new Date(Date.parse(document.lastModified) || Date.now()).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-    async function initApp() {
+function showUpdateModal(onLater) {
+const modal = document.createElement("div");
+modal.id = "updateModal";
+modal.className = "fixed inset-0 z-[100] bg-slate-950/70 flex items-center justify-center p-4";
+modal.innerHTML = `<div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-5 text-center space-y-3">
+<h3 class="text-base font-extrabold">Yeni Sürüm Hazır</h3>
+<p class="text-xs">Site güncellendi. Kullanmak için yenileyin.</p>
+<div class="flex gap-2"><button type="button" data-later class="flex-1 h-10 rounded-xl border border-slate-300 text-xs font-bold">Daha Sonra</button>
+<button type="button" data-reload class="flex-1 h-10 rounded-xl bg-sky-500 text-slate-950 text-xs font-extrabold">Şimdi Yenile</button></div></div>`;
+modal.querySelector("[data-later]").addEventListener("click", () => { modal.remove(); onLater(); });
+modal.querySelector("[data-reload]").addEventListener("click", async () => {
+try { await fetch(location.href.split("#")[0], { cache: "reload" }); } catch {}
+location.reload();
+});
+document.body.appendChild(modal);
+}
+
+function registerOptionalServiceWorker() {
+const loaded = Date.parse(document.lastModified) || Date.now();
+const info = document.createElement("p");
+info.className = "text-center text-[11px] text-slate-400 py-3";
+info.textContent = `Uygulama sürümü: ${surumEtiketi()}`;
+els.depotSelectScreen.appendChild(info);
+if (location.protocol !== "https:") return;
+const seen = Number(safeStorageGet("local", "sivas_depo_surum")) || 0;
+if (seen && loaded > seen) showToast(`Uygulama güncellendi ✓ Sürüm: ${surumEtiketi()}`);
+safeStorageSet("local", "sivas_depo_surum", String(Math.max(loaded, seen)));
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+let skipped = 0;
+const check = async () => {
+if (!navigator.onLine || document.hidden || document.getElementById("updateModal")) return;
+try {
+const r = await fetch(`./index.html?v=${Date.now()}`, { method: "HEAD", cache: "no-store" });
+const server = Date.parse(r.headers.get("last-modified"));
+if (r.ok && server > loaded + 5000 && server > skipped) showUpdateModal(() => { skipped = server; });
+} catch {}
+};
+setTimeout(check, 4000);
+setInterval(check, 5 * 60 * 1000);
+document.addEventListener("visibilitychange", check);
+}
+
+async function initApp() {
       initTheme();
       cacheElements();
       loadLocalMeta();
