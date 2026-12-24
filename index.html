@@ -1064,6 +1064,17 @@
           <p id="offlineCacheStatusText" class="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">Kontrol ediliyor...</p>
         </div>
 
+        <div id="sNotifyBox" class="rounded-2xl bg-white dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 p-4 space-y-2">
+          <p class="font-bold text-slate-800 dark:text-slate-100">🔔 Bildirimler</p>
+          <p id="notifyStatus" class="text-[11px] leading-relaxed text-slate-700 dark:text-slate-200">Kontrol ediliyor...</p>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnNotifyOn" type="button" class="hidden h-10 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">Bildirimleri Aç</button>
+            <button id="btnNotifyTest" type="button" class="hidden h-10 px-4 rounded-xl border border-sky-600 text-sky-700 dark:text-sky-300 text-xs font-bold transition">Deneme Bildirimi Gönder</button>
+            <button id="btnNotifyOff" type="button" class="hidden h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 text-xs font-bold transition">Bu Cihazda Kapat</button>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Başka biri stok girişi veya çıkışı yapınca, ya da bir malzeme kritik seviyeye düşünce haber verir.</p>
+        </div>
+
         <div id="sNonAdminBox" class="rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/60 p-3.5 space-y-1.5 text-slate-700 dark:text-slate-200 leading-relaxed">
           <p><strong>Yetki Bilgisi:</strong> 3 depoyu da görüntüleyip sayım, fotoğraf, takip notu ve yeni kayıt ekleyebilirsiniz. Yalnızca <strong>silme</strong>, toplu temizleme ve tam yedek işlemleri Yönetici hesabına aittir.</p>
           <p><strong>Çevrimdışı Çalışma:</strong> İnternet kesildiğinde yaptığınız <span class="font-mono">− / +</span> işlemleri otomatik sıraya alınır ve bağlantı gelince gönderilir.</p>
@@ -1563,7 +1574,7 @@ let zoomIndex = 0;
         "sServerUrl", "sRecordCount", "sSchemaStatus", "sAdminNotice", "sNonAdminBox",
         "offlineCacheStatusBox", "offlineCacheStatusText", "btnPrefetchAllDepots",
         "sqlSetupDetails", "sqlSetupCode", "btnCopySql", "adminToolsBox", "adminToolsDepotName",
-        "excelFileInput", "btnClearAllTrigger", "btnDownloadJsonBackup", "btnDownloadXlsxBackup", "chkBackupIncludePhotos",
+        "excelFileInput", "btnClearAllTrigger", "btnDownloadJsonBackup", "btnDownloadXlsxBackup", "notifyStatus", "btnNotifyOn", "btnNotifyTest", "btnNotifyOff", "chkBackupIncludePhotos",
         "btnShowTrash", "btnRestoreAllTrash", "trashList",
         "btnScan", "scanModal", "btnCloseScan", "scanVideo", "scanStatus", "btnScanTorch",
         "barcodeModal", "barcodePos", "btnCloseBarcode", "barcodeTasnif", "barcodeBox", "barcodeName", "barcodeLoc", "btnBarcodePrev", "btnBarcodeNext",
@@ -1868,8 +1879,8 @@ function getCachedPhoto(item) {
 
     // Kullanıcı adlarının ekranda görünen hali (listede olmayanın ilk harfi büyütülür)
     const USER_NAMES = {
-      yonetici: "Yönetici", yonetici1: "Yönetici 1", yonetici2: "Yönetici 2",
-      ramazan: "Ramazan", ahmet: "Ahmet", yildiray: "Yıldıray",
+      yonetici: "Yasin", yonetici1: "Yönetici 1", yonetici2: "Yönetici 2",
+      kemal: "Kemal", ramazan: "Ramazan", ahmet: "Ahmet", yildiray: "Yıldıray",
     };
 
     function shortUserLabel(email) {
@@ -5713,6 +5724,131 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       `;
     }
 
+    // ---- BİLDİRİMLER (Web Push) ----
+    const PUSH_FLAG = "sivas_depo_bildirim";
+    let pushPublicKey = "";
+    const notifyUrl = () => `${supabaseUrl}/functions/v1/bildirim`;
+    const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    const isIosDevice = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+    function base64UrlToBytes(value) {
+      const b64 = String(value).replace(/-/g, "+").replace(/_/g, "/");
+      const raw = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
+      return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+    }
+
+    async function getPushSubscription() {
+      if (!pushSupported()) return null;
+      const reg = await navigator.serviceWorker.getRegistration();
+      return reg ? reg.pushManager.getSubscription() : null;
+    }
+
+    async function loadPushKey() {
+      if (pushPublicKey) return pushPublicKey;
+      const resp = await fetchWithTimeout(notifyUrl(), {}, 10000);
+      if (!resp.ok) throw new Error(`Bildirim sunucusu yanıt vermedi (HTTP ${resp.status})`);
+      pushPublicKey = (await resp.json()).publicKey || "";
+      if (!pushPublicKey) throw new Error("Bildirim anahtarı alınamadı.");
+      return pushPublicKey;
+    }
+
+    async function pushRpc(name, body, headers) {
+      const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/rpc/${name}`, {
+        method: "POST",
+        headers: headers || buildHeaders(true, false),
+        body: JSON.stringify(body),
+      }, 10000);
+      if (!resp.ok) throw new Error(`Bildirim kaydı yapılamadı (HTTP ${resp.status})`);
+    }
+
+    async function subscribeThisDevice() {
+      const key = await loadPushKey();
+      const reg = await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) ||
+        (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(key) }));
+      const j = sub.toJSON();
+      await pushRpc("bildirim_abone_ol", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+    }
+
+    async function renderNotifyState() {
+      let text, canOn = false, isOn = false;
+      if (!pushSupported()) {
+        text = isIosDevice()
+          ? "iPhone'da önce Safari'de Paylaş → Ana Ekrana Ekle deyin, sonra ana ekrandaki simgeden açıp buradan bildirimi açın."
+          : "Bu tarayıcı bildirim desteklemiyor.";
+      } else if (Notification.permission === "denied") {
+        text = "Bildirim izni engellenmiş. Telefonun veya tarayıcının ayarlarından bu siteye bildirim izni verin.";
+      } else if (safeStorageGet("local", PUSH_FLAG) === "1" && Notification.permission === "granted" && (await getPushSubscription())) {
+        text = "Bu cihazda bildirimler açık ✓"; isOn = true;
+      } else {
+        text = "Bu cihazda bildirimler kapalı."; canOn = true;
+        loadPushKey().catch(() => {});
+      }
+      els.notifyStatus.textContent = text;
+      els.btnNotifyOn.classList.toggle("hidden", !canOn);
+      els.btnNotifyTest.classList.toggle("hidden", !isOn);
+      els.btnNotifyOff.classList.toggle("hidden", !isOn);
+    }
+
+    async function enableNotifications() {
+      els.btnNotifyOn.disabled = true;
+      try {
+        if ((await Notification.requestPermission()) !== "granted") {
+          showToast("Bildirim izni verilmedi.", true);
+        } else {
+          await ensureValidSession();
+          await subscribeThisDevice();
+          safeStorageSet("local", PUSH_FLAG, "1");
+          showToast("Bildirimler açıldı.");
+        }
+      } catch (err) {
+        showToast(err.message || "Bildirim açılamadı.", true);
+      }
+      els.btnNotifyOn.disabled = false;
+      renderNotifyState();
+    }
+
+    // Çıkışta veya kapatınca bu cihaza bildirim gitmesin (ortak bilgisayar)
+    async function releaseSubscription(headers) {
+      try {
+        const sub = await getPushSubscription();
+        if (!sub) return;
+        try { await pushRpc("bildirim_abone_sil", { p_endpoint: sub.endpoint }, headers); } catch {}
+        await sub.unsubscribe();
+      } catch {}
+    }
+
+    async function disableNotifications() {
+      safeStorageRemove("local", PUSH_FLAG);
+      await releaseSubscription(buildHeaders(true, false));
+      showToast("Bu cihazda bildirimler kapatıldı.");
+      renderNotifyState();
+    }
+
+    // Bildirimi açık cihazda giriş yapınca kayıt giren kişiye göre yenilenir
+    async function resumeNotifications() {
+      if (safeStorageGet("local", PUSH_FLAG) !== "1" || !pushSupported() || Notification.permission !== "granted" || !navigator.onLine) return;
+      try { await subscribeThisDevice(); } catch {}
+    }
+
+    async function testNotification() {
+      try {
+        const sub = await getPushSubscription();
+        if (!sub) { renderNotifyState(); return; }
+        await ensureValidSession();
+        const resp = await fetchWithTimeout(notifyUrl(), {
+          method: "POST",
+          headers: buildHeaders(true, false),
+          body: JSON.stringify({ deneme: true, endpoint: sub.endpoint }),
+        }, 20000);
+        const result = await resp.json().catch(() => ({}));
+        if (!resp.ok || !result.giden) throw new Error("Deneme bildirimi gönderilemedi. Bildirimi kapatıp tekrar açın.");
+        showToast("Deneme bildirimi gönderildi.");
+      } catch (err) {
+        showToast(err.message || "Deneme bildirimi gönderilemedi.", true);
+      }
+    }
+
     // ---- TAM YEDEK (3 DEPO) ----
     async function fetchBackupTable(table, order) {
       const rows = [];
@@ -6285,6 +6421,7 @@ for (const it of allItems) { delete localMetaMap[String(it.id)]; photoCache.dele
       await probeSchema();
       applyRoleUI();
       await showDepotSelectScreen();
+      resumeNotifications();
       if (offlineQueue.length > 0 && navigator.onLine) flushOfflineQueue(false);
       if (navigator.onLine) prefetchAllDepotsCache(false);
     }
@@ -6357,6 +6494,7 @@ async function updateOwnPassword(currentPassword, newPassword) {
 }
    async function handleLogout(silent = false) {
       stopLiveSync();
+      releaseSubscription(buildHeaders(true, false));
       saveSession(null, true);
       isAdmin = false; adminDepots = []; adminTableMissing = false; schemaProbed = false;
       closeBarcode();
@@ -6543,6 +6681,7 @@ updateOfflineCacheStatusUI();
         els.sSupabaseUrl.value = supabaseUrl;
         els.sSupabaseKey.value = supabaseAnonKey;
         applyDepotUI(); updateSettingsCounts(); applyRoleUI();
+        renderNotifyState();
         resetTrashView();
         els.settingsModal.classList.remove("hidden");
       });
@@ -6555,6 +6694,9 @@ updateOfflineCacheStatusUI();
       });
       els.btnDownloadJsonBackup.addEventListener("click", downloadJsonBackup);
       els.btnDownloadXlsxBackup.addEventListener("click", downloadXlsxBackup);
+      els.btnNotifyOn.addEventListener("click", enableNotifications);
+      els.btnNotifyOff.addEventListener("click", disableNotifications);
+      els.btnNotifyTest.addEventListener("click", testNotification);
       els.btnBulkMin.addEventListener("click", openBulkMin);
       els.btnCloseBulkMin.addEventListener("click", closeBulkMin);
       els.btnScan.addEventListener("click", openScanner);

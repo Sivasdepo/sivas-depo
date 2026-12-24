@@ -1,4 +1,4 @@
-const CACHE = "sivas-depo-v10";
+const CACHE = "sivas-depo-v11";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 const LIBS = [
   "https://cdn.tailwindcss.com/3.4.17",
@@ -15,6 +15,8 @@ self.addEventListener("install", (event) => {
     await Promise.all(LIBS.map(async (url) => {
       try { await cache.put(url, await fetch(url, { mode: "no-cors" })); } catch {}
     }));
+    // Yeni sürüm (bildirim alıcısı) eski pencerelerin kapanmasını beklemesin
+    await self.skipWaiting();
   })());
 });
 
@@ -67,4 +69,26 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(caches.match(request).then((cached) => cached || network));
   }
   // Supabase istekleri önbelleğe alınmaz
+});
+
+// Bildirimler
+self.addEventListener("push", (event) => {
+  let m = {};
+  try { m = event.data ? event.data.json() : {}; } catch {}
+  event.waitUntil(self.registration.showNotification(m.title || "Sivas Depo", {
+    body: m.body || "",
+    tag: m.tag || undefined,
+    renotify: Boolean(m.tag),
+    icon: "./icon-192.png",
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const open = list.find((c) => c.url.startsWith(self.registration.scope));
+    if (open) return open.focus();
+    return self.clients.openWindow("./");
+  })());
 });
