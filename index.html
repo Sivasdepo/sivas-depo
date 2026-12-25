@@ -1033,6 +1033,10 @@
         <p id="barcodeName" class="text-sm font-bold leading-snug px-2"></p>
         <p id="barcodeLoc" class="text-xs font-medium text-slate-500"></p>
       </div>
+      <div id="barcodePrintBox" class="hidden px-5 pb-3 space-y-1.5 text-center">
+        <button id="btnBarcodeLabel" type="button" class="w-full h-12 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-extrabold disabled:opacity-40">Etiket Bas</button>
+        <p id="barcodePrintStatus" role="status" class="hidden text-[11px] font-semibold"></p>
+      </div>
       <div class="px-5 pb-5 grid grid-cols-2 gap-3">
         <button id="btnBarcodePrev" type="button" class="h-12 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-sm font-bold disabled:opacity-40">‹ Önceki</button>
         <button id="btnBarcodeNext" type="button" class="h-12 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold disabled:opacity-40">Sonraki ›</button>
@@ -1640,7 +1644,7 @@ let zoomIndex = 0;
         "btnShowTrash", "btnRestoreAllTrash", "trashList",
         "btnScan", "scanModal", "btnCloseScan", "scanVideo", "scanStatus", "btnScanTorch",
         "scanAsk", "scanAskCode", "scanAskName", "btnScanAddNo", "btnScanAddYes",
-        "barcodeModal", "barcodePos", "btnCloseBarcode", "barcodeTasnif", "barcodeBox", "barcodeName", "barcodeLoc", "btnBarcodePrev", "btnBarcodeNext",
+        "barcodeModal", "barcodePos", "btnCloseBarcode", "barcodeTasnif", "barcodeBox", "barcodeName", "barcodeLoc", "btnBarcodePrev", "btnBarcodeNext", "barcodePrintBox", "btnBarcodeLabel", "barcodePrintStatus",
         "btnBulkMin", "bulkMinModal", "btnCloseBulkMin", "bulkMinScope", "bulkMinValue", "bulkMinOnlyEmpty", "bulkMinPreview", "btnBulkMinUndo", "btnBulkMinCancel", "btnBulkMinApply",
         "connSettingsDetails", "sSupabaseUrl", "sSupabaseKey", "btnSaveConnSettings", "btnResetConnSettings",
         "clearAllModal", "btnCloseClearAll", "clearAllDepotName", "clearAllCountText", "clearAllForm",
@@ -3729,6 +3733,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       barcodeIndex = i;
       els.barcodeModal.classList.remove("hidden");
       renderBarcode();
+      resetBarcodePrint();
     }
 
     function stepBarcode(delta) {
@@ -3736,11 +3741,54 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       if (next < 0 || next >= barcodeList.length) return;
       barcodeIndex = next;
       renderBarcode();
+      resetBarcodePrint();
     }
 
     function closeBarcode() {
       els.barcodeModal.classList.add("hidden");
       barcodeList = [];
+      barcodePrintRun++;
+    }
+
+    // ---- Barkod penceresinden tek dokunuşla etiket ----
+    let barcodePrintRun = 0;
+
+    function resetBarcodePrint() {
+      barcodePrintRun++;
+      const item = barcodeList[barcodeIndex];
+      const printable = Boolean(authSession) && TASNIF_RE.test(String(item?.tasnif_no || "").trim());
+      els.barcodePrintBox.classList.toggle("hidden", !printable);
+      els.btnBarcodeLabel.disabled = false;
+      els.btnBarcodeLabel.textContent = "Etiket Bas";
+      setBarcodeStatus("");
+    }
+
+    function setBarcodeStatus(text, tone = "") {
+      els.barcodePrintStatus.textContent = text;
+      els.barcodePrintStatus.className = `text-[11px] font-semibold ${tone === "ok" ? "text-emerald-700" : tone === "bad" ? "text-rose-700" : "text-slate-600"}${text ? "" : " hidden"}`;
+    }
+
+    async function printBarcodeLabel() {
+      const item = barcodeList[barcodeIndex];
+      if (!item || els.btnBarcodeLabel.disabled) return;
+      const run = ++barcodePrintRun;
+      const stale = () => run !== barcodePrintRun;
+      if (!navigator.onLine) return setBarcodeStatus("İnternet yok, yazıcıya gönderilemedi.", "bad");
+      els.btnBarcodeLabel.disabled = true; // iki kez dokununca iki etiket çıkmasın
+      setBarcodeStatus("Gönderiliyor…");
+      try {
+        const ids = await postSatoJobs([{ tasnif_no: String(item.tasnif_no).trim(), ad: labelText(item.sistem_adi).slice(0, 200), adet: 1 }]);
+        if (stale()) return;
+        setBarcodeStatus("Gönderildi. Yazıcıdan çıkması bekleniyor…");
+        const result = await watchSatoJobs(ids, stale, setBarcodeStatus);
+        if (stale() || result === "bekliyor") return; // henüz sırada: düğme kapalı kalır
+        els.btnBarcodeLabel.textContent = "Tekrar Bas";
+        els.btnBarcodeLabel.disabled = false;
+      } catch (err) {
+        if (stale()) return;
+        setBarcodeStatus(`Yazıcıya gönderilemedi: ${err.message}`, "bad");
+        els.btnBarcodeLabel.disabled = false;
+      }
     }
 
     // ---- Kamerayla etiket okuma (Code 128) ----
@@ -6533,22 +6581,26 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       els.labelSatoBox.classList.toggle("hidden", !ready);
     }
 
+    async function postSatoJobs(rows) {
+      if (!(await ensureValidSession())) throw new Error("oturum süresi dolmuş, yeniden giriş yapın");
+      const resp = await fetch(`${supabaseUrl}/rest/v1/${PRINT_QUEUE_TABLE}`, { method: "POST", headers: buildHeaders(true, true), body: JSON.stringify(rows) });
+      if (!resp.ok) throw new Error(`sunucu hatası ${resp.status}`);
+      return (await resp.json()).map((r) => r.id);
+    }
+
     async function sendToSato() {
       if (!labelQueue.length || satoBusy) return;
       if (!navigator.onLine) { setSatoStatus("İnternet yok, yazıcıya gönderilemedi.", "bad"); return; }
       const signature = satoSignature();
       const rows = labelQueue.map((x) => ({ tasnif_no: x.tasnif, ad: labelText(x.name).slice(0, 200), adet: x.copies }));
       satoBusy = true;
-      satoWatch++;
+      const run = ++satoWatch;
       renderLabelSummary();
       try {
-        if (!(await ensureValidSession())) throw new Error("oturum süresi dolmuş, yeniden giriş yapın");
-        const resp = await fetch(`${supabaseUrl}/rest/v1/${PRINT_QUEUE_TABLE}`, { method: "POST", headers: buildHeaders(true, true), body: JSON.stringify(rows) });
-        if (!resp.ok) throw new Error(`sunucu hatası ${resp.status}`);
-        const ids = (await resp.json()).map((r) => r.id);
+        const ids = await postSatoJobs(rows);
         satoLast = signature;
         setSatoStatus("Gönderildi. Yazıcıdan çıkması bekleniyor…");
-        watchSatoJobs(ids, satoWatch);
+        watchSatoJobs(ids, () => run !== satoWatch, setSatoStatus);
       } catch (err) {
         setSatoStatus(`Yazıcıya gönderilemedi: ${err.message}`, "bad");
       }
@@ -6556,21 +6608,23 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       renderLabelSummary();
     }
 
-    async function watchSatoJobs(ids, run) {
+    // Sonuç: "basildi", "hata" ya da "bekliyor"
+    async function watchSatoJobs(ids, stale, show) {
       for (let i = 0; i < 10; i++) {
         await new Promise((done) => setTimeout(done, 2000));
-        if (run !== satoWatch) return;
+        if (stale()) return "bekliyor";
         let jobs = [];
         try {
           const resp = await fetch(`${supabaseUrl}/rest/v1/${PRINT_QUEUE_TABLE}?select=durum,hata&id=in.(${ids.join(",")})`, { headers: buildHeaders() });
           if (resp.ok) jobs = await resp.json();
         } catch {}
-        if (run !== satoWatch) return;
+        if (stale()) return "bekliyor";
         const failed = jobs.find((j) => j.durum === "hata");
-        if (failed) return setSatoStatus(`Basılamadı: ${failed.hata || "yazıcı hatası"}`, "bad");
-        if (jobs.length && jobs.every((j) => j.durum === "basildi")) return setSatoStatus("Basıldı ✓", "ok");
+        if (failed) { show(`Basılamadı: ${failed.hata || "yazıcı hatası"}`, "bad"); return "hata"; }
+        if (jobs.length && jobs.every((j) => j.durum === "basildi")) { show("Basıldı ✓", "ok"); return "basildi"; }
       }
-      setSatoStatus("Henüz basılmadı. Yazıcının bağlı olduğu bilgisayarda etiket programı açık olmalı; açılınca sorup basar.", "bad");
+      show("Henüz basılmadı. Yazıcı bilgisayarı kapalı veya uykuda olabilir; uyanınca basılır. Tekrar göndermeyin.", "bad");
+      return "bekliyor";
     }
 
     function printLabels() {
@@ -7783,6 +7837,7 @@ updateOfflineCacheStatusUI();
       });
       els.btnCloseBarcode.addEventListener("click", closeBarcode);
       els.btnBarcodePrev.addEventListener("click", () => stepBarcode(-1));
+      els.btnBarcodeLabel.addEventListener("click", printBarcodeLabel);
       els.btnBarcodeNext.addEventListener("click", () => stepBarcode(1));
       els.barcodeModal.addEventListener("click", (e) => { if (e.target === els.barcodeModal) closeBarcode(); });
       window.addEventListener("resize", () => { if (!els.barcodeModal.classList.contains("hidden")) renderBarcode(); });
