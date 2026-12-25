@@ -148,6 +148,23 @@
         page-break-inside: avoid;
       }
     }
+
+    /* İlk açılış tanıtım turu */
+    #tur { position: fixed; inset: 0; z-index: 90; touch-action: none; }
+    #tur.tur-karart { background: rgba(2,6,23,.74); }
+    #tur .tur-isik { position: fixed; border-radius: 14px; border: 3px solid #38bdf8; box-shadow: 0 0 0 9999px rgba(2,6,23,.74); pointer-events: none; }
+    #tur .tur-kart { position: fixed; left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 380px; box-sizing: border-box; background: #fff; color: #0f172a; border-radius: 20px; padding: 16px; box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+    #tur .tur-sayac { margin: 0 0 4px; font-size: 11px; font-weight: 700; color: #0369a1; }
+    #tur .tur-baslik { margin: 0 0 6px; font-size: 17px; font-weight: 800; line-height: 1.25; }
+    #tur .tur-metin { margin: 0 0 14px; font-size: 14px; line-height: 1.45; }
+    #tur .tur-dugmeler { display: flex; align-items: center; gap: 8px; }
+    #tur button { font: inherit; font-size: 14px; font-weight: 700; height: 44px; border-radius: 12px; border: 1px solid #cbd5e1; background: transparent; color: inherit; padding: 0 16px; cursor: pointer; }
+    #tur button[data-tur="atla"] { margin-right: auto; border-color: transparent; color: #64748b; padding: 0 8px; }
+    #tur button[data-tur="ileri"] { background: #0ea5e9; border-color: #0ea5e9; color: #020617; font-weight: 800; min-width: 104px; }
+    .dark #tur .tur-kart { background: #0f172a; color: #f1f5f9; border: 1px solid #334155; }
+    .dark #tur .tur-sayac { color: #7dd3fc; }
+    .dark #tur button[data-tur="atla"] { color: #94a3b8; }
+    @media print { #tur { display: none !important; } }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-depot-950 dark:text-slate-100 font-sans antialiased min-h-screen transition-colors duration-200">
@@ -1097,6 +1114,7 @@
       </div>
 
       <div class="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
+        <button id="btnTurTekrar" type="button" class="w-full h-11 rounded-xl border border-sky-600 text-sky-700 dark:text-sky-300 text-xs font-bold transition">📖 Tanıtım Turunu Göster</button>
         <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-4 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="font-bold text-slate-700 dark:text-slate-200">Aktif Oturum</span>
@@ -4918,6 +4936,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       document.title = "Depo Seçimi — Sivas Depo Mobil";
       applyRoleUI();
       renderDepotCards();
+      turOner("ana");
       await fetchDepotSummaryStats();
     }
 
@@ -4957,6 +4976,7 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
       });
       await loadMaterials(true, true);
       startLiveSync();
+      turOner("depo");
     }
 
     async function switchDepot(code) {
@@ -7746,6 +7766,7 @@ async function updateOwnPassword(currentPassword, newPassword) {
   }
 }
    async function handleLogout(silent = false) {
+      turKapat();
       stopLiveSync();
       releaseSubscription(buildHeaders(true, false));
       saveSession(null, true);
@@ -7941,6 +7962,11 @@ updateOfflineCacheStatusUI();
         els.settingsModal.classList.remove("hidden");
       });
       els.btnCloseSettings.addEventListener("click", () => els.settingsModal.classList.add("hidden"));
+      document.getElementById("btnTurTekrar")?.addEventListener("click", () => {
+        els.settingsModal.classList.add("hidden");
+        turIsaretle({}); // ana ekran bölümü de telefonda yeniden gösterilir
+        turBaslat("depo");
+      });
       els.settingsModal.addEventListener("click", (e) => { if (e.target === els.settingsModal) els.settingsModal.classList.add("hidden"); });
 
       els.btnCopySql.addEventListener("click", () => {
@@ -8260,6 +8286,178 @@ if (r.ok && server > loaded + 5000 && server > skipped) showUpdateModal(() => { 
 setTimeout(check, 4000);
 setInterval(check, 5 * 60 * 1000);
 document.addEventListener("visibilitychange", check);
+}
+
+// ---- İlk açılış tanıtım turu ----
+const TUR_ANAHTARI = "sivas_depo_tur";
+let turDurumu = null;      // açık tur
+let turHafiza = {};        // depolama kapalıysa
+
+function turGorulen() {
+  try { return Object.assign({}, turHafiza, JSON.parse(safeStorageGet("local", TUR_ANAHTARI) || "{}")); }
+  catch { return turHafiza; }
+}
+function turIsaretle(deger) {
+  turHafiza = deger;
+  safeStorageSet("local", TUR_ANAHTARI, JSON.stringify(deger));
+}
+function turTelefonMu() {
+  return !!window.matchMedia && window.matchMedia("(max-width: 767px), (pointer: coarse) and (max-width: 1023px)").matches;
+}
+function turGorunur(el) { return !!el && el.getClientRects().length > 0; }
+function turBul(secici) {
+  return secici ? Array.from(document.querySelectorAll(secici)).find(turGorunur) || null : null;
+}
+
+function turAdimlari(bolum) {
+  if (bolum === "ana") {
+    const adimlar = [
+      { baslik: "Hoş geldiniz 👋", metin: "Uygulamayı kısaca tanıtalım. İstemezseniz “Atla” deyin." },
+      { hedef: "#depotCardsGrid > *", baslik: "Depo seçin", metin: "Çalışacağınız depoya dokununca malzemeleri açılır." },
+    ];
+    const kurulu = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true || document.referrer.startsWith("android-app://");
+    if (!kurulu) {
+      const iphone = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      adimlar.push({ baslik: "Ana ekrana ekleyin", metin: iphone
+        ? "Safari'de Paylaş düğmesine basıp “Ana Ekrana Ekle” deyin. Uygulamayı o simgeden açın; bildirimler yalnız böyle gelir."
+        : "Chrome'da sağ üstteki ⋮ menüsünden “Ana ekrana ekle” (ya da “Uygulamayı yükle”) deyin." });
+    }
+    adimlar.push({ baslik: "Devamı depoda", metin: "Şimdi bir depoya dokunun; düğmeleri orada göstereceğiz." });
+    return adimlar;
+  }
+  const yazabilir = canWrite();
+  return [
+    { hedef: "#searchInput", baslik: "Arama", metin: "Tasnif no, malzeme adı, raf ya da not yazın; liste hemen süzülür." },
+    { hedef: "#btnScan", baslik: "Etiket okutun", metin: "“Tara”ya basıp raftaki etiketi kameraya gösterin; malzeme açılır." },
+    { hedef: "#cardsGrid [data-barcode], #tableBody [data-barcode]", sart: true, baslik: "Barkod ve etiket", metin: "Tasnif numarasına dokununca barkod açılır. “Etiket Bas” ile yazıcıdan etiket çıkar." },
+    { hedef: "#cardsGrid [data-inline-step='-1'], #tableBody [data-inline-step='-1']", sonu: "[data-inline-step='1']", sart: true, baslik: "Giriş ve çıkış", metin: yazabilir
+      ? "Malzeme verirken − , gelince + basın. Kaydetmeden önce onay sorar."
+      : "Bu depoda yalnız bakabilirsiniz; bu düğmeler “Yetkiniz yok” uyarısı verir." },
+    { hedef: "#cardsGrid [data-mark-counted]", sart: true, atlaEger: !yazabilir, baslik: "Sayım", metin: "Rafta sayıp doğruladığınız malzemede “✓ Say”a basın." },
+    { hedef: "#cardsGrid [data-edit-item], #tableBody [data-edit-item]", sart: true, baslik: yazabilir ? "Düzenle" : "İncele", metin: yazabilir
+      ? "Fotoğraf, raf adresi, not ve makine no buradan girilir."
+      : "Fotoğrafı ve bilgileri buradan görürsünüz." },
+    { hedef: "#statusFilterBar", baslik: "Süzgeçler", metin: "Eksik, fazla, kritik ya da biten malzemeleri tek dokunuşla listeleyin." },
+    { hedef: "#depotTabsBar", baslik: "Depo değiştirme", metin: "Depolar arasında buradan geçin." },
+    { hedef: "#btnOpenSettings", baslik: "Bildirimleri açın", metin: "Ayarlar → “Bildirimleri Aç”. Stok hareketi ve kritik seviye telefonunuza gelir. Bu turu da oradan tekrar açabilirsiniz." },
+  ].filter((a) => !a.atlaEger && (!a.sart || turBul(a.hedef)));
+}
+
+function turAlani(adim, el) {
+  const r = el.getBoundingClientRect();
+  const son = adim.sonu && el.parentElement.querySelector(adim.sonu);
+  if (!son) return r;
+  const s = son.getBoundingClientRect();
+  return { left: Math.min(r.left, s.left), top: Math.min(r.top, s.top), right: Math.max(r.right, s.right), bottom: Math.max(r.bottom, s.bottom) };
+}
+
+function turYerlestir() {
+  const t = turDurumu;
+  if (!t) return;
+  const ekran = t.bolum === "ana" ? els.depotSelectScreen : els.appShell;
+  if (ekran.classList.contains("hidden")) { turKapat(); return; }
+  const adim = t.adimlar[t.sira];
+  const el = turBul(adim.hedef);
+  const yuk = window.innerHeight, en = window.innerWidth;
+  const kart = t.kok.querySelector(".tur-kart");
+  const isik = t.kok.querySelector(".tur-isik");
+  const kartBoy = kart.offsetHeight;
+  if (!el) {
+    isik.style.display = "none";
+    t.kok.classList.add("tur-karart");
+    kart.style.top = Math.max(12, (yuk - kartBoy) / 2) + "px";
+    return;
+  }
+  const r = turAlani(adim, el);
+  const sol = Math.max(3, r.left - 6), sag = Math.min(en - 3, r.right + 6);
+  const ust = Math.max(3, r.top - 6), alt = Math.min(yuk - 3, r.bottom + 6);
+  t.kok.classList.remove("tur-karart");
+  Object.assign(isik.style, { display: "block", left: sol + "px", top: ust + "px", width: Math.max(0, sag - sol - 6) + "px", height: Math.max(0, alt - ust - 6) + "px" });
+  const altBosluk = yuk - alt, ustBosluk = ust;
+  let y = altBosluk >= ustBosluk ? alt + 12 : ust - kartBoy - 12;
+  y = Math.min(Math.max(12, y), yuk - kartBoy - 12);
+  kart.style.top = y + "px";
+}
+
+function turGoster() {
+  const t = turDurumu;
+  const adim = t.adimlar[t.sira];
+  const son = t.sira === t.adimlar.length - 1;
+  t.kok.querySelector(".tur-sayac").textContent = `${t.sira + 1} / ${t.adimlar.length}`;
+  t.kok.querySelector(".tur-baslik").textContent = adim.baslik;
+  t.kok.querySelector(".tur-metin").textContent = adim.metin;
+  t.kok.querySelector('[data-tur="geri"]').style.display = t.sira ? "" : "none";
+  t.kok.querySelector('[data-tur="atla"]').style.visibility = son ? "hidden" : "";
+  const ileri = t.kok.querySelector('[data-tur="ileri"]');
+  ileri.textContent = son ? (t.bolum === "ana" ? "Tamam" : "Bitir") : "İleri";
+  turBul(adim.hedef)?.scrollIntoView({ block: "center", inline: "nearest" });
+  turYerlestir();
+  ileri.focus({ preventScroll: true });
+}
+
+function turKapat() {
+  const t = turDurumu;
+  if (!t) return;
+  turDurumu = null;
+  clearInterval(t.zamanlayici);
+  window.removeEventListener("resize", turYerlestir);
+  window.removeEventListener("scroll", turYerlestir, true);
+  document.removeEventListener("keydown", turTus, true);
+  t.kok.remove();
+}
+
+function turAtla() {
+  turIsaretle({ ana: 1, depo: 1 });
+  turKapat();
+}
+
+function turTus(e) {
+  if (e.key !== "Escape") return;
+  e.stopPropagation();
+  turAtla();
+}
+
+function turBaslat(bolum) {
+  if (turDurumu) return;
+  const ekran = bolum === "ana" ? els.depotSelectScreen : els.appShell;
+  if (ekran.classList.contains("hidden") || document.getElementById("updateModal")) return;
+  const acikPencere = ["confirmModal", "settingsModal", "itemModal", "changePasswordModal", "barcodeModal"]
+    .some((id) => { const m = document.getElementById(id); return m && !m.classList.contains("hidden"); });
+  if (acikPencere) return;
+  const adimlar = turAdimlari(bolum);
+  if (!adimlar.length) return;
+  const kok = document.createElement("div");
+  kok.id = "tur";
+  kok.innerHTML = `<div class="tur-isik"></div>
+<div class="tur-kart" role="dialog" aria-modal="true" aria-labelledby="turBaslik">
+  <p class="tur-sayac"></p><h3 class="tur-baslik" id="turBaslik"></h3><p class="tur-metin"></p>
+  <div class="tur-dugmeler"><button type="button" data-tur="atla">Atla</button><button type="button" data-tur="geri">Geri</button><button type="button" data-tur="ileri">İleri</button></div>
+</div>`;
+  turDurumu = { bolum, adimlar, sira: 0, kok };
+  kok.addEventListener("click", (e) => {
+    const komut = e.target.closest("[data-tur]")?.dataset.tur;
+    if (!komut || !turDurumu) return;
+    if (komut === "atla") { turAtla(); return; }
+    if (komut === "geri") { turDurumu.sira = Math.max(0, turDurumu.sira - 1); turGoster(); return; }
+    if (turDurumu.sira < turDurumu.adimlar.length - 1) { turDurumu.sira++; turGoster(); return; }
+    turIsaretle(Object.assign(turGorulen(), { [turDurumu.bolum]: 1 }));
+    turKapat();
+  });
+  document.body.appendChild(kok);
+  window.addEventListener("resize", turYerlestir);
+  window.addEventListener("scroll", turYerlestir, true);
+  document.addEventListener("keydown", turTus, true);
+  turDurumu.zamanlayici = setInterval(turYerlestir, 300); // liste yeniden çizilirse ışık kaymasın
+  turGoster();
+}
+
+function turOner(bolum) {
+  if (!turTelefonMu() || turGorulen()[bolum]) return;
+  setTimeout(() => {
+    // boş depoda düğmeler gösterilemez; malzemesi olan ilk depoya bırakılır
+    if (bolum === "depo" && !turBul("#cardsGrid [data-edit-item], #tableBody [data-edit-item]")) return;
+    turBaslat(bolum);
+  }, 500);
 }
 
 async function initApp() {
