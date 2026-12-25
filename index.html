@@ -58,6 +58,12 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" defer></script>
 
   <style>
+    /* yazma yetkisi olmayan depo: işlem düğmeleri soluk, dokununca "yetkiniz yok" uyarısı */
+    body.salt-okuma [data-inline-step],
+    body.salt-okuma [data-inline-fiziki],
+    body.salt-okuma [data-mark-counted],
+    body.salt-okuma #btnNewItem { opacity: .4; }
+    body.salt-okuma #fPhotoPreviewWrap button { display: none !important; }
     input[type="number"]::-webkit-outer-spin-button,
     input[type="number"]::-webkit-inner-spin-button {
       -webkit-appearance: none;
@@ -563,6 +569,7 @@
             <button id="btnCriticalFilter" type="button" data-status-filter="critical" class="px-3 py-1.5 rounded-full text-xs font-semibold transition border">Kritik</button>
             <button id="btnUncountedFilter" type="button" data-status-filter="uncounted" class="hidden px-3 py-1.5 rounded-full text-xs font-semibold transition border">Sayılmayan</button>
             <button id="btnCountedFilter" type="button" data-status-filter="counted" class="hidden px-3 py-1.5 rounded-full text-xs font-semibold transition border">Sayılan</button>
+            <button id="btnSktFilter" type="button" data-status-filter="skt" class="hidden px-3 py-1.5 rounded-full text-xs font-semibold transition border">SKT Uyarısı</button>
             <button id="btnZeroFilter" type="button" data-status-filter="zero" class="px-3 py-1.5 rounded-full text-xs font-semibold transition border">Biten (0/0)</button>
           </div>
           <div class="flex items-center gap-2 ml-auto">
@@ -576,6 +583,13 @@
       <div id="loadingState" class="hidden py-14 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-3">
         <div class="w-8 h-8 mx-auto border-4 border-depot-200 border-t-depot-700 dark:border-slate-700 dark:border-t-sky-400 rounded-full animate-spin"></div>
         <p id="loadingStateText" class="text-xs font-semibold text-slate-600 dark:text-slate-300">Depo kayıtları yükleniyor...</p>
+      </div>
+
+      <div id="roBar" class="hidden rounded-2xl px-4 py-3 text-xs font-semibold border bg-slate-200 border-slate-400 text-slate-900 dark:bg-slate-800 dark:border-slate-600 dark:text-slate-100">🔒 Bu depoda giriş, çıkış ve düzenleme yetkiniz yok. Yalnız bakabilirsiniz.</div>
+
+      <div id="sktBar" class="hidden rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs border">
+        <p id="sktBarText" class="leading-relaxed font-semibold"></p>
+        <button id="btnSktBar" type="button" class="shrink-0 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 text-white dark:bg-white dark:text-slate-950 text-xs font-bold shadow-sm transition">Listele</button>
       </div>
 
       <div id="zeroArchiveBar" class="hidden rounded-2xl bg-slate-200/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-200">
@@ -1141,7 +1155,7 @@
         </div>
 
         <div id="sNonAdminBox" class="rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/60 p-3.5 space-y-1.5 text-slate-700 dark:text-slate-200 leading-relaxed">
-          <p><strong>Yetki Bilgisi:</strong> 3 depoyu da görüntüleyip sayım, fotoğraf, takip notu ve yeni kayıt ekleyebilirsiniz. Yalnızca <strong>silme</strong>, toplu temizleme ve tam yedek işlemleri Yönetici hesabına aittir.</p>
+          <p><strong>Yetki Bilgisi:</strong> <span id="sNonAdminInfo">Silme, toplu temizleme ve tam yedek işlemleri Yönetici hesabına aittir.</span></p>
           <p><strong>Çevrimdışı Çalışma:</strong> İnternet kesildiğinde yaptığınız <span class="font-mono">− / +</span> işlemleri otomatik sıraya alınır ve bağlantı gelince gönderilir.</p>
         </div>
 
@@ -1544,6 +1558,30 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
     let sessionStoreType = "local";
     let isAdmin = false;      // açık olan depoda yönetici mi
     let adminDepots = [];     // yönetici olduğu depolar
+    let writeDepots = null;   // işlem yapabildiği depolar (null = sunucudan bilgi yok, kısıt gösterme)
+    const NO_WRITE_MSG = "Bu depoda yalnızca görüntüleme yetkiniz var.";
+    function canWrite(code = activeDepotCode) {
+      return !Array.isArray(writeDepots) || writeDepots.includes(code);
+    }
+    function warnNoWrite(code = activeDepotCode) {
+      const ad = getDepotByCode(code)?.ad || "Bu depo";
+      openConfirm("🔒 Yetkiniz yok", `${ad} için giriş, çıkış ve düzenleme yetkiniz yok. Listeye bakabilir, arama yapabilir ve etiket basabilirsiniz. İşlem gerekiyorsa depo yetkilisine söyleyin.`, "Tamam", "", "warning");
+    }
+    // yetki listesi: tablo henüz yoksa kısıt gösterilmez, bağlantı hatasında eldeki bilgi korunur
+    async function refreshWriteAccess() {
+      const email = String(authSession?.user?.email || "").trim().toLowerCase();
+      if (!email || !navigator.onLine) return;
+      try {
+        const wr = await fetchWithTimeout(`${supabaseUrl}/rest/v1/depo_yetkileri?select=depolar&email=eq.${encodeURIComponent(email)}`, { headers: buildHeaders(false) }, 6000);
+        if (wr.ok) {
+          const w = await wr.json().catch(() => null);
+          if (Array.isArray(w)) writeDepots = Array.from(new Set([...(w[0]?.depolar || []), ...adminDepots]));
+        } else if (wr.status === 404) {
+          writeDepots = null;
+        }
+        await saveAppMeta();
+      } catch {}
+    }
     let adminTableMissing = false;
     let depoColumnMissing = false;
     let hasMovementsTable = true;
@@ -1763,6 +1801,13 @@ let zoomIndex = 0;
       return d.toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
     }
 
+    const SKT_UYARI_GUN = 30; // son kullanma tarihine bu kadar gün kala uyarı başlar
+    // uyarılacak kayıt: elde mal var ve tarihi geçmiş ya da yaklaşmış
+    function needsSktWarning(row) {
+      const info = getSktStatus(row?.skt_tarihi);
+      return Boolean(info) && info.state !== "ok" && cleanNum(row.fiziki_sayisi) > 0;
+    }
+
     function getSktStatus(sktStr) {
       if (!sktStr) return null;
       const target = new Date(`${String(sktStr).slice(0, 10)}T00:00:00`);
@@ -1772,7 +1817,8 @@ let zoomIndex = 0;
       const diffDays = Math.ceil((target - today) / 86400000);
       const dateLbl = formatShortDateTr(sktStr);
       if (diffDays < 0) return { state: "expired", label: `SKT Geçti! (${dateLbl})` };
-      if (diffDays <= 30) return { state: "soon", label: `SKT ${diffDays}g (${dateLbl})` };
+      if (diffDays === 0) return { state: "soon", label: `SKT bugün (${dateLbl})` };
+      if (diffDays <= SKT_UYARI_GUN) return { state: "soon", label: `SKT ${diffDays}g (${dateLbl})` };
       return { state: "ok", label: `SKT: ${dateLbl}` };
     }
 
@@ -2224,6 +2270,7 @@ function getCachedPhoto(item) {
         userEmail: String(authSession?.user?.email || "").trim().toLowerCase(),
         isAdmin,
         adminDepots,
+        writeDepots,
         depots,
         detectedColumns: Array.from(detectedColumns),
         depoColumnMissing,
@@ -2256,8 +2303,9 @@ function getCachedPhoto(item) {
         if (Array.isArray(meta.adminDepots)) adminDepots = meta.adminDepots;
         else if (meta.isAdmin === true) adminDepots = ["loko", "vagon", "sat4"];
         isAdmin = adminDepots.includes(activeDepotCode);
+        writeDepots = Array.isArray(meta.writeDepots) ? meta.writeDepots : null;
       } else {
-        adminDepots = []; isAdmin = false;
+        adminDepots = []; isAdmin = false; writeDepots = null;
       }
     }
 
@@ -2793,6 +2841,7 @@ break;
           : [];
         isAdmin = adminDepots.includes(activeDepotCode);
         await saveAppMeta();
+        await refreshWriteAccess();
       } catch {}
     }
 
@@ -2919,6 +2968,7 @@ break;
         if (detectedColumns.has("min_stok")) fields.push("min_stok");
         if (detectedColumns.has("son_sayim_tarihi")) fields.push("son_sayim_tarihi");
         if (detectedColumns.has("makine_no")) fields.push("makine_no");
+        if (detectedColumns.has("skt_tarihi")) fields.push("skt_tarihi");
         const sel = fields.join(",");
 
         while (true) {
@@ -2965,7 +3015,11 @@ break;
       const f = cleanNum(row.fiziki_sayisi);
       if (String(row.makine_no || "").trim()) st.takip++;
       if (cleanNum(row.min_stok) > 0 && f <= cleanNum(row.min_stok)) st.critical++;
-if (Math.abs(s) < 1e-9 && Math.abs(f) < 1e-9) { st.zero++; return; }
+if (needsSktWarning(row)) {
+        if (getSktStatus(row.skt_tarihi).state === "expired") st.sktExp = (st.sktExp || 0) + 1;
+        else st.sktSoon = (st.sktSoon || 0) + 1;
+      }
+      if (Math.abs(s) < 1e-9 && Math.abs(f) < 1e-9) { st.zero++; return; }
       st.active++;
       const diff = cleanNum(f - s);
       if (Math.abs(diff) < 1e-9) st.equal++;
@@ -3010,6 +3064,13 @@ if (Math.abs(s) < 1e-9 && Math.abs(f) < 1e-9) { st.zero++; return; }
               </div>
             </div>
           `;
+        }
+
+        if (d.kod === "sat4" && !lockedBySql && st && (st.sktExp || st.sktSoon)) {
+          const parts = [];
+          if (st.sktExp) parts.push(`${st.sktExp} malzemenin tarihi geçti`);
+          if (st.sktSoon) parts.push(`${st.sktSoon} malzemenin tarihi yaklaşıyor`);
+          statsHtml += `<div data-skt-chip class="rounded-2xl px-3 py-2 text-[11px] font-extrabold ${st.sktExp ? "bg-red-700 text-white" : "bg-amber-400 text-slate-950"}">⚠ SKT: ${parts.join(" • ")}</div>`;
         }
 
         return `
@@ -3116,6 +3177,7 @@ if (Math.abs(s) < 1e-9 && Math.abs(f) < 1e-9) { st.zero++; return; }
 
     async function patchMaterialForDepot(depotCode, id, patch, expected = null) {
       await ensureValidSession();
+      if (!canWrite(depotCode)) throw new Error(NO_WRITE_MSG);
       const filterPart = depoColumnMissing ? "" : `&depo_kodu=eq.${encodeURIComponent(depotCode)}`;
       const guard = Object.entries(expected || {}).map(([k, v]) => v === null || v === undefined ? `&${k}=is.null` : `&${k}=eq.${encodeURIComponent(v)}`).join("");
       const url = `${supabaseUrl}/rest/v1/${TABLE_NAME}?id=eq.${encodeURIComponent(id)}${filterPart}${guard}`;
@@ -3130,6 +3192,8 @@ if (Math.abs(s) < 1e-9 && Math.abs(f) < 1e-9) { st.zero++; return; }
       }
       const updated = await resp.json().catch(() => []);
       if (!Array.isArray(updated) || updated.length === 0) {
+        await refreshWriteAccess();
+        if (!canWrite(depotCode)) { applyRoleUI(); throw new Error(NO_WRITE_MSG); }
         throw new Error(expected
           ? "Kaydedilmedi: bu malzemenin sayısı başka bir cihazda değişmiş olabilir. Pencereyi kapatıp güncel sayıyı kontrol edin."
           : "Kayıt güncellenemedi (RLS yetkisini kontrol edin).");
@@ -3143,6 +3207,7 @@ if (Math.abs(s) < 1e-9 && Math.abs(f) < 1e-9) { st.zero++; return; }
 
     async function insertMaterial(record) {
       await ensureValidSession();
+      if (!canWrite()) throw new Error(NO_WRITE_MSG);
       const payload = { ...record };
       if (!depoColumnMissing) payload.depo_kodu = activeDepotCode;
       else if (activeDepotCode !== "loko") throw new Error("Önce supabase_tum_kurulum_sql.txt sorgusunu çalıştırın.");
@@ -3347,6 +3412,18 @@ if (els.btnCountedFilter) els.btnCountedFilter.classList.toggle("hidden", !detec
       els.dsRoleBadge.className = "hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold " +
         (adminDepots.length ? "bg-amber-400/20 text-amber-200 border border-amber-300/40" : "bg-sky-500/20 text-sky-200 border border-sky-400/30");
 
+      const writable = canWrite();
+      document.body.classList.toggle("salt-okuma", !writable);
+      document.getElementById("roBar")?.classList.toggle("hidden", writable);
+      const nonAdminInfo = document.getElementById("sNonAdminInfo");
+      if (nonAdminInfo) nonAdminInfo.textContent = writable
+        ? "Bu depoda sayım, giriş/çıkış, fotoğraf, takip notu ve yeni kayıt ekleyebilirsiniz. Silme, toplu temizleme ve tam yedek işlemleri Yönetici hesabına aittir."
+        : "Bu depoda yalnızca görüntüleme yetkiniz var: arama, barkod okutma, fotoğraf bakma ve etiket basma açık; giriş/çıkış ve düzenleme kapalı.";
+      if (!writable) {
+        els.sUserRoleBadge.textContent = "Bu depoda Sadece Görüntüleme";
+        els.roleBadge.textContent = `${userName} • sadece görüntüleme`;
+        els.roleBadge.title = NO_WRITE_MSG;
+      }
       els.sNonAdminBox.classList.toggle("hidden", isAdmin);
       els.adminToolsBox.classList.toggle("hidden", !isAdmin);
       els.connSettingsDetails.classList.toggle("hidden", !isAdmin);
@@ -3426,7 +3503,7 @@ if (els.tasnifFilter) {
       buttons.forEach((btn) => {
         const key = btn.dataset.statusFilter;
         const active = key === statusFilter;
-        const isHidden = (key === "uncounted" || key === "counted") && !detectedColumns.has("son_sayim_tarihi");
+        const isHidden = ((key === "uncounted" || key === "counted") && !detectedColumns.has("son_sayim_tarihi")) || (key === "skt" && !btn.dataset.show);
         const styleMap = {counted: active
   ? "bg-emerald-700 text-white border-emerald-700"
   : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/60",
@@ -3437,11 +3514,35 @@ if (els.tasnifFilter) {
           photo: active ? "bg-indigo-600 text-white border-indigo-600" : "bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-900/60",
           machine: active ? "bg-orange-600 text-white border-orange-600" : "bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-900/60",
           critical: active ? "bg-red-700 text-white border-red-700" : "bg-red-50 text-red-800 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900/60",
+          skt: active ? "bg-red-700 text-white border-red-700" : "bg-amber-100 text-amber-900 border-amber-400 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-700",
           uncounted: active ? "bg-cyan-700 text-white border-cyan-700" : "bg-cyan-50 text-cyan-800 border-cyan-200 dark:bg-cyan-950/40 dark:text-cyan-300 dark:border-cyan-900/60",
           zero: active ? "bg-slate-700 text-white border-slate-700 dark:bg-slate-200 dark:text-slate-900" : "bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700",
         };
         btn.className = `${isHidden ? "hidden " : ""}px-3 py-1.5 rounded-full text-xs font-semibold transition border ${styleMap[key] || styleMap.all}`;
       });
+    }
+
+    function updateSktWarning(dep) {
+      const bar = document.getElementById("sktBar");
+      const chip = document.getElementById("btnSktFilter");
+      if (!bar || !chip) return;
+      const list = dep.kod === "sat4" ? allItems.filter(needsSktWarning) : [];
+      const expired = list.filter((it) => getSktStatus(it.skt_tarihi).state === "expired").length;
+      const soon = list.length - expired;
+      const show = list.length > 0 || statusFilter === "skt";
+      bar.classList.toggle("hidden", !show);
+      chip.dataset.show = show ? "1" : "";
+      chip.classList.toggle("hidden", !show);
+      chip.textContent = list.length > 0 ? `SKT Uyarısı • ${list.length}` : "SKT Uyarısı";
+      const tone = expired
+        ? ["bg-red-100", "border-red-400", "text-red-900", "dark:bg-red-950/60", "dark:border-red-800", "dark:text-red-100"]
+        : ["bg-amber-100", "border-amber-400", "text-amber-900", "dark:bg-amber-950/50", "dark:border-amber-700", "dark:text-amber-100"];
+      bar.className = `rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs border ${tone.join(" ")}${show ? "" : " hidden"}`;
+      const parts = [];
+      if (expired) parts.push(`${expired} malzemenin son kullanma tarihi GEÇTİ`);
+      if (soon) parts.push(`${soon} malzemenin tarihi ${SKT_UYARI_GUN} gün içinde doluyor`);
+      document.getElementById("sktBarText").textContent = parts.length ? `⚠ ${parts.join(" • ")}.` : "Son kullanma tarihi uyarısı kalmadı.";
+      document.getElementById("btnSktBar").textContent = statusFilter === "skt" ? "Tümünü göster" : "Listele";
     }
 
     function applyFiltersAndRender() {
@@ -3497,6 +3598,7 @@ const diff = getDiff(it);
           if (statusFilter === "deficit" && diff >= -1e-9) return false;
           if (statusFilter === "photo" && !hasItemPhoto(it)) return false;
           if (statusFilter === "critical" && !isCriticalItem(it)) return false;
+          if (statusFilter === "skt" && !needsSktWarning(it)) return false;
           if (statusFilter === "uncounted" && isCountedThisMonth(it)) return false;
 if (statusFilter === "counted" && !isCountedThisMonth(it)) return false;
         }
@@ -3515,7 +3617,10 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
         return true;
       });
 
+      updateSktWarning(dep);
+
       filteredItems.sort((a, b) => {
+        if (statusFilter === "skt") return String(a.skt_tarihi).localeCompare(String(b.skt_tarihi));
         if (sortMode === "name_asc") return String(a.sistem_adi || "").localeCompare(String(b.sistem_adi || ""), "tr");
         if (sortMode === "diff_asc") return getDiff(a) - getDiff(b);
         if (sortMode === "diff_desc") return getDiff(b) - getDiff(a);
@@ -3573,6 +3678,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
     function renderCards(items) {
       const dep = getActiveDepot();
       const canVerify = detectedColumns.has("son_sayim_tarihi");
+      const writable = canWrite();
       const html = items.map((it) => {
         const idStr = escapeHtml(it.id);
         const sys = cleanNum(it.sistem_sayisi);
@@ -3669,12 +3775,12 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
               <div class="flex items-center gap-1.5">
                 <button type="button" data-inline-step="-1" data-item-id="${idStr}" aria-label="Fiziki 1 azalt"
                   class="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 text-base font-extrabold text-slate-800 dark:text-white flex items-center justify-center active:scale-95 transition">−</button>
-                <input type="number" step="any" min="0" value="${fiz}" data-inline-fiziki="${idStr}" aria-label="Fiziki Sayım"
+                <input type="number" step="any" min="0" value="${fiz}" data-inline-fiziki="${idStr}" aria-label="Fiziki Sayım" ${writable ? "" : "readonly"}
                   class="w-16 h-9 px-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-center text-sm font-extrabold tabular-nums text-slate-900 dark:text-white focus:ring-2 focus:ring-depot-600 focus:outline-none" />
                 <button type="button" data-inline-step="1" data-item-id="${idStr}" aria-label="Fiziki 1 artır"
                   class="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-base font-extrabold text-slate-800 dark:text-white flex items-center justify-center active:scale-95 transition">+</button>
                 <button type="button" data-edit-item="${idStr}"
-                  class="h-9 px-3 rounded-xl bg-depot-800 hover:bg-depot-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-bold transition">Düzenle</button>
+                  class="h-9 px-3 rounded-xl bg-depot-800 hover:bg-depot-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-bold transition">${writable ? "Düzenle" : "İncele"}</button>
               </div>
             </div>
           </article>
@@ -4580,6 +4686,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
         return;
       }
       closeScanner();
+      if (!canWrite()) { warnNoWrite(); return; }
       openItemModal(null);
       els.fTasnif.value = asked.code;
       els.fSystemName.value = asked.name;
@@ -4644,7 +4751,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
               <div class="inline-flex items-center gap-1">
                 <button type="button" data-inline-step="-1" data-item-id="${idStr}"
                   class="w-7 h-7 rounded-lg bg-white/90 text-slate-900 hover:bg-white font-extrabold flex items-center justify-center shadow-sm">−</button>
-                <input type="number" step="any" min="0" value="${fiz}" data-inline-fiziki="${idStr}"
+                <input type="number" step="any" min="0" value="${fiz}" data-inline-fiziki="${idStr}" ${canWrite() ? "" : "readonly"}
                   class="w-14 h-7 rounded-lg bg-white/95 text-slate-900 text-center font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-slate-900" />
                 <button type="button" data-inline-step="1" data-item-id="${idStr}"
                   class="w-7 h-7 rounded-lg bg-white/90 text-slate-900 hover:bg-white font-extrabold flex items-center justify-center shadow-sm">+</button>
@@ -4656,7 +4763,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
               ${makine ? `<span class="inline-block px-2 py-0.5 rounded-md bg-slate-900/90 text-amber-200 text-[10px] font-bold">${dep.takipIcon} ${escapeHtml(makine)}</span>` : `<span class="opacity-60">-</span>`}
             </td>
             <td class="px-2 py-1.5 text-center whitespace-nowrap">
-              <button type="button" data-edit-item="${idStr}" class="h-7 px-2.5 rounded-lg bg-slate-900/90 hover:bg-slate-900 text-white text-[11px] font-bold">Düzenle</button>
+              <button type="button" data-edit-item="${idStr}" class="h-7 px-2.5 rounded-lg bg-slate-900/90 hover:bg-slate-900 text-white text-[11px] font-bold">${canWrite() ? "Düzenle" : "İncele"}</button>
             </td>
           </tr>
         `;
@@ -4839,8 +4946,15 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
 
       els.depotSelectScreen.classList.add("hidden");
       els.appShell.classList.remove("hidden");
+      document.getElementById("sktBar")?.classList.add("hidden");
+      const sktChip = document.getElementById("btnSktFilter");
+      if (sktChip) { sktChip.dataset.show = ""; sktChip.classList.add("hidden"); }
       applyDepotUI();
       applyRoleUI();
+      const couldWrite = canWrite();
+      refreshWriteAccess().then(() => {
+        if (canWrite() !== couldWrite) { applyRoleUI(); applyFiltersAndRender(); }
+      });
       await loadMaterials(true, true);
       startLiveSync();
     }
@@ -4853,6 +4967,7 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
     async function markItemCounted(idStr) {
       const item = allItems.find((x) => String(x.id) === String(idStr));
       if (!item) return;
+      if (!canWrite()) { warnNoWrite(); return; }
       const nowIso = new Date().toISOString();
       const userEm = authSession?.user?.email || "";
 
@@ -5067,6 +5182,7 @@ createdAt: nowIso,
     }
 
     async function confirmAndApplyInlineFiziki(idStr, newVal, inputEl = null) {
+      if (!canWrite()) { const it = allItems.find((x) => String(x.id) === String(idStr)); if (inputEl && it) inputEl.value = cleanNum(it.fiziki_sayisi); warnNoWrite(); return; }
       const dep = getActiveDepot();
       const item = allItems.find((x) => String(x.id) === String(idStr));
       if (!item) return;
@@ -5180,6 +5296,7 @@ if (toNum(newVal) < 0) showToast("Fiziki sayı 0'ın altına düşemez.");
     }
 
     async function openItemModal(item = null) {
+      if (!item && !canWrite()) { warnNoWrite(); return; }
       const dep = getActiveDepot();
       modalPhotos = [];
   modalOriginalPhotoUrls = [];
@@ -5264,10 +5381,25 @@ els.quickIssueWrap.classList.remove("hidden");
         els.quickIssueWrap.classList.add("hidden");
         els.btnDeleteItem.classList.add("hidden");
       }
+      const writable = canWrite();
+      els.btnSaveItem.classList.toggle("hidden", !writable);
+      els.btnCancelItemModal.textContent = writable ? "İptal" : "Kapat";
+      els.fPhotoAddLabel.classList.toggle("hidden", !writable);
+      document.getElementById("btnClearMakineNo")?.classList.toggle("hidden", !writable);
+      if (!writable) {
+        els.itemModalTitle.textContent = "🔒 Yetkiniz yok — sadece bakabilirsiniz";
+        els.quickIssueWrap.classList.add("hidden");
+        els.btnDeleteItem.classList.add("hidden");
+      }
       updateModalDiffPreview();
       updateSchemaStatusUI();
+      // yalnız burada kapatılan alanlar geri açılır (ör. fotoğraf sınırı dolu olan alan kapalı kalır)
+      els.itemForm.querySelectorAll("input, select, textarea").forEach((el) => {
+        if (!writable && !el.disabled) { el.disabled = true; el.dataset.saltOkuma = "1"; }
+        else if (writable && el.dataset.saltOkuma) { el.disabled = false; delete el.dataset.saltOkuma; }
+      });
       els.itemModal.classList.remove("hidden");
-      setTimeout(() => els.fTasnif.focus(), 60);
+      setTimeout(() => { if (writable) els.fTasnif.focus(); }, 60);
     }
 
     function closeItemModal() {
@@ -5406,6 +5538,7 @@ function stepPhotoZoom(delta) {
 
     async function handleItemFormSubmit(e) {
       e.preventDefault();
+      if (!canWrite()) { warnNoWrite(); return; }
       if (!navigator.onLine) {
         showToast("Düzenleme / yeni kayıt ekleme için internet bağlantısı gereklidir.", true);
         return;
@@ -6000,6 +6133,7 @@ logMovement({ malzeme_id: it.id, tasnif_no: it.tasnif_no, sistem_adi: it.sistem_
     }
 
     async function clearTakipGroup(groupKey, groupLabel) {
+      if (!canWrite()) { warnNoWrite(); return; }
       const grp = takipGroupsCache.find((g) => g.key === groupKey);
       if (!grp || grp.rows.length === 0) return;
       const dep = getActiveDepot();
@@ -7615,7 +7749,7 @@ async function updateOwnPassword(currentPassword, newPassword) {
       stopLiveSync();
       releaseSubscription(buildHeaders(true, false));
       saveSession(null, true);
-      isAdmin = false; adminDepots = []; adminTableMissing = false; schemaProbed = false;
+      isAdmin = false; adminDepots = []; writeDepots = null; adminTableMissing = false; schemaProbed = false;
       closeBarcode();
       closeScanner();
       serverItems = []; allItems = []; filteredItems = []; depotStats = {};
@@ -7919,6 +8053,9 @@ updateOfflineCacheStatusUI();
       document.querySelectorAll("[data-kpi-filter]").forEach((btn) => {
         btn.addEventListener("click", () => { statusFilter = btn.dataset.kpiFilter; visibleCount = PAGE_SIZE; applyFiltersAndRender(); });
       });
+      document.getElementById("btnSktBar")?.addEventListener("click", () => {
+        statusFilter = statusFilter === "skt" ? "all" : "skt"; visibleCount = PAGE_SIZE; applyFiltersAndRender();
+      });
       els.btnLoadMore.addEventListener("click", () => { visibleCount += PAGE_SIZE; applyFiltersAndRender(); });
       els.btnShowAll.addEventListener("click", () => { visibleCount = filteredItems.length; applyFiltersAndRender(); });
 
@@ -7926,6 +8063,7 @@ updateOfflineCacheStatusUI();
         const barcodeBtn = e.target.closest("[data-barcode]");
         if (barcodeBtn) { openBarcode(barcodeBtn.dataset.barcode); return; }
 
+        if (!canWrite() && e.target.closest("[data-inline-step], [data-inline-fiziki], [data-mark-counted]")) { warnNoWrite(); return; }
         const markBtn = e.target.closest("[data-mark-counted]");
         if (markBtn) { markItemCounted(markBtn.dataset.markCounted); return; }
 
