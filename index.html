@@ -579,7 +579,7 @@
         </p>
         <button id="btnPurgeZeroItems" type="button"
           class="hidden shrink-0 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition">
-          0/0 Olanları Kalıcı Sil
+          0/0 Olanları Sil
         </button>
       </div>
 
@@ -953,6 +953,14 @@
       </div>
       <div class="p-4 space-y-3 text-center">
         <p id="scanStatus" class="text-sm font-bold text-slate-200" role="status"></p>
+        <div id="scanAsk" class="hidden space-y-2.5">
+          <p class="text-sm font-bold text-amber-300"><span id="scanAskCode" class="font-mono text-white"></span> bu depoda kayıtlı değil. Eklemek ister misiniz?</p>
+          <p id="scanAskName" class="text-sm text-slate-300" role="status"></p>
+          <div class="flex gap-2">
+            <button id="btnScanAddNo" type="button" class="flex-1 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold">Hayır</button>
+            <button id="btnScanAddYes" type="button" class="flex-1 h-12 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold">Evet, ekle</button>
+          </div>
+        </div>
         <button id="btnScanTorch" type="button" class="hidden h-11 px-6 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold">Işığı Aç</button>
       </div>
     </div>
@@ -1189,7 +1197,7 @@
         <div id="clearAllError" class="hidden rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900 px-3 py-2 text-xs text-rose-700 dark:text-rose-300 font-medium"></div>
         <div class="flex items-center justify-end gap-2 pt-1">
           <button id="btnCancelClearAll" type="button" class="h-10 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">Vazgeç</button>
-          <button id="btnConfirmClearAll" type="submit" class="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold">Bu Depoyu Kalıcı Sil</button>
+          <button id="btnConfirmClearAll" type="submit" class="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold">Bu Depoyu Temizle</button>
         </div>
       </form>
     </div>
@@ -1577,6 +1585,7 @@ let zoomIndex = 0;
         "excelFileInput", "btnClearAllTrigger", "btnDownloadJsonBackup", "btnDownloadXlsxBackup", "notifyStatus", "btnNotifyOn", "btnNotifyTest", "btnNotifyOff", "chkBackupIncludePhotos",
         "btnShowTrash", "btnRestoreAllTrash", "trashList",
         "btnScan", "scanModal", "btnCloseScan", "scanVideo", "scanStatus", "btnScanTorch",
+        "scanAsk", "scanAskCode", "scanAskName", "btnScanAddNo", "btnScanAddYes",
         "barcodeModal", "barcodePos", "btnCloseBarcode", "barcodeTasnif", "barcodeBox", "barcodeName", "barcodeLoc", "btnBarcodePrev", "btnBarcodeNext",
         "btnBulkMin", "bulkMinModal", "btnCloseBulkMin", "bulkMinScope", "bulkMinValue", "bulkMinOnlyEmpty", "bulkMinPreview", "btnBulkMinUndo", "btnBulkMinCancel", "btnBulkMinApply",
         "connSettingsDetails", "sSupabaseUrl", "sSupabaseKey", "btnSaveConnSettings", "btnResetConnSettings",
@@ -3695,6 +3704,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       const dark = [];
       let prev = 0;
       let lastEdge = -1;
+      let start = 0; // ilk kenarın yeri
       for (let i = 0; i < n; i++) {
         const b = (i / block) | 0;
         const a = Math.max(0, b - 1), z = Math.min(count - 1, b + 1);
@@ -3704,11 +3714,12 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
         if (i > 0 && (s > 0) !== (prev > 0)) {
           const edge = i - 1 + prev / (prev - s);
           if (lastEdge >= 0) { widths.push(edge - lastEdge); dark.push(prev <= 0); }
+          else start = edge;
           lastEdge = edge;
         }
         prev = s;
       }
-      return { widths, dark };
+      return { widths, dark, start };
     }
 
     function code128Match(w, k, first, last) {
@@ -3819,12 +3830,367 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       return best;
     }
 
+    // ---------- Etiketteki kare kod (Aztec): içinde tasnif ve malzeme adı yazar ----------
+    function azGF(prim, size) {
+      const exp = new Int32Array(size * 2), log = new Int32Array(size);
+      let x = 1;
+      for (let i = 0; i < size - 1; i++) { exp[i] = x; log[x] = i; x <<= 1; if (x >= size) x ^= prim; }
+      for (let i = size - 1; i < size * 2; i++) exp[i] = exp[i - (size - 1)];
+      const mul = (a, b) => (a && b ? exp[log[a] + log[b]] : 0);
+      const div = (a, b) => (a ? exp[(log[a] - log[b] + size - 1) % (size - 1)] : 0);
+      const value = (poly, v) => { let r = 0; for (let i = poly.length - 1; i >= 0; i--) r = mul(r, v) ^ poly[i]; return r; };
+      return { size, exp, mul, div, value };
+    }
+
+    // Reed-Solomon hata düzeltme; düzeltilemezse null
+    function azCorrect(gf, words, nec) {
+      const q = gf.size - 1, n = words.length;
+      const syndromes = (list) => {
+        const out = [];
+        for (let i = 0; i < nec; i++) {
+          const a = gf.exp[(i + 1) % q];
+          let r = 0;
+          for (const c of list) r = gf.mul(r, a) ^ c;
+          out.push(r);
+        }
+        return out;
+      };
+      const S = syndromes(words);
+      if (S.every((v) => !v)) return words.slice();
+      let C = [1], B = [1], L = 0, m = 1, b = 1;
+      for (let k = 0; k < nec; k++) {
+        let d = S[k];
+        for (let i = 1; i <= L; i++) if (i < C.length) d ^= gf.mul(C[i], S[k - i]);
+        if (!d) { m++; continue; }
+        const T = C.slice(), coef = gf.div(d, b);
+        while (C.length < B.length + m) C.push(0);
+        B.forEach((v, i) => { C[i + m] ^= gf.mul(coef, v); });
+        if (2 * L <= k) { L = k + 1 - L; B = T; b = d; m = 1; } else m++;
+      }
+      if (L * 2 > nec) return null;
+      const positions = [];
+      for (let p = 0; p < n; p++) if (!gf.value(C, gf.exp[(q - p) % q])) positions.push(p);
+      if (positions.length !== L) return null;
+      const omega = new Array(nec).fill(0);
+      for (let i = 0; i < nec; i++) for (let j = 0; j < C.length && i + j < nec; j++) omega[i + j] ^= gf.mul(S[i], C[j]);
+      const derived = [];
+      for (let i = 1; i < C.length; i++) derived.push(i % 2 === 1 ? C[i] : 0);
+      const out = words.slice();
+      for (const p of positions) {
+        const xi = gf.exp[(q - p) % q];
+        out[n - 1 - p] ^= gf.div(gf.value(omega, xi), gf.value(derived, xi));
+      }
+      return syndromes(out).every((v) => !v) ? out : null;
+    }
+
+    const AZ_UPPER = ["PS", " ", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "LL", "ML", "DL", "BS"];
+    const AZ_TABLES = {
+      U: AZ_UPPER,
+      L: ["PS", " ", ..."abcdefghijklmnopqrstuvwxyz", "US", "ML", "DL", "BS"],
+      M: ["PS", " ", ...Array.from({ length: 13 }, (_, i) => String.fromCharCode(i + 1)), "\x1b", "\x1c", "\x1d", "\x1e", "\x1f", "@", "\\", "^", "_", "`", "|", "~", "\x7f", "LL", "UL", "PL", "BS"],
+      P: ["FLG", "\r", "\r\n", ". ", ", ", ": ", ..."!\"#$%&'()*+,-./:;<=>?[]{}", "UL"],
+      D: ["PS", " ", ..."0123456789", ",", ".", "UL", "US"],
+    };
+
+    function azText(bits) {
+      let out = "", latch = "U", shift = "U", i = 0;
+      const read = (n) => { let v = 0; for (let k = 0; k < n; k++) v = v * 2 + bits[i++]; return v; };
+      while (i < bits.length) {
+        const mode = shift, size = mode === "D" ? 4 : 5;
+        if (bits.length - i < size) break;
+        const code = AZ_TABLES[mode][read(size)];
+        shift = latch;
+        if (code === "BS") {
+          if (bits.length - i < 5) break;
+          let len = read(5);
+          if (!len) len = read(11) + 31;
+          for (let k = 0; k < len && bits.length - i >= 8; k++) out += String.fromCharCode(read(8));
+        } else if (code.length === 2 && "SL".includes(code[1]) && "ULMPD".includes(code[0])) {
+          if (code[1] === "S") shift = code[0]; else latch = shift = code[0];
+        } else if (code === "FLG") {
+          const f = read(3);
+          if (!f) out += "\x1d"; else read(4 * f);
+        } else out += code;
+      }
+      return out;
+    }
+
+    // Kare kodun 4 köşesine göre modül koordinatını görüntüye taşıyan dönüşüm
+    function azTransform(c) {
+      const src = [[-6.5, -6.5], [6.5, -6.5], [6.5, 6.5], [-6.5, 6.5]];
+      const a = [];
+      for (let i = 0; i < 4; i++) {
+        const [u, v] = src[i], x = c[i * 2], y = c[i * 2 + 1];
+        a.push([u, v, 1, 0, 0, 0, -u * x, -v * x, x], [0, 0, 0, u, v, 1, -u * y, -v * y, y]);
+      }
+      for (let col = 0; col < 8; col++) {
+        let piv = col;
+        for (let r = col + 1; r < 8; r++) if (Math.abs(a[r][col]) > Math.abs(a[piv][col])) piv = r;
+        const t = a[col]; a[col] = a[piv]; a[piv] = t;
+        if (Math.abs(a[col][col]) < 1e-12) return null;
+        for (let r = 0; r < 8; r++) {
+          if (r === col) continue;
+          const f = a[r][col] / a[col][col];
+          for (let k = col; k < 9; k++) a[r][k] -= f * a[col][k];
+        }
+      }
+      const h = a.map((row, i) => row[8] / row[i]);
+      return (u, v) => { const w = h[6] * u + h[7] * v + 1; return [(h[0] * u + h[1] * v + h[2]) / w, (h[3] * u + h[4] * v + h[5]) / w]; };
+    }
+
+    function azSample(img, x, y) {
+      const { data, width, height } = img;
+      x = x < 0 ? 0 : x > width - 1.001 ? width - 1.001 : x;
+      y = y < 0 ? 0 : y > height - 1.001 ? height - 1.001 : y;
+      const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = y0 * width + x0;
+      return (data[i] * (1 - fx) + data[i + 1] * fx) * (1 - fy) + (data[i + width] * (1 - fx) + data[i + width + 1] * fx) * fy;
+    }
+
+    // Bilinen desen: ortadaki halkalar (+ istenirse hizalama çizgileri)
+    function azPattern(half, grid) {
+      const list = [];
+      for (let y = -half; y <= half; y++) {
+        for (let x = -half; x <= half; x++) {
+          const r = Math.max(Math.abs(x), Math.abs(y));
+          if (r <= 6) list.push([x, y, r % 2 === 0]);
+          else if (grid && r > 7 && (x % 16 === 0 || y % 16 === 0)) list.push([x, y, x % 16 === 0 ? y % 2 === 0 : x % 2 === 0]);
+        }
+      }
+      return list;
+    }
+
+    function azScore(img, corners, pattern) {
+      const map = azTransform(corners);
+      if (!map) return -9;
+      let sum = 0, sq = 0, dark = 0, nDark = 0, light = 0, nLight = 0;
+      for (const [u, v, isDark] of pattern) {
+        const p = map(u, v), s = azSample(img, p[0], p[1]);
+        sum += s; sq += s * s;
+        if (isDark) { dark += s; nDark++; } else { light += s; nLight++; }
+      }
+      const mean = sum / pattern.length;
+      return (light / nLight - dark / nDark) / (Math.sqrt(Math.max(0, sq / pattern.length - mean * mean)) + 1e-6);
+    }
+
+    // Köşeleri, bilinen desene en iyi oturana kadar adım adım kaydırır
+    function azRefine(img, corners, pattern, steps) {
+      let c = corners.slice(), best = azScore(img, c, pattern);
+      for (const step of steps) {
+        let moved = true, rounds = 0;
+        while (moved && rounds++ < 12) {
+          moved = false;
+          for (let i = 0; i < 4; i++) {
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+              const t = c.slice();
+              t[i * 2] += dx * step; t[i * 2 + 1] += dy * step;
+              const s = azScore(img, t, pattern);
+              if (s > best + 1e-5) { best = s; c = t; moved = true; }
+            }
+          }
+        }
+      }
+      return { corners: c, score: best };
+    }
+
+    // Bir çizgide iç içe halkaların izi: birbirine yakın genişlikte 11 parça (ortadaki koyu)
+    function azRuns(line) {
+      const found = [];
+      for (const block of [12, 32]) {
+        const { widths, dark, start } = code128Edges(line, block);
+        let pos = start;
+        for (let s = 0; s + 11 <= widths.length; pos += widths[s], s++) {
+          if (dark[s] || !dark[s + 5]) continue;
+          let total = 0;
+          for (let i = 0; i < 11; i++) total += widths[s + i];
+          const m = total / 11;
+          if (m < 1.6) continue;
+          let ok = true;
+          for (let i = 0; i < 10 && ok; i++) ok = Math.abs(widths[s + i] + widths[s + i + 1] - 2 * m) < 0.7 * m;
+          for (let i = 0; i < 11 && ok; i++) ok = widths[s + i] > 0.4 * m && widths[s + i] < 1.75 * m;
+          if (!ok) continue;
+          let before = 0;
+          for (let i = 0; i < 5; i++) before += widths[s + i];
+          found.push({ center: pos + before + widths[s + 5] / 2, module: m });
+        }
+      }
+      return found;
+    }
+
+    function azFindCenters(img) {
+      const { data, width, height } = img;
+      const hits = [];
+      const row = new Float32Array(width), col = new Float32Array(height);
+      for (let y = 1; y < height - 1; y += 2) {
+        for (let x = 0; x < width; x++) row[x] = data[y * width + x];
+        for (const h of azRuns(row)) {
+          const cx = Math.round(h.center);
+          if (cx < 0 || cx >= width) continue;
+          if (hits.some((k) => Math.hypot(k.x - h.center, k.y - y) < 3 * k.module)) continue;
+          for (let i = 0; i < height; i++) col[i] = data[i * width + cx];
+          const v = azRuns(col).find((r) => Math.abs(r.center - y) < 1.2 * h.module && r.module < h.module * 1.6 && r.module > h.module / 1.6);
+          if (!v) continue;
+          for (let x = 0; x < width; x++) row[x] = data[Math.round(v.center) * width + x];
+          const again = azRuns(row).find((r) => Math.abs(r.center - h.center) < 1.2 * h.module) || h;
+          hits.push({ x: again.center, y: v.center, module: (again.module + v.module) / 2 });
+          for (let x = 0; x < width; x++) row[x] = data[y * width + x];
+          if (hits.length >= 4) return hits;
+        }
+      }
+      return hits;
+    }
+
+    function azModeMessage(cells, gf) {
+      const at = (x, y) => cells(x, y) ? 1 : 0;
+      const points = [[7, -7], [7, 7], [-7, 7], [-7, -7]];
+      const sides = points.map((a, i) => {
+        const b = points[(i + 1) % 4], dx = (b[0] - a[0]) / 14, dy = (b[1] - a[1]) / 14;
+        let v = 0;
+        for (let k = 0; k < 14; k++) v = v * 2 + at(a[0] + dx * k, a[1] + dy * k);
+        return v;
+      });
+      for (let turn = 0; turn < 4; turn++) {
+        let bits = "";
+        for (let i = 0; i < 4; i++) {
+          const side = sides[(turn + i) % 4];
+          bits += ((side >> 7) & 31).toString(2).padStart(5, "0") + ((side >> 1) & 31).toString(2).padStart(5, "0");
+        }
+        const words = [];
+        for (let i = 0; i < 10; i++) words.push(parseInt(bits.slice(i * 4, i * 4 + 4), 2));
+        const fixed = azCorrect(gf, words, 6);
+        if (!fixed) continue;
+        const value = fixed.slice(0, 4).reduce((n, w) => n * 16 + w, 0);
+        return { layers: (value >> 11) + 1, dataWords: (value & 0x7ff) + 1 };
+      }
+      return null;
+    }
+
+    function azReadData(cell, layers, dataWords) {
+      const base = 14 + layers * 4;
+      const size = base + 1 + 2 * Math.floor((base / 2 - 1) / 15);
+      const half = (size - 1) / 2;
+      const map = new Array(base);
+      for (let i = 0; i < base / 2; i++) {
+        const offset = i + Math.floor(i / 15);
+        map[base / 2 - i - 1] = -offset - 1;
+        map[base / 2 + i] = offset + 1;
+      }
+      const raw = new Array((112 + 16 * layers) * layers);
+      for (let i = 0, rowOffset = 0; i < layers; i++) {
+        const rowSize = (layers - i) * 4 + 12, low = i * 2, high = base - 1 - low;
+        for (let j = 0; j < rowSize; j++) {
+          for (let k = 0; k < 2; k++) {
+            raw[rowOffset + j * 2 + k] = cell(map[low + k], map[low + j]);
+            raw[rowOffset + 2 * rowSize + j * 2 + k] = cell(map[low + j], map[high - k]);
+            raw[rowOffset + 4 * rowSize + j * 2 + k] = cell(map[high - k], map[high - j]);
+            raw[rowOffset + 6 * rowSize + j * 2 + k] = cell(map[high - j], map[low + k]);
+          }
+        }
+        rowOffset += rowSize * 8;
+      }
+      if (half < 1 || layers < 3 || layers > 8) return null;
+      const count = Math.floor(raw.length / 8), pad = raw.length % 8;
+      const words = [];
+      for (let i = 0; i < count; i++) {
+        let v = 0;
+        for (let k = 0; k < 8; k++) v = v * 2 + (raw[pad + i * 8 + k] ? 1 : 0);
+        words.push(v);
+      }
+      const fixed = azCorrect(azReadData.gf || (azReadData.gf = azGF(0x12d, 256)), words, count - dataWords);
+      if (!fixed) return null;
+      const bits = [];
+      for (const w of fixed.slice(0, dataWords)) {
+        if (w === 0 || w === 255) return null;
+        if (w === 1 || w === 254) for (let k = 0; k < 7; k++) bits.push(w > 1 ? 1 : 0);
+        else for (let k = 7; k >= 0; k--) bits.push((w >> k) & 1);
+      }
+      return azText(bits);
+    }
+
+    // Köşeleri kabaca bilinen kare kodu çözer (boyut: 37 modül, olmazsa 41 / 31)
+    function azDecodeAt(img, corners, module) {
+      const gf16 = azDecodeAt.gf || (azDecodeAt.gf = azGF(0x13, 16));
+      const steps = [0.4, 0.25, 0.12, 0.06].map((k) => k * module);
+      const first = azRefine(img, corners, azPattern(6, false), steps);
+      if (first.score < 0.9) return null;
+      for (const half of [18, 20, 15]) {
+        const fit = azRefine(img, first.corners, azPattern(half, true), [0.6, 0.4, 0.25, 0.12, 0.06, 0.03].map((k) => k * module));
+        const map = azTransform(fit.corners);
+        const n = half * 2 + 1, values = new Float32Array(n * n);
+        for (let v = -half; v <= half; v++) {
+          for (let u = -half; u <= half; u++) {
+            let s = 0;
+            for (const [du, dv] of [[0, 0], [0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]]) { const p = map(u + du, v + dv); s += azSample(img, p[0], p[1]); }
+            values[(v + half) * n + u + half] = s / 5;
+          }
+        }
+        let min = 255, max = 0;
+        for (const s of values) { if (s < min) min = s; if (s > max) max = s; }
+        const sums = new Float64Array((n + 1) * (n + 1));
+        for (let y = 0; y < n; y++) {
+          let run = 0;
+          for (let x = 0; x < n; x++) { run += values[y * n + x]; sums[(y + 1) * (n + 1) + x + 1] = sums[y * (n + 1) + x + 1] + run; }
+        }
+        const local = (x, y, r) => {
+          const x0 = Math.max(0, x - r), x1 = Math.min(n, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(n, y + r + 1);
+          return (sums[y1 * (n + 1) + x1] - sums[y0 * (n + 1) + x1] - sums[y1 * (n + 1) + x0] + sums[y0 * (n + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+        };
+        for (const offset of [0, -8, 8, -16, 16]) {
+          for (const radius of [3, 5, 0]) {
+            const dark = (x, y) => values[(y + half) * n + x + half] < (radius ? local(x + half, y + half, radius) + offset * 0.5 : (min + max) / 2 + offset);
+            for (let turn = 0; turn < 8; turn++) {
+              // 4 yön ve ayna görüntüsü
+              const cell = (x, y) => {
+                if (turn >= 4) { const t = x; x = y; y = t; }
+                for (let k = turn % 4; k > 0; k--) { const t = x; x = -y; y = t; }
+                return dark(x, y);
+              };
+              const mode = azModeMessage(cell, gf16);
+              if (!mode) continue;
+              const base = 14 + 4 * mode.layers;
+              if (base + 1 + 2 * Math.floor((base / 2 - 1) / 15) !== n) continue;
+              const text = azReadData(cell, mode.layers, mode.dataWords);
+              if (text) return text;
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    // Gri görüntüde kare kodu bulup yazısını döndürür; bulamazsa ""
+    function readAztecInGray(data, width, height) {
+      const img = { data, width, height };
+      for (const hit of azFindCenters(img)) {
+        let best = null;
+        const pattern = azPattern(6, false);
+        for (let deg = -45; deg < 45; deg += 5) {
+          const cos = Math.cos(deg * Math.PI / 180) * 6.5 * hit.module, sin = Math.sin(deg * Math.PI / 180) * 6.5 * hit.module;
+          const corners = [hit.x - cos + sin, hit.y - sin - cos, hit.x + cos + sin, hit.y + sin - cos, hit.x + cos - sin, hit.y + sin + cos, hit.x - cos - sin, hit.y - sin + cos];
+          const s = azScore(img, corners, pattern);
+          if (!best || s > best.score) best = { score: s, corners };
+        }
+        const text = azDecodeAt(img, best.corners, hit.module);
+        if (text) return text;
+      }
+      return "";
+    }
+
+    // "30.01.001.0077|AD####|...." biçimindeki etiket yazısından tasnif ve adı alır
+    function parseLabelText(text) {
+      const m = /^(\d{2}\.\d{2}\.\d{3}\.\d{4})\|([^|]*)\|/.exec(String(text || ""));
+      return m ? { code: m[1], name: m[2].replace(/#+/g, " ").trim() } : null;
+    }
+
     let scanStream = null;
     let scanTimer = 0;
     let scanSession = 0;
     let scanTorchOn = false;
     let scanLast = { code: "", at: 0 };
     const scanCanvas = document.createElement("canvas");
+    const scanNames = new Map(); // kare koddan okunan adlar (tasnif -> ad)
+    let scanAsk = null; // "eklemek ister misiniz" sorusu açıkken { code, name }
+    let scanSkip = ""; // "Hayır" denen tasnif için tekrar sorulmaz
+    const SCAN_HINT = "Etiketin üstteki barkodunu yeşil çerçeveye tutun.";
 
     function setScanStatus(text, isError = false) {
       els.scanStatus.textContent = text;
@@ -3839,6 +4205,10 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       scanStream = null;
       scanTorchOn = false;
       scanLast = { code: "", at: 0 };
+      scanNames.clear();
+      scanSkip = "";
+      scanAsk = null;
+      renderScanAsk();
       els.scanVideo.srcObject = null;
       els.scanModal.classList.add("hidden");
     }
@@ -3875,15 +4245,30 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       const caps = track.getCapabilities ? track.getCapabilities() : {};
       if (caps.focusMode?.includes("continuous")) track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
       els.btnScanTorch.classList.toggle("hidden", !caps.torch);
-      setScanStatus("Etiketin üstteki barkodunu yeşil çerçeveye tutun.");
+      setScanStatus(SCAN_HINT);
 
       let detector = null; // telefonda hazır okuyucu varsa önce o denenir
       try {
-        if ("BarcodeDetector" in window && (await window.BarcodeDetector.getSupportedFormats()).includes("code_128")) {
-          detector = new window.BarcodeDetector({ formats: ["code_128"] });
+        const supported = "BarcodeDetector" in window ? await window.BarcodeDetector.getSupportedFormats() : [];
+        if (supported.includes("code_128")) {
+          detector = new window.BarcodeDetector({ formats: ["code_128", "aztec"].filter((f) => supported.includes(f)) });
         }
       } catch (e) { detector = null; }
       if (session === scanSession) scanLoop(session, detector);
+    }
+
+    // Kameradan bir bölgeyi gri görüntü olarak alır
+    function grabGray(sx, sy, sw, sh, width, height) {
+      scanCanvas.width = width;
+      scanCanvas.height = height;
+      const ctx = scanCanvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(els.scanVideo, sx, sy, sw, sh, 0, 0, width, height);
+      const rgba = ctx.getImageData(0, 0, width, height).data;
+      const gray = new Uint8Array(width * height);
+      for (let i = 0, j = 0; i < gray.length; i++, j += 4) {
+        gray[i] = (rgba[j] * 77 + rgba[j + 1] * 150 + rgba[j + 2] * 29) >> 8;
+      }
+      return gray;
     }
 
     async function scanFrame(detector) {
@@ -3892,6 +4277,10 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       if (detector) {
         try {
           const found = await detector.detect(video);
+          for (const f of found) {
+            const label = parseLabelText(f.rawValue); // kare kod okunduysa adı da hazır
+            if (label) { scanNames.set(label.code, label.name); return label.code; }
+          }
           const hit = found.map((f) => String(f.rawValue || "").trim()).find((v) => TASNIF_RE.test(v));
           if (hit) return hit;
         } catch (e) { /* kendi okuyucumuz devam eder */ }
@@ -3899,15 +4288,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       const width = Math.min(1280, video.videoWidth);
       const bandHeight = video.videoHeight * 0.4; // görüntünün orta bölümü
       const height = Math.max(2, Math.round(bandHeight * width / video.videoWidth));
-      scanCanvas.width = width;
-      scanCanvas.height = height;
-      const ctx = scanCanvas.getContext("2d", { willReadFrequently: true });
-      ctx.drawImage(video, 0, video.videoHeight * 0.3, video.videoWidth, bandHeight, 0, 0, width, height);
-      const rgba = ctx.getImageData(0, 0, width, height).data;
-      const gray = new Uint8Array(width * height);
-      for (let i = 0, j = 0; i < gray.length; i++, j += 4) {
-        gray[i] = (rgba[j] * 77 + rgba[j + 1] * 150 + rgba[j + 2] * 29) >> 8;
-      }
+      const gray = grabGray(0, video.videoHeight * 0.3, video.videoWidth, bandHeight, width, height);
       const result = findTasnifInGray(gray, width, height);
       if (!result) return null;
       if (result.hits >= 2) return result.code;
@@ -3917,21 +4298,81 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       return again ? result.code : null;
     }
 
+    // Sorulan tasnifin adını etiketin kare kodundan okumaya çalışır (karenin tamamında)
+    async function readNameFromFrame(detector, code) {
+      const video = els.scanVideo;
+      if (video.readyState < 2 || !video.videoWidth) return "";
+      if (detector) {
+        try {
+          for (const f of await detector.detect(video)) {
+            const label = parseLabelText(f.rawValue);
+            if (label && label.code === code) return label.name;
+          }
+        } catch (e) { /* kendi okuyucumuz devam eder */ }
+      }
+      const scale = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
+      const width = Math.round(video.videoWidth * scale), height = Math.round(video.videoHeight * scale);
+      const label = parseLabelText(readAztecInGray(grabGray(0, 0, video.videoWidth, video.videoHeight, width, height), width, height));
+      return label && label.code === code ? label.name : "";
+    }
+
     function scanLoop(session, detector) {
       scanTimer = setTimeout(async () => {
         if (session !== scanSession) return;
-        let code = null;
-        try { code = await scanFrame(detector); } catch (e) { console.warn("Tarama hatası", e); }
-        if (session !== scanSession) return;
-        if (code) handleScanned(code);
+        try {
+          if (!scanAsk) {
+            const code = await scanFrame(detector);
+            if (session !== scanSession) return;
+            if (code) handleScanned(code);
+          } else if (!scanAsk.name) {
+            const asked = scanAsk;
+            const name = await readNameFromFrame(detector, asked.code);
+            if (session === scanSession && scanAsk === asked && name) { asked.name = name; renderScanAsk(); }
+          }
+        } catch (e) { console.warn("Tarama hatası", e); }
         if (session === scanSession) scanLoop(session, detector);
       }, 120);
+    }
+
+    function renderScanAsk() {
+      const asking = Boolean(scanAsk);
+      els.scanAsk.classList.toggle("hidden", !asking);
+      els.scanStatus.classList.toggle("hidden", asking);
+      els.scanVideo.classList.toggle("max-h-[62vh]", !asking);
+      els.scanVideo.classList.toggle("max-h-[45vh]", asking);
+      if (!asking) return;
+      els.scanAskCode.textContent = scanAsk.code;
+      els.scanAskName.textContent = scanAsk.name
+        ? `Ad: ${scanAsk.name}`
+        : "Ad da otomatik dolsun diye etiketin sol alttaki kare kodunu kameraya gösterin.";
+    }
+
+    function answerScanAsk(add) {
+      const asked = scanAsk;
+      if (!asked) return;
+      if (!add) {
+        scanSkip = asked.code;
+        scanAsk = null;
+        renderScanAsk();
+        setScanStatus(SCAN_HINT);
+        return;
+      }
+      closeScanner();
+      openItemModal(null);
+      els.fTasnif.value = asked.code;
+      els.fSystemName.value = asked.name;
+      // yazılacak ilk alan hazır gelsin: ad okunduysa sayım, okunmadıysa ad
+      setTimeout(() => { const field = asked.name ? els.fPhysicalQty : els.fSystemName; field.focus(); field.select(); }, 100);
     }
 
     function handleScanned(code) {
       const matches = allItems.filter((x) => String(x.tasnif_no || "").trim() === code);
       if (!matches.length) {
-        setScanStatus(`${code} bu depoda kayıtlı değil.`, true);
+        if (isFetching && !allItems.length) { setScanStatus("Liste yükleniyor, bir saniye…"); return; }
+        if (code === scanSkip) return;
+        scanAsk = { code, name: scanNames.get(code) || "" };
+        renderScanAsk();
+        if (navigator.vibrate) navigator.vibrate(80);
         return;
       }
       closeScanner();
@@ -5242,7 +5683,7 @@ if (!navigator.onLine) { showToast("Silmek için internet gerekli.", true); retu
 const dep = getActiveDepot();
 const zeroItems = allItems.filter(isZeroedItem);
       if (zeroItems.length === 0) return;
-      const ok = await openConfirm("Biten (0/0) Kayıtları Kalıcı Sil", `${dep.ad} deposunda ${zeroItems.length} biten (0/0) kayıt silinecek. Gerekirse Ayarlar > Silinen Malzemeler bölümünden geri getirebilirsiniz. Emin misiniz?`, "Hepsini Sil", "Vazgeç", "danger");
+      const ok = await openConfirm("Biten (0/0) Kayıtları Sil", `${dep.ad} deposunda ${zeroItems.length} biten (0/0) kayıt silinecek. Gerekirse Ayarlar > Silinen Malzemeler bölümünden geri getirebilirsiniz. Emin misiniz?`, "Hepsini Sil", "Vazgeç", "danger");
       if (!ok) return;
 
       showProgress("Biten (0/0) kayıtlar siliniyor...", `0 / ${zeroItems.length}`, 5);
@@ -6349,7 +6790,7 @@ for (const it of allItems) { delete localMetaMap[String(it.id)]; photoCache.dele
         els.clearAllError.classList.remove("hidden");
       } finally {
         els.btnConfirmClearAll.disabled = false;
-        els.btnConfirmClearAll.textContent = "Bu Depoyu Kalıcı Sil";
+        els.btnConfirmClearAll.textContent = "Bu Depoyu Temizle";
       }
     }
 
@@ -6701,6 +7142,8 @@ updateOfflineCacheStatusUI();
       els.btnCloseBulkMin.addEventListener("click", closeBulkMin);
       els.btnScan.addEventListener("click", openScanner);
       els.btnCloseScan.addEventListener("click", closeScanner);
+      els.btnScanAddNo.addEventListener("click", () => answerScanAsk(false));
+      els.btnScanAddYes.addEventListener("click", () => answerScanAsk(true));
       els.scanModal.addEventListener("click", (e) => { if (e.target === els.scanModal) closeScanner(); });
       els.btnScanTorch.addEventListener("click", () => {
         const track = scanStream?.getVideoTracks()[0];
