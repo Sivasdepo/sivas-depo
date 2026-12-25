@@ -1254,7 +1254,7 @@
 
   <!-- ===================== ÖZEL ONAY MODALI ===================== -->
   <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4">
+    <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
       <h3 id="confirmTitle" class="text-base font-extrabold text-slate-900 dark:text-white">Onay</h3>
       <p id="confirmMessage" class="text-xs leading-relaxed text-slate-600 dark:text-slate-300"></p>
 
@@ -6926,6 +6926,189 @@ if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
 return /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : "";
 }
 
+// Dosyadaki sütunları tanır ve neyin değişeceğini hazırlar (hiçbir şey yazmaz).
+// Sistemden inen ham dosyada "Fiziki" sütunu olmaz: yalnız tasnif, ad, sistem sayısı ve birim alınır.
+function planExcelImport(rows, items, dep, regionList) {
+  const isTasnif = (v) => TASNIF_RE.test(String(v ?? "").trim());
+  let headerIdx = -1;
+  for (let r = 0; r < Math.min(15, rows.length); r++) {
+    const cells = rows[r].map(normTr);
+    if (cells.filter(Boolean).length < 2) continue;
+    if (cells.some((h) => h.includes("tasnif") || h === "malzeme" || h === "kod" || /^malzeme (kodu|no|numarasi)$/.test(h))) { headerIdx = r; break; }
+  }
+  if (headerIdx < 0) return { error: "Başlık satırı bulunamadı: dosyada 'Tasnif No' veya 'Malzeme' sütunu olmalı." };
+  const headers = rows[headerIdx].map(normTr);
+  const data = rows.slice(headerIdx + 1);
+  const taken = new Set();
+  const pick = (...tests) => {
+    for (const test of tests) {
+      const i = headers.findIndex((h, idx) => h && !taken.has(idx) && test(h, idx));
+      if (i >= 0) { taken.add(i); return i; }
+    }
+    return -1;
+  };
+  const money = (h) => /deger|tutar|maliyet|fiyat|bedel|para birimi|^pb$/.test(h);
+  const mostlyTasnif = (h, c) => {
+    const filled = data.slice(0, 200).map((row) => String(row[c] ?? "").trim()).filter(Boolean);
+    return filled.length > 0 && filled.filter(isTasnif).length > filled.length / 2;
+  };
+
+  const cTasnif = pick((h) => h.includes("tasnif"), mostlyTasnif, (h) => h === "kod" || h === "malzeme" || /^malzeme (kodu|no|numarasi)$/.test(h));
+  const cDepoYeri = pick((h) => /^depo ?yeri$/.test(h));
+  const cMakine = pick((h) => /makine|makina|lokomotif|loko no|arac no|vagon|bolum|kullanim yeri/.test(h) && !money(h) && !h.includes("tanim"));
+  const cName = pick(
+    (h) => h.includes("kisa metni"),
+    (h) => h.includes("malzeme adi") || h.includes("sistem adi"),
+    (h) => h.includes("malzeme tanim"),
+    (h) => (h.includes("tanim") || h.includes("isim") || h === "ad" || h === "adi") && !/depo|tesis|grub|grup|turu|uretim|satici/.test(h),
+    (h) => h.includes("malzeme") && !/kodu|grubu|turu| no$/.test(h) && !money(h)
+  );
+  const cSystem = pick(
+    (h) => h.replace(/ /g, "").includes("tahditsiz") && !money(h), // başlık satır kırmalı olabilir
+    (h) => h === "sistem" || /sistem (sayisi|miktari)/.test(h),
+    (h) => h.includes("miktar") && !money(h) && !/bloke|kalite|transfer|min|kritik|asgari/.test(h)
+  );
+  const cFiziki = pick(
+    (h) => h.includes("fiziki") || h === "reel",
+    (h) => h.includes("sayim") && !/tarih|son|yapan/.test(h)
+  );
+  const cMin = pick((h) => h.includes("min stok") || h.includes("kritik") || h.includes("asgari"));
+  const cUnit = pick((h) => (h.includes("olcu") || (h.includes("birim") && !h.includes("bolum")) || h === "tob") && !money(h));
+  const cLoc = pick((h) => h.includes("depo / raf") || h.includes("depo/raf") || (h.includes("depo") && h.includes("raf")));
+  const cRegion = pick((h) => h.includes("bolge"));
+  const cShelf = pick((h) => h.includes("raf"));
+  const cNote = pick((h) => /(^| )not|aciklama/.test(h));
+  const cAdres = pick((h) => h.includes("adres"));
+  const cSkt = pick((h) => h === "skt" || h.includes("son kullanma"));
+
+  if (cTasnif < 0) return { error: "Tasnif numarası sütunu bulunamadı. Hiçbir şey değiştirilmedi." };
+  if (cSystem < 0 && cFiziki < 0 && cMin < 0 && cNote < 0 && cAdres < 0 && cLoc < 0) {
+    return { error: "Sayı sütunu bulunamadı ('Tahditsiz' veya 'Fiziki'). Hiçbir şey değiştirilmedi." };
+  }
+  const raw = cFiziki < 0 && cSystem >= 0;
+  const cell = (row, c) => (c >= 0 ? String(row[c] ?? "").trim() : "");
+  let lines = data.filter((row) => {
+    const tasnif = cell(row, cTasnif), name = cell(row, cName);
+    return (tasnif || name) && !["toplam", "genel toplam", "ara toplam"].includes(normTr(tasnif)) && (!raw || tasnif);
+  });
+
+  // Ham dosyada birden çok depo yeri varsa yalnız seçili deponunki alınır
+  const notes = [];
+  let depotOk = false; // dosya gerçekten seçili deponun sistem dosyası mı
+  if (cDepoYeri >= 0) {
+    const mine = String(dep.ad || "").split(" ")[0].toUpperCase();
+    const same = lines.filter((row) => cell(row, cDepoYeri).toUpperCase() === mine);
+    const codes = Array.from(new Set(lines.map((row) => cell(row, cDepoYeri)).filter(Boolean)));
+    depotOk = same.length > 0;
+    if (same.length && same.length < lines.length) {
+      notes.push(`Başka depo yerine ait ${lines.length - same.length} satır alınmayacak.`);
+      lines = same;
+    } else if (!same.length && codes.length) {
+      notes.push(`DİKKAT: dosyadaki depo yeri (${codes.slice(0, 4).join(", ")}) seçili depoyla (${mine}) eşleşmiyor; doğru depoda olduğunuzu kontrol edin.`);
+    }
+  }
+
+  // Ham dosyada aynı malzeme birkaç satırsa (parti vb.) sayılar toplanır
+  let parsed = lines.map((row) => ({
+    row,
+    tasnif: cell(row, cTasnif),
+    name: cell(row, cName),
+    // metin olarak gelen "1.570" sistem dosyasında bin beş yüz yetmiş demektir
+    sys: cell(row, cSystem) ? Math.max(0, cleanNum(raw && typeof row[cSystem] === "string" && /^\d{1,3}(\.\d{3})+$/.test(cell(row, cSystem)) ? cell(row, cSystem).replace(/\./g, "") : row[cSystem])) : null,
+  }));
+  if (raw) {
+    const merged = new Map();
+    for (const line of parsed) {
+      const key = normTr(line.tasnif), first = merged.get(key);
+      if (!first) merged.set(key, { ...line });
+      else if (line.sys !== null) first.sys = cleanNum((first.sys || 0) + line.sys);
+    }
+    parsed = Array.from(merged.values());
+  }
+
+  const byTasnif = new Map();
+  for (const it of items) {
+    const key = normTr(it.tasnif_no);
+    if (!key) continue;
+    if (!byTasnif.has(key)) byTasnif.set(key, []);
+    byTasnif.get(key).push(it);
+  }
+  const updates = [], inserts = [], used = new Set();
+  let unchanged = 0, several = 0, renamed = 0;
+  const regions = regionList.slice().sort((a, b) => b.length - a.length);
+  const has = (col) => !col || detectedColumns.has(col);
+  for (const { row, tasnif, name, sys } of parsed) {
+    const record = {};
+    const text = (c, key, col) => { if (cell(row, c) && has(col)) record[key] = cell(row, c); };
+    if (tasnif) record.tasnif_no = tasnif;
+    if (name) record.sistem_adi = name;
+    if (sys !== null) record.sistem_sayisi = sys;
+    if (cell(row, cUnit) && has("birim")) record.birim = cell(row, cUnit).toUpperCase();
+    if (!raw) {
+      if (cell(row, cFiziki)) record.fiziki_sayisi = Math.max(0, cleanNum(row[cFiziki]));
+      text(cNote, "not_aciklama");
+      text(cMakine, "makine_no", "makine_no");
+      if (cell(row, cMin) && has("min_stok")) record.min_stok = Math.max(0, cleanNum(row[cMin]));
+      if (cell(row, cSkt) && has("skt_tarihi")) { const d = excelDate(row[cSkt]); if (d) record.skt_tarihi = d; }
+      const adr = cell(row, cLoc) || cell(row, cAdres);
+      if (adr) {
+        const n = normTr(adr);
+        const reg = regions.find((r) => n === normTr(r) || [" ", "/", "-"].some((x) => n.startsWith(normTr(r) + x)));
+        const parts = adr.split("/").map((part) => part.trim());
+        let raf = adr;
+        if (reg) { record.depo_bolgesi = reg; raf = adr.slice(reg.length).replace(/^[\s\/\-]+/, ""); }
+        else if (parts.length > 1) { record.depo_bolgesi = parts[0]; raf = parts.slice(1).join(" / "); }
+        if (raf) record.raf_adresi = raf;
+      } else { text(cRegion, "depo_bolgesi"); text(cShelf, "raf_adresi"); }
+    }
+    const all = byTasnif.get(normTr(tasnif)) || [];
+    // sitede birkaç rafta ayrı kayıtlıysa toplam sayı bölünemez
+    if (raw && all.length > 1) { several++; continue; }
+    const free = all.filter((x) => !used.has(x.id));
+    const matched = free.find((x) => String(x.sistem_adi || "").trim() === name) || free.find((x) => normTr(x.sistem_adi) === normTr(name)) || (all.length === 1 ? free[0] : undefined);
+    if (!matched) {
+      inserts.push({ sistem_sayisi: 0, fiziki_sayisi: 0, ...record, tasnif_no: tasnif || name, sistem_adi: name || tasnif });
+      continue;
+    }
+    used.add(matched.id);
+    if (raw) {
+      delete record.tasnif_no;
+      if (normTr(record.sistem_adi) === normTr(matched.sistem_adi)) delete record.sistem_adi; // sitedeki yazım kalsın
+      if (record.sistem_sayisi === cleanNum(matched.sistem_sayisi)) delete record.sistem_sayisi;
+      if (record.birim === String(matched.birim || "").toUpperCase()) delete record.birim;
+      if (!Object.keys(record).length) { unchanged++; continue; }
+      if (record.sistem_adi) renamed++;
+    }
+    updates.push({ id: matched.id, patch: record });
+  }
+
+  const title = (c) => `"${String(rows[headerIdx][c]).replace(/\s+/g, " ").trim()}"`;
+  const taking = [["Tasnif", cTasnif], ["Ad", cName], ["Tahditsiz", cSystem], ["Birim", cUnit]]
+    .concat(raw ? [] : [["Fiziki", cFiziki], ["Not", cNote], ["Makine", cMakine], ["Adres", cLoc >= 0 ? cLoc : cAdres], ["Bölge", cRegion], ["Raf", cShelf], ["Min stok", cMin], ["SKT", cSkt]])
+    .filter(([, c]) => c >= 0).map(([label, c]) => `${label} ← ${title(c)}`).join(", ");
+  if (several) notes.push(`${several} tasnif sitede birden çok kayıtlı; onlara dokunulmayacak.`);
+  // Sistem, biten malzemeyi dosyaya koymaz: sitede sayısı olup dosyada olmayanlar ayrıca sorulur
+  let missing = [], partial = false, covered = 0, counted = 0, groups = [];
+  if (raw) {
+    if (renamed) notes.push(`${renamed} malzemenin adı dosyadakiyle değişecek.`);
+    if (depotOk) {
+      const inFile = new Set(parsed.map((line) => normTr(line.tasnif)));
+      const positive = items.filter((it) => Number(it.sistem_sayisi) > 0 && isTasnif(it.tasnif_no));
+      counted = positive.length;
+      covered = positive.filter((it) => inFile.has(normTr(it.tasnif_no))).length;
+      // dosya deponun yarısından azını kapsıyorsa (tek mal grubu vb.) yalnız dosyadaki gruplara bakılır
+      partial = covered < counted / 2;
+      groups = Array.from(new Set(Array.from(inFile, (t) => t.slice(0, 2)))).sort();
+      missing = positive.filter((it) => !inFile.has(normTr(it.tasnif_no)) && (!partial || groups.includes(normTr(it.tasnif_no).slice(0, 2))));
+    }
+  }
+  const message = (raw
+    ? `Sistem dosyası (Fiziki sütunu yok). Alınan sütunlar: ${taking}. Fiziki sayı, not, raf ve makine no sitedeki gibi kalır; maliyet, depo yeri gibi diğer sütunlar alınmaz. ${updates.length} malzeme güncellenecek, ${inserts.length} yeni eklenecek (fiziki 0), ${unchanged} değişmemiş.`
+    : `Alınan sütunlar: ${taking}. ${updates.length} mevcut güncellenecek, ${inserts.length} yeni eklenecek. Excel'de DOLU olan hücreler (fiziki sayı dahil) sitedekinin yerine yazılacak.`)
+    + (notes.length ? " " + notes.join(" ") : "") + " Emin misiniz?";
+  return { updates, inserts, unchanged, several, raw, message, missing, partial, covered, counted, groups };
+}
+
 async function handleExcelImportFile(file) {
       if (!isAdmin || !file) return;
       const dep = getActiveDepot();
@@ -6941,91 +7124,42 @@ async function handleExcelImportFile(file) {
         const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: "" });
         if (!rows || rows.length < 2) { showToast("Dosyada aktarılacak veri bulunamadı.", true); return; }
 
-        let headerIdx = 0;
-        for (let r = 0; r < Math.min(12, rows.length); r++) {
-          const joined = rows[r].map(normTr).join(" ");
-          if (joined.includes("tasnif") && (joined.includes("tahditsiz") || joined.includes("fiziki") || joined.includes("sistem"))) {
-            headerIdx = r; break;
+        const plan = planExcelImport(rows, allItems, dep, getAllRegions());
+        if (plan.error) { showToast(plan.error, true); return; }
+        const { updates, inserts, missing } = plan;
+        let zeroCount = 0, message = plan.message;
+        if (missing.length) {
+          const list = missing.slice(0, 10).map((it) => `${it.tasnif_no} (sistem ${formatNum(cleanNum(it.sistem_sayisi))}, fiziki ${formatNum(cleanNum(it.fiziki_sayisi))})`).join(", ");
+          const zero = await openConfirm(
+            `Dosyada olmayan ${missing.length} malzeme`,
+            (plan.partial ? `DİKKAT: bu dosya deponun tamamı değil gibi (sayısı olan ${plan.counted} malzemeden yalnız ${plan.covered} tanesi dosyada). Bu yüzden yalnız dosyadaki mal gruplarına (${plan.groups.join(", ")}) bakıldı. ` : "")
+              + `Sitede sistem sayısı olup bu dosyada olmayanlar: ${list}${missing.length > 10 ? ` ve ${missing.length - 10} malzeme daha` : ""}. Sistemde biten malzeme dosyaya gelmez. Bunların sistem sayısı 0 yapılsın mı? Fiziki sayı ve notlar değişmez; fizikisi olanlar sarı (fazla) görünür. Yalnız dosya stok listesinin tamamıysa "0 yap" deyin.`,
+            "0 yap", "Dokunma", "warning");
+          if (zero) {
+            zeroCount = missing.length;
+            for (const it of missing) updates.push({ id: it.id, patch: { sistem_sayisi: 0 }, zeroed: it });
+            message = message.replace(/ Emin misiniz\?$/, ` Ayrıca dosyada olmayan ${zeroCount} malzemenin sistem sayısı 0 yapılacak. Emin misiniz?`);
+          } else {
+            message = message.replace(/ Emin misiniz\?$/, ` Dosyada olmayan ${missing.length} malzemeye dokunulmayacak. Emin misiniz?`);
           }
         }
-        const headers = rows[headerIdx].map(normTr);
-        const findCol = (pred, fallback = -1) => { const idx = headers.findIndex(pred); return idx >= 0 ? idx : fallback; };
-
-        const cTasnif = findCol((h) => h.includes("tasnif") || h.includes("malzeme kodu") || h === "kod", 0);
-        const cMakine = findCol((h) => h.includes("makine") || h.includes("makina") || h.includes("lokomotif") || h.includes("loko no") || h.includes("arac no") || h.includes("vagon") || h.includes("bolum") || h.includes("kullanim yeri"));
-        const cName = findCol((h) => !h.includes("tasnif") && !h.includes("not") && (h.includes("malzeme adi") || h.includes("sistem adi") || h.includes("tanim") || h.includes("isim") || (h.includes("malzeme") && !h.includes("kodu") && !h.includes("grubu") && !h.includes("turu")) || h === "ad" || h === "adi"), 1);
-        const cSystem = findCol(
-  (h) => h.includes("tahditsiz"),
-  findCol((h) => h.includes("sistem") && !h.includes("adi") && !h.includes("adı") && h !== "sistem", 2)
-);
-        const cFiziki = findCol(
-    (h) => h.includes("fiziki"),
-    findCol((h) => (h.includes("sayim") || h.includes("sayım")) && !h.includes("tarih") && !h.includes("son"), 4)
-  );
-        const cUnit = findCol((h) => (h.includes("birim") && !h.includes("bolum")) || h.includes("olcu"));
-        const cLoc = findCol((h) => h.includes("depo / raf") || h.includes("depo/raf") || (h.includes("depo") && h.includes("raf")));
-        const cRegion = findCol((h) => h.includes("bolge") || (h.includes("depo") && !h.includes("raf") && !h.includes("kod")));
-        const cShelf = findCol((h) => h.includes("raf") && !h.includes("depo"));
-        const cNote = findCol((h) => h.includes("not") || h.includes("aciklama"));
-        const cAdres = findCol((h) => h.includes("adres"));
-const cSkt = findCol((h) => h === "skt" || h.includes("son kullanma"));
-const cMin = findCol((h) => h.includes("min stok") || h.includes("kritik") || h.includes("asgari"));
-
-        const byPair = new Map(), byTasnif = new Map();
-        for (const it of allItems) {
-          const tk = normTr(it.tasnif_no), nk = normTr(it.sistem_adi);
-          if (!tk) continue;
-          byPair.set(`${tk}||${nk}`, it);
-          if (!byTasnif.has(tk)) byTasnif.set(tk, []);
-          byTasnif.get(tk).push(it);
+        if (updates.length === 0 && inserts.length === 0) {
+          showToast(plan.unchanged ? `Dosyadaki ${plan.unchanged} malzeme sitede aynı; değişecek bir şey yok.` : "Geçerli satır bulunamadı.", !plan.unchanged);
+          return;
         }
-
-        const updates = [], inserts = [], used = new Set();
-const regions = getAllRegions().sort((a, b) => b.length - a.length);
-        for (let r = headerIdx + 1; r < rows.length; r++) {
-          const row = rows[r];
-          const tasnif = String(row[cTasnif] ?? "").trim();
-          const name = String(row[cName] ?? "").trim();
-          if (!tasnif && !name) continue;
-          if (["toplam", "genel toplam", "ara toplam"].includes(normTr(tasnif))) continue;
-
-          const cell = (c) => (c >= 0 ? String(row[c] ?? "").trim() : "");
-const record = {};
-const text = (c, key, col) => { if (cell(c) && (!col || detectedColumns.has(col))) record[key] = cell(c); };
-if (tasnif) record.tasnif_no = tasnif;
-if (name) record.sistem_adi = name;
-if (cell(cSystem)) record.sistem_sayisi = Math.max(0, cleanNum(row[cSystem]));
-if (cell(cFiziki)) record.fiziki_sayisi = Math.max(0, cleanNum(row[cFiziki]));
-text(cNote, "not_aciklama"); text(cMakine, "makine_no", "makine_no"); text(cUnit, "birim", "birim");
-if (record.birim) record.birim = record.birim.toUpperCase();
-if (cell(cMin) && detectedColumns.has("min_stok")) record.min_stok = Math.max(0, cleanNum(row[cMin]));
-if (cell(cSkt) && detectedColumns.has("skt_tarihi")) { const d = excelDate(row[cSkt]); if (d) record.skt_tarihi = d; }
-const adr = cell(cLoc) || cell(cAdres);
-if (adr) {
-const n = normTr(adr);
-const reg = regions.find((r) => n === normTr(r) || [" ", "/", "-"].some((x) => n.startsWith(normTr(r) + x)));
-const parts = adr.split("/").map((p) => p.trim());
-let raf = adr;
-if (reg) { record.depo_bolgesi = reg; raf = adr.slice(reg.length).replace(/^[\s\/\-]+/, ""); }
-else if (parts.length > 1) { record.depo_bolgesi = parts[0]; raf = parts.slice(1).join(" / "); }
-if (raf) record.raf_adresi = raf;
-} else { text(cRegion, "depo_bolgesi"); text(cShelf, "raf_adresi"); }
-const tk = normTr(tasnif), nk = normTr(name);
-const all = byTasnif.get(tk) || [], free = all.filter((x) => !used.has(x.id));
-const matched = free.find((x) => String(x.sistem_adi || "").trim() === name) || free.find((x) => normTr(x.sistem_adi) === nk) || (all.length === 1 ? free[0] : undefined);
-if (matched) { used.add(matched.id); updates.push({ id: matched.id, patch: record }); }
-else inserts.push({ sistem_sayisi: 0, fiziki_sayisi: 0, ...record, tasnif_no: tasnif || name, sistem_adi: name || tasnif });
-}
-
-if (updates.length === 0 && inserts.length === 0) { showToast("Geçerli satır bulunamadı.", true); return; }
-        const ok = await openConfirm(`${dep.ad} — Excel İçe Aktarım`, `${updates.length} mevcut güncellenecek, ${inserts.length} yeni eklenecek. Excel'de DOLU olan hücreler (fiziki sayı dahil) sitedekinin yerine yazılacak. Emin misiniz?`, "Aktar", "Vazgeç", "primary");
+        const ok = await openConfirm(`${dep.ad} — Excel İçe Aktarım`, message, "İçe Aktar", "Vazgeç", "warning");
         if (!ok) return;
 
         const total = updates.length + inserts.length;
         let done = 0, failed = 0;
         showProgress(`${dep.ad} verileri aktarılıyor...`, `0 / ${total}`, 5);
         for (const u of updates) {
-          try { await patchMaterial(u.id, u.patch); } catch { failed++; }
+          try {
+            await patchMaterial(u.id, u.patch);
+            // sıfırlanan sayı geçmişte görünsün (yanlışlık olursa eski sayı bulunur)
+            const z = u.zeroed;
+            if (z) await logMovement({ depo_kodu: dep.kod, malzeme_id: z.id, tasnif_no: z.tasnif_no, sistem_adi: z.sistem_adi, islem_turu: "excel_esitleme", eski_sistem: cleanNum(z.sistem_sayisi), yeni_sistem: 0, eski_fiziki: cleanNum(z.fiziki_sayisi), yeni_fiziki: cleanNum(z.fiziki_sayisi), fark_fiziki: 0, not_aciklama: "Sistem dosyasında yok: sistem sayısı 0 yapıldı" });
+          } catch { failed++; }
           done++;
           if (done % 10 === 0 || done === total) showProgress(`${dep.ad} verileri aktarılıyor...`, `${done} / ${total}`, (done / total) * 100);
         }
