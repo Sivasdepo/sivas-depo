@@ -100,7 +100,8 @@
       -webkit-box-orient: vertical;
       overflow: hidden;
     }
-    #printArea {
+    #printArea,
+    #labelPrintArea {
       display: none;
     }
     @media print {
@@ -453,6 +454,10 @@
           <button id="btnOpenDashboard" type="button"
             class="shrink-0 h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-400 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 shadow-sm transition">
             <span>📊</span><span>Özet</span>
+          </button>
+          <button id="btnOpenLabels" type="button"
+            class="shrink-0 h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-900/70 hover:border-emerald-500 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5 shadow-sm transition">
+            <span>🏷️</span><span>Etiket Bas</span>
           </button>
           <button id="btnOpenTakipSummary" type="button"
             class="shrink-0 h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900/70 hover:border-indigo-400 text-xs font-bold text-indigo-800 dark:text-indigo-300 flex items-center gap-1.5 shadow-sm transition">
@@ -939,6 +944,50 @@
     </div>
   </div>
 
+  <!-- ===================== ETİKET BASKISI ===================== -->
+  <div id="labelModal" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full sm:max-w-xl max-h-[94vh] flex flex-col bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl text-xs">
+      <div class="px-5 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h2 class="text-base font-extrabold">Etiket Baskısı</h2>
+          <p id="labelDepot" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
+        </div>
+        <button id="btnCloseLabels" type="button" aria-label="Kapat" class="w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-2xl leading-none">×</button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-4 space-y-3">
+        <div class="flex gap-2">
+          <button id="btnLabelScan" type="button" class="shrink-0 h-11 px-4 rounded-xl bg-depot-800 hover:bg-depot-700 dark:bg-sky-500 text-white dark:text-slate-950 text-xs font-extrabold">📷 Okut</button>
+          <input id="labelSearch" type="search" autocomplete="off" placeholder="Tasnif no veya ad yazıp seçin" class="flex-1 min-w-0 h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-depot-600 focus:outline-none" />
+        </div>
+        <div id="labelSuggest" class="hidden rounded-xl border border-slate-200 dark:border-slate-700 divide-y divide-slate-200 dark:divide-slate-700 overflow-hidden"></div>
+        <div id="labelList" class="space-y-2"></div>
+        <div class="grid grid-cols-4 gap-2">
+          <div class="col-span-2">
+            <label for="labelPaper" class="block font-semibold mb-1">Kağıt</label>
+            <select id="labelPaper" class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-depot-600 focus:outline-none">
+              <option value="roll">Etiket yazıcısı</option>
+              <option value="a4">A4 kağıda diz</option>
+            </select>
+          </div>
+          <div>
+            <label for="labelWidth" class="block font-semibold mb-1">En (mm)</label>
+            <input id="labelWidth" type="number" min="30" max="150" class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-depot-600 focus:outline-none" />
+          </div>
+          <div>
+            <label for="labelHeight" class="block font-semibold mb-1">Boy (mm)</label>
+            <input id="labelHeight" type="number" min="20" max="100" class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-depot-600 focus:outline-none" />
+          </div>
+        </div>
+        <div id="labelPreview" class="rounded-xl border border-slate-300 bg-white p-1"></div>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400">Yazdır penceresinde ölçek %100 (gerçek boyut) olsun. Ad etikette Türkçe harfsiz basılır.</p>
+      </div>
+      <div class="p-4 border-t border-slate-200 dark:border-slate-800 flex gap-2">
+        <button id="btnLabelClear" type="button" class="h-12 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Listeyi boşalt</button>
+        <button id="btnLabelPrint" type="button" class="flex-1 h-12 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold disabled:opacity-40">Yazdır</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ===================== ETİKET TARAMA ===================== -->
   <div id="scanModal" class="hidden fixed inset-0 z-40 bg-black/90 flex items-center justify-center p-3">
     <div class="w-full sm:max-w-md max-h-[96vh] overflow-y-auto bg-slate-950 text-white rounded-3xl border border-slate-800 shadow-2xl">
@@ -1262,6 +1311,7 @@
 
   <!-- ===================== YAZDIRMA ALANI (PDF / FARK TUTANAĞI) ===================== -->
   <div id="printArea"></div>
+  <div id="labelPrintArea"></div>
 
   <!-- ===================== BİLDİRİM TOAST ALANI ===================== -->
   <div id="toastContainer" class="fixed bottom-4 right-4 left-4 sm:left-auto z-[70] flex flex-col gap-2 sm:max-w-sm pointer-events-none"></div>
@@ -1599,6 +1649,8 @@ let zoomIndex = 0;
         "photoZoomModal", "btnClosePhotoZoom", "photoZoomImg", "btnPhotoZoomPrev", "btnPhotoZoomNext", "photoZoomCounter", "photoZoomThumbs",
         "progressOverlay", "progressTitle", "progressBar", "progressSub",
         "printArea", "toastContainer",
+        "btnOpenLabels", "labelModal", "btnCloseLabels", "btnLabelScan", "labelSearch", "labelSuggest", "labelList", "labelPaper",
+        "labelWidth", "labelHeight", "labelPreview", "btnLabelClear", "btnLabelPrint", "labelPrintArea", "labelDepot",
 "btnForgotPassword", "btnOpenChangePassword", "changePasswordModal",
   "btnCloseChangePassword", "btnCancelChangePassword", "changePasswordForm",
   "cpCurrentPassword", "cpNewPassword", "cpConfirmPassword", "cpError", "btnSubmitChangePassword"
@@ -4181,6 +4233,122 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       return m ? { code: m[1], name: m[2].replace(/#+/g, " ").trim() } : null;
     }
 
+    // ---- Kare kod üretme (etiket baskısı için) ----
+    function azCheckWords(gf, data, nec) {
+      let gen = [1];
+      for (let i = 1; i <= nec; i++) {
+        const next = gen.concat(0);
+        for (let k = 0; k < gen.length; k++) next[k + 1] ^= gf.mul(gen[k], gf.exp[i]);
+        gen = next;
+      }
+      const rem = data.concat(new Array(nec).fill(0));
+      for (let i = 0; i < data.length; i++) {
+        const c = rem[i];
+        if (c) for (let k = 0; k < gen.length; k++) rem[i + k] ^= gf.mul(gen[k], c);
+      }
+      return data.concat(rem.slice(data.length));
+    }
+    // en az bit tutan kip sırası (büyük harf / rakam / noktalama / karışık)
+    function azBits(text) {
+      const U = (c) => (c === ' ' ? 1 : c >= 'A' && c <= 'Z' ? c.charCodeAt(0) - 63 : -1);
+      const D = (c) => (c === ' ' ? 1 : c >= '0' && c <= '9' ? c.charCodeAt(0) - 46 : c === ',' ? 12 : c === '.' ? 13 : -1);
+      const punct = '!"#$%&\'()*+,-./:;<=>?[]{}';
+      const P = (c) => (c === '\r' ? 1 : punct.indexOf(c) >= 0 ? 6 + punct.indexOf(c) : -1);
+      const P2 = { '\r\n': 2, '. ': 3, ', ': 4, ': ': 5 };
+      const M = (c) => (c === ' ' ? 1 : { '@': 20, '\\': 21, '^': 22, '_': 23, '`': 24, '|': 25, '~': 26 }[c] ?? -1);
+      const code = { U, D, P, M }, width = { U: 5, D: 4, P: 5, M: 5 };
+      const latch = {
+        U: { U: [], D: [[30, 5]], M: [[29, 5]], P: [[29, 5], [30, 5]] },
+        D: { D: [], U: [[14, 4]], M: [[14, 4], [29, 5]], P: [[14, 4], [29, 5], [30, 5]] },
+        M: { M: [], U: [[29, 5]], P: [[30, 5]], D: [[29, 5], [30, 5]] },
+        P: { P: [], U: [[31, 5]], M: [[31, 5], [29, 5]], D: [[31, 5], [30, 5]] },
+      };
+      const shift = { U: { P: [0, 5] }, D: { P: [0, 4], U: [15, 4] }, M: { P: [0, 5] } };
+      const cost = (list) => list.reduce((n, p) => n + p[1], 0);
+      const best = Array.from({ length: text.length + 1 }, () => ({}));
+      best[0].U = { cost: 0, out: [] };
+      const offer = (i, mode, prev, add) => {
+        const c = prev.cost + cost(add);
+        if (!best[i][mode] || c < best[i][mode].cost) best[i][mode] = { cost: c, out: prev.out.concat(add) };
+      };
+      for (let i = 0; i < text.length; i++) {
+        for (const [from, prev] of Object.entries(best[i])) {
+          const two = P2[text.slice(i, i + 2)];
+          for (const to of Object.keys(code)) {
+            const v = code[to](text[i]);
+            if (v >= 0) offer(i + 1, to, prev, latch[from][to].concat([[v, width[to]]]));
+            if (to === 'P' && two !== undefined) offer(i + 2, 'P', prev, latch[from].P.concat([[two, 5]]));
+            if (shift[from]?.[to]) {
+              if (v >= 0) offer(i + 1, from, prev, [shift[from][to], [v, width[to]]]);
+              if (to === 'P' && two !== undefined) offer(i + 2, from, prev, [shift[from][to], [two, 5]]);
+            }
+          }
+        }
+      }
+      const end = Object.values(best[text.length]).sort((a, b) => a.cost - b.cost)[0];
+      if (!end) throw new Error('kare koda yazılamayan karakter var');
+      const bits = [];
+      for (const [v, n] of end.out) for (let k = n - 1; k >= 0; k--) bits.push((v >> k) & 1);
+      return bits;
+    }
+    function azStuff(bits) {
+      const words = [];
+      for (let i = 0; i < bits.length; i += 8) {
+        let w = 0;
+        for (let j = 0; j < 8; j++) if (i + j >= bits.length || bits[i + j]) w |= 1 << (7 - j);
+        if ((w & 254) === 254) { words.push(w & 254); i--; }
+        else if ((w & 254) === 0) { words.push(w | 1); i--; }
+        else words.push(w);
+      }
+      return words;
+    }
+    function azEncode(text) {
+      const data = azStuff(azBits(text));
+      let layers = 0, total = 0;
+      for (let L = 3; L <= 8 && !layers; L++) {
+        total = Math.floor((112 + 16 * L) * L / 8);
+        if (total - data.length >= Math.ceil(total * 0.23) + 3) layers = L;
+      }
+      if (!layers) throw new Error('yazı çok uzun');
+      const base = 14 + 4 * layers, size = base + 1 + 2 * Math.floor((base / 2 - 1) / 15), c = (size - 1) / 2;
+      const words = azCheckWords(azGF(0x12d, 256), data, total - data.length);
+      const bits = new Array((112 + 16 * layers) * layers - total * 8).fill(0);
+      for (const w of words) for (let k = 7; k >= 0; k--) bits.push((w >> k) & 1);
+      const m = Array.from({ length: size }, () => new Array(size).fill(0));
+      const set = (x, y) => { m[y][x] = 1; };
+      const map = new Array(base);
+      for (let i = 0; i < base / 2; i++) { const o = i + Math.floor(i / 15); map[base / 2 - i - 1] = c - o - 1; map[base / 2 + i] = c + o + 1; }
+      for (let i = 0, row = 0; i < layers; i++) {
+        const n = (layers - i) * 4 + 12;
+        for (let j = 0; j < n; j++) for (let k = 0; k < 2; k++) {
+          if (bits[row + j * 2 + k]) set(map[i * 2 + k], map[i * 2 + j]);
+          if (bits[row + n * 2 + j * 2 + k]) set(map[i * 2 + j], map[base - 1 - i * 2 - k]);
+          if (bits[row + n * 4 + j * 2 + k]) set(map[base - 1 - i * 2 - k], map[base - 1 - i * 2 - j]);
+          if (bits[row + n * 6 + j * 2 + k]) set(map[base - 1 - i * 2 - j], map[i * 2 + k]);
+        }
+        row += n * 8;
+      }
+      const mode = [];
+      const push = (v, n) => { for (let k = n - 1; k >= 0; k--) mode.push((v >> k) & 1); };
+      push(layers - 1, 5); push(data.length - 1, 11);
+      const mw = [0, 1, 2, 3].map((i) => mode.slice(i * 4, i * 4 + 4).reduce((n, b) => n * 2 + b, 0));
+      const mbits = [];
+      for (const w of azCheckWords(azGF(0x13, 16), mw, 6)) for (let k = 3; k >= 0; k--) mbits.push((w >> k) & 1);
+      for (let i = 0; i < 10; i++) {
+        const o = c - 5 + i + Math.floor(i / 5);
+        if (mbits[i]) set(o, c - 7);
+        if (mbits[i + 10]) set(c + 7, o);
+        if (mbits[29 - i]) set(o, c + 7);
+        if (mbits[39 - i]) set(c - 7, o);
+      }
+      for (let i = 0; i < 7; i += 2) for (let j = c - i; j <= c + i; j++) { set(j, c - i); set(j, c + i); set(c - i, j); set(c + i, j); }
+      set(c - 7, c - 7); set(c - 6, c - 7); set(c - 7, c - 6); set(c + 7, c - 7); set(c + 7, c - 6); set(c + 7, c + 6);
+      for (let i = 0, j = 0; i < base / 2 - 1; i += 15, j += 16) {
+        for (let k = c & 1; k < size; k += 2) { set(c - j, k); set(c + j, k); set(k, c - j); set(k, c + j); }
+      }
+      return { matrix: m, size, layers, data, total };
+    }
+
     let scanStream = null;
     let scanTimer = 0;
     let scanSession = 0;
@@ -4190,6 +4358,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
     const scanNames = new Map(); // kare koddan okunan adlar (tasnif -> ad)
     let scanAsk = null; // "eklemek ister misiniz" sorusu açıkken { code, name }
     let scanSkip = ""; // "Hayır" denen tasnif için tekrar sorulmaz
+    let scanMode = "open"; // "label": okunan tasnif baskı listesine eklenir
     const SCAN_HINT = "Etiketin üstteki barkodunu yeşil çerçeveye tutun.";
 
     function setScanStatus(text, isError = false) {
@@ -4213,8 +4382,9 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       els.scanModal.classList.add("hidden");
     }
 
-    async function openScanner() {
+    async function openScanner(mode) {
       closeScanner();
+      scanMode = mode === "label" ? "label" : "open";
       const session = scanSession;
       els.scanModal.classList.remove("hidden");
       els.btnScanTorch.classList.add("hidden");
@@ -4367,6 +4537,13 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
 
     function handleScanned(code) {
       const matches = allItems.filter((x) => String(x.tasnif_no || "").trim() === code);
+      if (scanMode === "label") {
+        const name = matches[0]?.sistem_adi || scanNames.get(code) || "";
+        closeScanner();
+        if (navigator.vibrate) navigator.vibrate(80);
+        addLabel(code, name);
+        return;
+      }
       if (!matches.length) {
         if (isFetching && !allItems.length) { setScanStatus("Liste yükleniyor, bir saniye…"); return; }
         if (code === scanSkip) return;
@@ -6071,6 +6248,7 @@ prev.qty -= f;
     }
 
     function executePrintReport() {
+      clearLabelPrint();
       const dep = getActiveDepot();
       const scope = els.prScope.value;
       const s1 = els.prSig1.value.trim() || "Ambar Sorumlusu";
@@ -6163,6 +6341,236 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
           <div style="width:30%;"><strong>${escapeHtml(s3)}</strong><div style="margin-top:34px;border-top:1px solid #334155;padding-top:4px;">İmza</div></div>
         </div>
       `;
+    }
+
+    // ---- ETİKET BASKISI ----
+    const LABEL_KEY = "sivas_depo_etiket";
+    let labelQueue = [];   // { tasnif, name, copies }
+    let labelFocus = 0;    // önizlemede gösterilen satır
+
+    // Etiketteki yazım: büyük harf, Türkçe harfsiz
+    function labelText(value) {
+      return String(value || "")
+        .replace(/[çÇ]/g, "C").replace(/[ğĞ]/g, "G").replace(/[ıİ]/g, "I").replace(/[öÖØø]/g, "O").replace(/[şŞ]/g, "S").replace(/[üÜ]/g, "U")
+        .toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^ A-Z0-9!"$%&'()*+,\-./:;<=>?\[\]{}@\\^_`~]/g, " ")
+        .replace(/\s+/g, " ").trim();
+    }
+
+    // Raftaki etiketin kare koduyla aynı yapı
+    function labelPayload(tasnif, name) {
+      return `${tasnif}|${name.slice(0, 50).padEnd(50, "#")}|${"#".repeat(25)}|0 \r\n`;
+    }
+
+    function labelLines(text, max = 24) {
+      const lines = [];
+      for (let word of text.split(" ").filter(Boolean)) {
+        while (word.length > max) { lines.push(word.slice(0, max)); word = word.slice(max); }
+        const last = lines[lines.length - 1];
+        if (last !== undefined && last.length + word.length < max) lines[lines.length - 1] = `${last} ${word}`;
+        else lines.push(word);
+      }
+      return lines.slice(0, 4);
+    }
+
+    // Etiket çizimi (100 x 50 birim; istenen ölçüye orantılı sığar)
+    function labelSvg(entry) {
+      const name = labelText(entry.name);
+      const vals = [103, ...Array.from(entry.tasnif, (c) => c.charCodeAt(0) - 32)];
+      vals.push(vals.reduce((sum, v, i) => sum + v * (i || 1), 0) % 103, 106);
+      const widths = vals.map((v) => CODE128_PATTERNS[v]).join("");
+      const unit = 0.33;
+      const barWidth = Array.from(widths).reduce((sum, w) => sum + Number(w), 0) * unit;
+      const left = 97 - barWidth;
+      let x = left, bars = "";
+      for (let i = 0; i < widths.length; i++) {
+        const w = Number(widths[i]) * unit;
+        if (i % 2 === 0) bars += `<rect x="${x.toFixed(3)}" y="10" width="${w.toFixed(3)}" height="11"/>`;
+        x += w;
+      }
+      const { matrix } = azEncode(labelPayload(entry.tasnif, name));
+      const cell = 22 / matrix.length;
+      let square = "";
+      matrix.forEach((row, r) => row.forEach((on, c) => {
+        if (on) square += `M${(6 + c * cell).toFixed(4)} ${(19 + r * cell).toFixed(4)}h${cell.toFixed(4)}v${cell.toFixed(4)}h-${cell.toFixed(4)}z`;
+      }));
+      const lines = labelLines(name);
+      const size = Math.min(4, 64 / (Math.max(1, ...lines.map((l) => l.length)) * 0.61));
+      const texts = lines.map((l, i) => `<text x="64" y="${27 + i * 5}" font-size="${size.toFixed(2)}" text-anchor="middle">${escapeHtml(l)}</text>`).join("");
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" preserveAspectRatio="xMidYMid meet" width="100%" fill="#000" font-family="monospace" role="img" aria-label="Etiket ${escapeHtml(entry.tasnif)}">
+        <rect x="${(left - 1).toFixed(3)}" y="2.5" width="${(barWidth + 2).toFixed(3)}" height="6.5"/>
+        <text x="${(left + barWidth / 2).toFixed(3)}" y="7.4" font-size="4.8" font-weight="bold" fill="#fff" text-anchor="middle">${escapeHtml(entry.tasnif)}</text>
+        <g shape-rendering="crispEdges">${bars}<path d="${square}"/></g>
+        ${texts}
+        <text x="6" y="46.5" font-size="3">SN: YOK</text>
+      </svg>`;
+    }
+
+    function labelSize() {
+      const clamp = (v, lo, hi, def) => { const n = Number(v); return n ? Math.min(hi, Math.max(lo, n)) : def; };
+      return { paper: els.labelPaper.value === "a4" ? "a4" : "roll", width: clamp(els.labelWidth.value, 30, 150, 100), height: clamp(els.labelHeight.value, 20, 100, 50) };
+    }
+
+    function saveLabels() {
+      safeStorageSet("local", LABEL_KEY, JSON.stringify({ ...labelSize(), queue: labelQueue }));
+    }
+
+    function renderLabelSummary() {
+      const total = labelQueue.reduce((n, x) => n + x.copies, 0);
+      els.btnLabelPrint.textContent = total ? `Yazdır (${total} etiket)` : "Yazdır";
+      els.btnLabelPrint.disabled = !total;
+      els.btnLabelClear.classList.toggle("hidden", !total);
+      const entry = labelQueue[labelFocus] || labelQueue[0];
+      els.labelPreview.classList.toggle("hidden", !entry);
+      els.labelPreview.innerHTML = entry ? labelSvg(entry) : "";
+    }
+
+    function renderLabels() {
+      els.labelList.innerHTML = labelQueue.length ? labelQueue.map((x, i) => `
+        <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-2.5 space-y-1.5" data-label-row="${i}">
+          <div class="flex items-center justify-between gap-2">
+            <p class="font-mono font-bold text-sm">${escapeHtml(x.tasnif)}</p>
+            <button type="button" data-label-remove="${i}" class="h-8 px-3 rounded-lg bg-slate-100 dark:bg-slate-800 text-rose-700 dark:text-rose-300 font-bold">Kaldır</button>
+          </div>
+          <div class="flex gap-2 items-center">
+            <input data-label-name="${i}" type="text" value="${escapeHtml(x.name)}" placeholder="Etiketteki ad" aria-label="Etiketteki ad" class="flex-1 min-w-0 h-10 px-3 rounded-xl uppercase bg-slate-50 dark:bg-slate-800 border ${x.name ? "border-slate-300 dark:border-slate-700" : "border-amber-500"} text-sm" />
+            <span class="text-slate-500">Adet</span>
+            <input data-label-copies="${i}" type="number" min="1" max="200" value="${x.copies}" aria-label="Adet" class="w-16 h-10 text-center font-bold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm" />
+          </div>
+        </div>`).join("")
+        : '<p class="py-4 text-center text-slate-500 dark:text-slate-400">Listede etiket yok. Etiketi okutun veya yukarıdan arayın.</p>';
+      renderLabelSummary();
+    }
+
+    function addLabel(tasnif, name) {
+      const code = String(tasnif || "").trim();
+      if (!TASNIF_RE.test(code)) { showToast("Bu tasnif numarası etiket biçimine uymuyor.", true); return; }
+      let i = labelQueue.findIndex((x) => x.tasnif === code);
+      if (i >= 0) showToast(`${code} zaten listede; adedini oradan artırabilirsiniz.`);
+      else i = labelQueue.push({ tasnif: code, name: labelText(name), copies: 1 }) - 1;
+      labelFocus = i;
+      renderLabels();
+      saveLabels();
+    }
+
+    function renderLabelSuggest() {
+      const q = normTr(els.labelSearch.value);
+      const hits = q.length < 2 ? [] : allItems
+        .filter((x) => TASNIF_RE.test(String(x.tasnif_no || "").trim()) && (normTr(x.tasnif_no).includes(q) || normTr(x.sistem_adi).includes(q)))
+        .slice(0, 8);
+      els.labelSuggest.classList.toggle("hidden", q.length < 2);
+      els.labelSuggest.innerHTML = hits.map((x) => `
+        <button type="button" data-label-add="${escapeHtml(x.id)}" class="w-full text-left px-3 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <span class="font-mono font-bold">${escapeHtml(x.tasnif_no)}</span> <span class="text-slate-600 dark:text-slate-300">${escapeHtml(x.sistem_adi || "")}</span>
+        </button>`).join("") || '<p class="px-3 py-2.5 text-slate-500">Bu depoda eşleşen malzeme yok.</p>';
+    }
+
+    function openLabels() {
+      let saved = null;
+      try { saved = JSON.parse(safeStorageGet("local", LABEL_KEY) || "null"); } catch {}
+      labelQueue = (Array.isArray(saved?.queue) ? saved.queue : []).filter((x) => TASNIF_RE.test(x?.tasnif))
+        .map((x) => ({ tasnif: x.tasnif, name: String(x.name || ""), copies: Math.min(200, Math.max(1, parseInt(x.copies, 10) || 1)) }));
+      els.labelPaper.value = saved?.paper === "a4" ? "a4" : "roll";
+      els.labelWidth.value = saved?.width || 100;
+      els.labelHeight.value = saved?.height || 50;
+      els.labelDepot.textContent = getActiveDepot().ad;
+      els.labelSearch.value = "";
+      els.labelSuggest.classList.add("hidden");
+      labelFocus = 0;
+      els.labelModal.classList.remove("hidden");
+      renderLabels();
+    }
+
+    function clearLabelPrint() {
+      document.body.classList.remove("printing-labels");
+      document.getElementById("labelPageStyle")?.remove();
+      els.labelPrintArea.innerHTML = "";
+    }
+
+    function closeLabels() {
+      els.labelModal.classList.add("hidden");
+      clearLabelPrint();
+    }
+
+    function printLabels() {
+      if (!labelQueue.length) return;
+      const { paper, width, height } = labelSize();
+      // A4'te yan yana iki etiket sığsın
+      const w = paper === "a4" ? Math.min(width, 98) : width;
+      const h = paper === "a4" ? height * w / width : height;
+      els.labelPrintArea.innerHTML = labelQueue.map((x) => `<div class="label">${labelSvg(x)}</div>`.repeat(x.copies)).join("");
+      let style = document.getElementById("labelPageStyle");
+      if (!style) { style = document.createElement("style"); style.id = "labelPageStyle"; document.head.appendChild(style); }
+      const page = paper === "a4" ? "size: A4 portrait; margin: 5mm;" : `size: ${w}mm ${h}mm; margin: 0;`;
+      const box = paper === "a4"
+        ? `display: inline-block; vertical-align: top; width: ${w}mm; height: ${h}mm; margin: 0 1mm 1mm 0; outline: 0.2mm dashed #999; break-inside: avoid;`
+        : `display: block; width: ${w}mm; height: ${h - 0.3}mm; overflow: hidden; break-after: page;`;
+      style.textContent = `@media print {
+        @page { ${page} }
+        html, body.printing-labels { margin: 0 !important; padding: 0 !important; min-height: 0 !important; background: #fff !important; }
+        body.printing-labels > *:not(#labelPrintArea) { display: none !important; }
+        body.printing-labels #labelPrintArea { display: block !important; font-size: 0; line-height: 0; }
+        body.printing-labels #labelPrintArea .label { ${box} }
+        body.printing-labels #labelPrintArea .label:last-child { break-after: auto; }
+        body.printing-labels #labelPrintArea svg { display: block; width: 100%; height: 100%; }
+      }`;
+      document.body.classList.add("printing-labels");
+      setTimeout(() => window.print(), 150);
+    }
+
+    function initLabelEvents() {
+      els.btnOpenLabels.addEventListener("click", openLabels);
+      els.btnCloseLabels.addEventListener("click", closeLabels);
+      els.btnLabelScan.addEventListener("click", () => openScanner("label"));
+      els.btnLabelPrint.addEventListener("click", printLabels);
+      els.btnLabelClear.addEventListener("click", () => { labelQueue = []; labelFocus = 0; renderLabels(); saveLabels(); });
+      els.labelSearch.addEventListener("input", renderLabelSuggest);
+      els.labelSearch.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        const code = els.labelSearch.value.trim();
+        const item = allItems.find((x) => String(x.tasnif_no || "").trim() === code);
+        if (!TASNIF_RE.test(code)) return;
+        addLabel(code, item?.sistem_adi || "");
+        els.labelSearch.value = "";
+        renderLabelSuggest();
+      });
+      els.labelSuggest.addEventListener("click", (e) => {
+        const button = e.target.closest("[data-label-add]");
+        const item = button && allItems.find((x) => String(x.id) === button.dataset.labelAdd);
+        if (!item) return;
+        els.labelSearch.value = "";
+        renderLabelSuggest();
+        addLabel(item.tasnif_no, item.sistem_adi);
+      });
+      els.labelList.addEventListener("click", (e) => {
+        const remove = e.target.closest("[data-label-remove]");
+        if (!remove) return;
+        labelQueue.splice(Number(remove.dataset.labelRemove), 1);
+        labelFocus = 0;
+        renderLabels();
+        saveLabels();
+      });
+      els.labelList.addEventListener("focusin", (e) => {
+        const row = e.target.closest("[data-label-row]");
+        if (row && e.target.tagName === "INPUT") { labelFocus = Number(row.dataset.labelRow); renderLabelSummary(); }
+      });
+      els.labelList.addEventListener("input", (e) => {
+        const { labelName, labelCopies } = e.target.dataset;
+        if (labelName !== undefined) labelQueue[labelName].name = e.target.value;
+        else if (labelCopies !== undefined) labelQueue[labelCopies].copies = Math.min(200, Math.max(1, parseInt(e.target.value, 10) || 1));
+        else return;
+        renderLabelSummary();
+        saveLabels();
+      });
+      els.labelList.addEventListener("change", (e) => {
+        const { labelName, labelCopies } = e.target.dataset;
+        if (labelName !== undefined) e.target.value = labelQueue[labelName].name = labelText(e.target.value);
+        else if (labelCopies !== undefined) e.target.value = labelQueue[labelCopies].copies;
+        else return;
+        saveLabels();
+      });
+      for (const el of [els.labelPaper, els.labelWidth, els.labelHeight]) el.addEventListener("change", saveLabels);
     }
 
     // ---- BİLDİRİMLER (Web Push) ----
@@ -6947,6 +7355,7 @@ async function updateOwnPassword(currentPassword, newPassword) {
         "photoZoomModal",
         "offlineQueueModal",
         "clearAllModal",
+        "labelModal",
         "printReportModal",
         "takipSummaryModal",
         "historyModal",
@@ -7099,6 +7508,7 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
       els.btnExportHistoryExcel.addEventListener("click", exportHistoryExcel);
 
       els.btnOpenPrintReport.addEventListener("click", openPrintReportModal);
+      initLabelEvents();
       els.btnClosePrintReport.addEventListener("click", () => els.printReportModal.classList.add("hidden"));
       els.btnCancelPrintReport.addEventListener("click", () => els.printReportModal.classList.add("hidden"));
       els.btnDoPrintReport.addEventListener("click", executePrintReport);
@@ -7140,7 +7550,7 @@ updateOfflineCacheStatusUI();
       els.btnNotifyTest.addEventListener("click", testNotification);
       els.btnBulkMin.addEventListener("click", openBulkMin);
       els.btnCloseBulkMin.addEventListener("click", closeBulkMin);
-      els.btnScan.addEventListener("click", openScanner);
+      els.btnScan.addEventListener("click", () => openScanner());
       els.btnCloseScan.addEventListener("click", closeScanner);
       els.btnScanAddNo.addEventListener("click", () => answerScanAsk(false));
       els.btnScanAddYes.addEventListener("click", () => answerScanAsk(true));
@@ -7389,6 +7799,7 @@ if (!els.photoZoomModal.classList.contains("hidden")) {
 else if (document.getElementById("changePasswordModal")?.classList.contains("hidden") === false) document.getElementById("changePasswordModal").classList.add("hidden");
         else if (!els.offlineQueueModal.classList.contains("hidden")) els.offlineQueueModal.classList.add("hidden");
         else if (!els.clearAllModal.classList.contains("hidden")) els.clearAllModal.classList.add("hidden");
+        else if (!els.labelModal.classList.contains("hidden")) closeLabels();
         else if (!els.printReportModal.classList.contains("hidden")) els.printReportModal.classList.add("hidden");
         else if (!els.takipSummaryModal.classList.contains("hidden")) els.takipSummaryModal.classList.add("hidden");
         else if (!els.historyModal.classList.contains("hidden")) els.historyModal.classList.add("hidden");
