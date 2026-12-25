@@ -981,6 +981,10 @@
         <div id="labelPreview" class="rounded-xl border border-slate-300 bg-white p-1"></div>
         <p class="text-[11px] text-slate-500 dark:text-slate-400">Yazdır penceresinde ölçek %100 (gerçek boyut) olsun. Ad etikette Türkçe harfsiz basılır.</p>
       </div>
+      <div id="labelSatoBox" class="hidden px-4 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5">
+        <button id="btnLabelSato" type="button" class="w-full h-12 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-extrabold disabled:opacity-40">SATO'dan Bas</button>
+        <p id="labelSatoStatus" role="status" class="hidden text-[11px] font-semibold"></p>
+      </div>
       <div class="p-4 border-t border-slate-200 dark:border-slate-800 flex gap-2">
         <button id="btnLabelClear" type="button" class="h-12 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Listeyi boşalt</button>
         <button id="btnLabelPrint" type="button" class="flex-1 h-12 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold disabled:opacity-40">Yazdır</button>
@@ -1650,7 +1654,7 @@ let zoomIndex = 0;
         "progressOverlay", "progressTitle", "progressBar", "progressSub",
         "printArea", "toastContainer",
         "btnOpenLabels", "labelModal", "btnCloseLabels", "btnLabelScan", "labelSearch", "labelSuggest", "labelList", "labelPaper",
-        "labelWidth", "labelHeight", "labelPreview", "btnLabelClear", "btnLabelPrint", "labelPrintArea", "labelDepot",
+        "labelWidth", "labelHeight", "labelPreview", "btnLabelClear", "btnLabelPrint", "btnLabelSato", "labelSatoBox", "labelSatoStatus", "labelPrintArea", "labelDepot",
 "btnForgotPassword", "btnOpenChangePassword", "changePasswordModal",
   "btnCloseChangePassword", "btnCancelChangePassword", "changePasswordForm",
   "cpCurrentPassword", "cpNewPassword", "cpConfirmPassword", "cpError", "btnSubmitChangePassword"
@@ -6373,42 +6377,47 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       return lines.slice(0, 4);
     }
 
-    // Etiket çizimi (100 x 50 birim; istenen ölçüye orantılı sığar)
+    // Etiket çizimi: en 100 birim, boy etiket oranına göre (80x35 → 43,75; 80x40 → 50)
     function labelSvg(entry) {
       const name = labelText(entry.name);
       const vals = [103, ...Array.from(entry.tasnif, (c) => c.charCodeAt(0) - 32)];
       vals.push(vals.reduce((sum, v, i) => sum + v * (i || 1), 0) % 103, 106);
       const widths = vals.map((v) => CODE128_PATTERNS[v]).join("");
+      const size80 = labelSize();
+      const H = Math.min(50, Math.max(37, (100 * size80.height) / size80.width));
+      const k = H / 50;
+      const barY = 2.5 * k, codeY = barY + 7.5, codeH = 11 * k;
+      const azSize = 22, azY = Math.min(19, H - azSize - 6.5); // karekod alttaki "SN" yazısına değmesin
       const unit = 0.33;
       const barWidth = Array.from(widths).reduce((sum, w) => sum + Number(w), 0) * unit;
       const left = 97 - barWidth;
       let x = left, bars = "";
       for (let i = 0; i < widths.length; i++) {
         const w = Number(widths[i]) * unit;
-        if (i % 2 === 0) bars += `<rect x="${x.toFixed(3)}" y="10" width="${w.toFixed(3)}" height="11"/>`;
+        if (i % 2 === 0) bars += `<rect x="${x.toFixed(3)}" y="${codeY.toFixed(3)}" width="${w.toFixed(3)}" height="${codeH.toFixed(3)}"/>`;
         x += w;
       }
       const { matrix } = azEncode(labelPayload(entry.tasnif, name));
-      const cell = 22 / matrix.length;
+      const cell = azSize / matrix.length;
       let square = "";
       matrix.forEach((row, r) => row.forEach((on, c) => {
-        if (on) square += `M${(6 + c * cell).toFixed(4)} ${(19 + r * cell).toFixed(4)}h${cell.toFixed(4)}v${cell.toFixed(4)}h-${cell.toFixed(4)}z`;
+        if (on) square += `M${(6 + c * cell).toFixed(4)} ${(azY + r * cell).toFixed(4)}h${cell.toFixed(4)}v${cell.toFixed(4)}h-${cell.toFixed(4)}z`;
       }));
       const lines = labelLines(name);
       const size = Math.min(4, 64 / (Math.max(1, ...lines.map((l) => l.length)) * 0.61));
-      const texts = lines.map((l, i) => `<text x="64" y="${27 + i * 5}" font-size="${size.toFixed(2)}" text-anchor="middle">${escapeHtml(l)}</text>`).join("");
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" preserveAspectRatio="xMidYMid meet" width="100%" fill="#000" font-family="monospace" role="img" aria-label="Etiket ${escapeHtml(entry.tasnif)}">
-        <rect x="${(left - 1).toFixed(3)}" y="2.5" width="${(barWidth + 2).toFixed(3)}" height="6.5"/>
-        <text x="${(left + barWidth / 2).toFixed(3)}" y="7.4" font-size="4.8" font-weight="bold" fill="#fff" text-anchor="middle">${escapeHtml(entry.tasnif)}</text>
+      const texts = lines.map((l, i) => `<text x="64" y="${(codeY + codeH + 6 + i * 5 * k).toFixed(2)}" font-size="${size.toFixed(2)}" text-anchor="middle">${escapeHtml(l)}</text>`).join("");
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 ${H.toFixed(2)}" preserveAspectRatio="xMidYMid meet" width="100%" fill="#000" font-family="monospace" role="img" aria-label="Etiket ${escapeHtml(entry.tasnif)}">
+        <rect x="${(left - 1).toFixed(3)}" y="${barY.toFixed(3)}" width="${(barWidth + 2).toFixed(3)}" height="6.5"/>
+        <text x="${(left + barWidth / 2).toFixed(3)}" y="${(barY + 4.9).toFixed(3)}" font-size="4.8" font-weight="bold" fill="#fff" text-anchor="middle">${escapeHtml(entry.tasnif)}</text>
         <g shape-rendering="crispEdges">${bars}<path d="${square}"/></g>
         ${texts}
-        <text x="6" y="46.5" font-size="3">SN: YOK</text>
+        <text x="6" y="${(H - 3.5).toFixed(2)}" font-size="3">SN: YOK</text>
       </svg>`;
     }
 
     function labelSize() {
       const clamp = (v, lo, hi, def) => { const n = Number(v); return n ? Math.min(hi, Math.max(lo, n)) : def; };
-      return { paper: els.labelPaper.value === "a4" ? "a4" : "roll", width: clamp(els.labelWidth.value, 30, 150, 100), height: clamp(els.labelHeight.value, 20, 100, 50) };
+      return { paper: els.labelPaper.value === "a4" ? "a4" : "roll", width: clamp(els.labelWidth.value, 30, 150, 80), height: clamp(els.labelHeight.value, 20, 100, 40) };
     }
 
     function saveLabels() {
@@ -6420,6 +6429,9 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       els.btnLabelPrint.textContent = total ? `Yazdır (${total} etiket)` : "Yazdır";
       els.btnLabelPrint.disabled = !total;
       els.btnLabelClear.classList.toggle("hidden", !total);
+      const again = total && satoSignature() === satoLast;
+      els.btnLabelSato.textContent = satoBusy ? "Gönderiliyor…" : total ? `SATO'dan ${again ? "tekrar " : ""}bas (${total} etiket)` : "SATO'dan Bas";
+      els.btnLabelSato.disabled = !total || satoBusy;
       const entry = labelQueue[labelFocus] || labelQueue[0];
       els.labelPreview.classList.toggle("hidden", !entry);
       els.labelPreview.innerHTML = entry ? labelSvg(entry) : "";
@@ -6471,14 +6483,19 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       labelQueue = (Array.isArray(saved?.queue) ? saved.queue : []).filter((x) => TASNIF_RE.test(x?.tasnif))
         .map((x) => ({ tasnif: x.tasnif, name: String(x.name || ""), copies: Math.min(200, Math.max(1, parseInt(x.copies, 10) || 1)) }));
       els.labelPaper.value = saved?.paper === "a4" ? "a4" : "roll";
-      els.labelWidth.value = saved?.width || 100;
-      els.labelHeight.value = saved?.height || 50;
+      // eski varsayılanlar (100x50, 80x35) kayıtlı kaldıysa SATO etiket ölçüsüne (80x40) geç
+      const oldDefault = ["100x50", "80x35"].includes(`${saved?.width}x${saved?.height}`);
+      els.labelWidth.value = (!oldDefault && saved?.width) || 80;
+      els.labelHeight.value = (!oldDefault && saved?.height) || 40;
       els.labelDepot.textContent = getActiveDepot().ad;
       els.labelSearch.value = "";
       els.labelSuggest.classList.add("hidden");
       labelFocus = 0;
       els.labelModal.classList.remove("hidden");
+      satoWatch++;
+      setSatoStatus("");
       renderLabels();
+      checkSatoQueue();
     }
 
     function clearLabelPrint() {
@@ -6490,6 +6507,70 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
     function closeLabels() {
       els.labelModal.classList.add("hidden");
       clearLabelPrint();
+    }
+
+    // ---- SATO'DAN BAS: etiketler sıraya yazılır, yazıcının bağlı olduğu bilgisayardaki program basar ----
+    const PRINT_QUEUE_TABLE = "baski_sirasi";
+    let satoBusy = false;
+    let satoLast = "";   // en son gönderilen liste (yanlışlıkla iki kez basmayı belli etmek için)
+    let satoWatch = 0;
+
+    const satoSignature = () => JSON.stringify(labelQueue.map((x) => [x.tasnif, labelText(x.name), x.copies]));
+
+    function setSatoStatus(text, tone = "") {
+      els.labelSatoStatus.textContent = text;
+      els.labelSatoStatus.className = `text-[11px] font-semibold ${tone === "ok" ? "text-emerald-700 dark:text-emerald-300" : tone === "bad" ? "text-rose-700 dark:text-rose-300" : "text-slate-600 dark:text-slate-300"}${text ? "" : " hidden"}`;
+    }
+
+    // Sıra tablosu kurulu değilse düğme hiç görünmez
+    async function checkSatoQueue() {
+      let ready = false;
+      if (authSession && navigator.onLine && (await ensureValidSession())) {
+        try {
+          ready = (await fetch(`${supabaseUrl}/rest/v1/${PRINT_QUEUE_TABLE}?select=id&limit=1`, { headers: buildHeaders() })).ok;
+        } catch {}
+      }
+      els.labelSatoBox.classList.toggle("hidden", !ready);
+    }
+
+    async function sendToSato() {
+      if (!labelQueue.length || satoBusy) return;
+      if (!navigator.onLine) { setSatoStatus("İnternet yok, yazıcıya gönderilemedi.", "bad"); return; }
+      const signature = satoSignature();
+      const rows = labelQueue.map((x) => ({ tasnif_no: x.tasnif, ad: labelText(x.name).slice(0, 200), adet: x.copies }));
+      satoBusy = true;
+      satoWatch++;
+      renderLabelSummary();
+      try {
+        if (!(await ensureValidSession())) throw new Error("oturum süresi dolmuş, yeniden giriş yapın");
+        const resp = await fetch(`${supabaseUrl}/rest/v1/${PRINT_QUEUE_TABLE}`, { method: "POST", headers: buildHeaders(true, true), body: JSON.stringify(rows) });
+        if (!resp.ok) throw new Error(`sunucu hatası ${resp.status}`);
+        const ids = (await resp.json()).map((r) => r.id);
+        satoLast = signature;
+        setSatoStatus("Gönderildi. Yazıcıdan çıkması bekleniyor…");
+        watchSatoJobs(ids, satoWatch);
+      } catch (err) {
+        setSatoStatus(`Yazıcıya gönderilemedi: ${err.message}`, "bad");
+      }
+      satoBusy = false;
+      renderLabelSummary();
+    }
+
+    async function watchSatoJobs(ids, run) {
+      for (let i = 0; i < 10; i++) {
+        await new Promise((done) => setTimeout(done, 2000));
+        if (run !== satoWatch) return;
+        let jobs = [];
+        try {
+          const resp = await fetch(`${supabaseUrl}/rest/v1/${PRINT_QUEUE_TABLE}?select=durum,hata&id=in.(${ids.join(",")})`, { headers: buildHeaders() });
+          if (resp.ok) jobs = await resp.json();
+        } catch {}
+        if (run !== satoWatch) return;
+        const failed = jobs.find((j) => j.durum === "hata");
+        if (failed) return setSatoStatus(`Basılamadı: ${failed.hata || "yazıcı hatası"}`, "bad");
+        if (jobs.length && jobs.every((j) => j.durum === "basildi")) return setSatoStatus("Basıldı ✓", "ok");
+      }
+      setSatoStatus("Henüz basılmadı. Yazıcının bağlı olduğu bilgisayarda etiket programı açık olmalı; açılınca sorup basar.", "bad");
     }
 
     function printLabels() {
@@ -6523,6 +6604,7 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       els.btnCloseLabels.addEventListener("click", closeLabels);
       els.btnLabelScan.addEventListener("click", () => openScanner("label"));
       els.btnLabelPrint.addEventListener("click", printLabels);
+      els.btnLabelSato.addEventListener("click", sendToSato);
       els.btnLabelClear.addEventListener("click", () => { labelQueue = []; labelFocus = 0; renderLabels(); saveLabels(); });
       els.labelSearch.addEventListener("input", renderLabelSuggest);
       els.labelSearch.addEventListener("keydown", (e) => {
@@ -6570,7 +6652,7 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
         else return;
         saveLabels();
       });
-      for (const el of [els.labelPaper, els.labelWidth, els.labelHeight]) el.addEventListener("change", saveLabels);
+      for (const el of [els.labelPaper, els.labelWidth, els.labelHeight]) el.addEventListener("change", () => { saveLabels(); renderLabels(); });
     }
 
     // ---- BİLDİRİMLER (Web Push) ----
