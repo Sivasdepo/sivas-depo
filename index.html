@@ -905,6 +905,21 @@
   </div>
 
   <!-- ===================== ÇIKIŞ DEFTERİ ===================== -->
+  <div id="defterAdetModal" class="hidden fixed inset-0 z-[70] bg-slate-950/70 flex items-center justify-center p-4">
+    <form id="defterAdetForm" class="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4 space-y-2.5 text-slate-800 dark:text-slate-100">
+      <p class="text-sm font-extrabold">Kaç adet düşüldü?</p>
+      <p id="defterAdetBaslik" class="text-[11px] font-bold line-clamp-2"></p>
+      <p id="defterAdetSatirBilgi" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
+      <p id="defterAdetIpucu" class="hidden text-[11px] rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 p-2"></p>
+      <input id="defterAdetGiris" type="text" inputmode="decimal" autocomplete="off" class="w-full h-12 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-center text-xl font-extrabold" />
+      <p id="defterAdetKalan" class="text-xs font-bold text-center"></p>
+      <div class="flex gap-2">
+        <button id="defterAdetVazgec" type="button" class="flex-1 h-11 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-bold">Vazgeç</button>
+        <button id="defterAdetTamam" type="submit" class="flex-1 h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold disabled:opacity-40">✓ Düşüldü</button>
+      </div>
+    </form>
+  </div>
+
   <div id="defterModal" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="w-full sm:max-w-2xl h-[92vh] sm:h-[85vh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
       <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
@@ -6715,10 +6730,9 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
           bekleyen ? "" : `çıkış ${defterTarih(r.tarih)}`,
           bekleyen ? "" : `düşen: ${defterBirlesik(r.satirlar.map((x) => shortUserLabel(x.dusen_email)))}`,
         ].filter(Boolean).join(" · ");
-        const ciz = bekleyen ? "" : " line-through opacity-70";
         return `${baslik}
           <div class="flex items-center gap-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-2.5" data-defter-satir="${Number(r.id)}">
-            <div class="min-w-0 flex-1${ciz}">
+            <div class="min-w-0 flex-1">
               <p class="flex flex-wrap items-baseline gap-x-2"><span class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(r.nereye || "—")}</span>
                 <span class="text-sm font-extrabold text-rose-700 dark:text-rose-400 tabular-nums">${formatNum(r.miktar)} ${escapeHtml(formatUnitWord(r.birim))}</span></p>
               <p class="text-[11px] text-slate-700 dark:text-slate-300 line-clamp-2"><span class="font-mono font-bold">${escapeHtml(r.tasnif_no)}</span> ${escapeHtml(r.ad)}</p>
@@ -6768,6 +6782,78 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         showToast(err.message || "İşaretlenemedi.", true);
         // yarıda kaldıysa ekran gerçek durumu göstersin
         if (sayi) { await loadDefter(); loadMaterials(false, true); }
+      }
+    }
+
+    // "Düşüldü": kaç adet düşüldüğü sorulur; kalan adet listede beklemeye devam eder.
+    let defterAdetSatir = null;
+    const defterSayi = (v) => Math.round(Number(String(v).trim().replace(",", ".")) * 1000) / 1000;
+
+    function defterAdetSor(satir) {
+      if (!canWrite(satir.depo_kodu)) { warnNoWrite(satir.depo_kodu); return; }
+      defterAdetSatir = satir;
+      const birim = formatUnitWord(satir.birim);
+      const toplam = cleanNum(satir.miktar);
+      // karttaki Tahditsiz - Fiziki farkı defterde bekleyenden azsa, aradaki kadarı Excel'den zaten düşmüş
+      const kart = allItems.find((x) => String(x.id) === String(satir.malzeme_id));
+      let zaten = 0;
+      if (kart) {
+        const bekleyen = defterSatirlar.filter((x) => x.malzeme_id === satir.malzeme_id).reduce((t, x) => t + cleanNum(x.miktar), 0);
+        const fark = Math.max(0, cleanNum(kart.sistem_sayisi) - cleanNum(kart.fiziki_sayisi));
+        zaten = Math.min(toplam, Math.max(0, cleanNum(bekleyen - fark)));
+      }
+      document.getElementById("defterAdetBaslik").textContent = `${satir.tasnif_no} ${satir.ad}`;
+      document.getElementById("defterAdetSatirBilgi").textContent = `${satir.nereye} · defterde ${formatNum(toplam)} ${birim}`;
+      const ipucu = document.getElementById("defterAdetIpucu");
+      ipucu.textContent = zaten > 0 ? `Karta göre ${formatNum(zaten)} ${birim} Excel'den zaten düşmüş; bu kadarı için Tahditsiz bir daha azalmaz.` : "";
+      ipucu.classList.toggle("hidden", !(zaten > 0));
+      const kutu = document.getElementById("defterAdetGiris");
+      kutu.value = String(zaten > 0 ? zaten : toplam).replace(".", ",");
+      defterAdetKalanYaz();
+      document.getElementById("defterAdetModal").classList.remove("hidden");
+      kutu.focus(); kutu.select();
+    }
+
+    function defterAdetKalanYaz() {
+      if (!defterAdetSatir) return;
+      const toplam = cleanNum(defterAdetSatir.miktar);
+      const adet = defterSayi(document.getElementById("defterAdetGiris").value);
+      const gecerli = adet > 0 && adet <= toplam;
+      const yazi = document.getElementById("defterAdetKalan");
+      yazi.textContent = gecerli ? `Defterde kalacak: ${formatNum(cleanNum(toplam - adet))} ${formatUnitWord(defterAdetSatir.birim)}`
+        : `1 ile ${formatNum(toplam)} arasında bir sayı yazın.`;
+      yazi.classList.toggle("text-rose-600", !gecerli);
+      document.getElementById("defterAdetTamam").disabled = !gecerli;
+    }
+
+    function defterAdetKapat() {
+      defterAdetSatir = null;
+      document.getElementById("defterAdetModal").classList.add("hidden");
+    }
+
+    async function defterDus() {
+      const satir = defterAdetSatir;
+      const adet = defterSayi(document.getElementById("defterAdetGiris").value);
+      if (!satir || !(adet > 0) || adet > cleanNum(satir.miktar)) return;
+      defterAdetKapat();
+      const satirlar = satir.satirlar || [satir];
+      try {
+        await ensureValidSession();
+        const resp = await fetch(`${supabaseUrl}/rest/v1/rpc/defter_dus`, {
+          method: "POST", headers: buildHeaders(true, false), body: JSON.stringify({ p_ids: satirlar.map((r) => Number(r.id)), p_miktar: adet }),
+        });
+        if (!resp.ok) throw new Error(resp.status === 401 || resp.status === 403 ? "Yetkiniz yok." : "İşaretlenemedi. İnterneti kontrol edin.");
+        const sonuc = await resp.json();
+        const dusen = sonuc.map((x) => ({ ...satirlar.find((r) => Number(r.id) === Number(x.eski_id)), id: x.id, miktar: x.miktar }));
+        for (const r of dusen) await defterTakipNotu(r, true);
+        await loadDefter();
+        loadMaterials(false, true);
+        if (!dusen.length) showToast("Bu satır başka bir cihazda zaten değiştirilmiş.");
+        else showToast(`${satir.tasnif_no}: ${formatNum(adet)} adet düşüldü.`, false,
+          { label: "Geri Al", onClick: () => defterIsaretle({ ...satir, satirlar: dusen }, false, false) });
+      } catch (err) {
+        showToast(err.message || "İşaretlenemedi.", true);
+        await loadDefter();
       }
     }
 
@@ -9137,13 +9223,17 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
       els.btnDefterDusulen.addEventListener("click", () => { defterGorunum = "dusulen"; loadDefter(); });
       els.defterSearch.addEventListener("input", renderDefter);
       els.btnDefterPaylas.addEventListener("click", defterPaylas);
+      document.getElementById("defterAdetGiris").addEventListener("input", defterAdetKalanYaz);
+      document.getElementById("defterAdetVazgec").addEventListener("click", defterAdetKapat);
+      document.getElementById("defterAdetForm").addEventListener("submit", (e) => { e.preventDefault(); defterDus(); });
       els.defterBody.addEventListener("click", async (e) => {
         const isaret = e.target.closest("[data-defter-isaret]");
         const sil = e.target.closest("[data-defter-sil]");
         const id = Number(isaret?.dataset.defterIsaret || sil?.dataset.defterSil || 0);
         const satir = defterGrupla(defterGorunen()).find((r) => Number(r.id) === id);
         if (!satir) return;
-        if (isaret) { isaret.disabled = true; await defterIsaretle(satir, defterGorunum === "bekleyen"); isaret.disabled = false; }
+        if (isaret && defterGorunum === "bekleyen") defterAdetSor(satir);
+        else if (isaret) { isaret.disabled = true; await defterIsaretle(satir, false); isaret.disabled = false; }
         else await defterSil(satir);
       });
       els.confirmCorrectionCheck.addEventListener("change", () => {
@@ -9621,7 +9711,7 @@ function turAdimlari(bolum) {
     ...bolumle("Çıkış Defteri", !defterVar() ? [] : [
         { hedef: "#btnOpenDefter", baslik: "Çıkış Defteri", metin: "Kâğıt defterin yerine geçer: verdikleriniz tarih, yer, tasnif no ve adetle buraya düşer. Rafta Tahditsiz'den fazla olandan verdiğiniz yazılmaz. Şimdi içine bakalım." },
         { defterde: true, hedef: "#btnDefterBekleyen", sonu: "#btnDefterDusulen", baslik: "İki liste", metin: "“Düşülmemiş”: kurum sisteminden henüz çıkışı yapılmayanlar. “Düşülen”: yapılmış olanlar. Aynı gün aynı yere verilen aynı malzeme tek satırda toplanır. Alttaki kutudan makine ya da tasnif no arayın." },
-        { defterde: true, hedef: "#defterBody [data-defter-isaret]", baslik: "Düşüldü", metin: "Kurum sisteminden çıkışını yapınca satırdaki “Düşüldü”ye basın; Tahditsiz de azalır, karttaki makine yazısından o adet silinir. Yanlış bastıysanız “Geri al” deyin. Yanlış yazılmış satırı yalnız yönetici siler." },
+        { defterde: true, hedef: "#defterBody [data-defter-isaret]", baslik: "Düşüldü", metin: "Kurum sisteminden çıkışını yapınca satırdaki “Düşüldü”ye basıp kaç adet düştüğünü yazın; kalanı listede bekler. Tahditsiz de azalır (Excel'den zaten düştüyse ikinci kez azalmaz), karttaki makine yazısından o adet silinir. Yanlış bastıysanız “Geri al” deyin. Yanlış yazılmış satırı yalnız yönetici siler." },
         { defterde: true, hedef: "#btnDefterPaylas", baslik: "Birime gönderin", metin: "“Resim paylaş”, düşülmemiş satırları defter sayfası gibi resim yapar; WhatsApp'tan gönderebilirsiniz." },
     ]),
     ...bolumle("Etiket Baskısı", !turBul("#btnOpenLabels") ? [] : [
