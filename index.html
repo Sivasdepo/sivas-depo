@@ -6673,10 +6673,24 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       return defterSatirlar.filter((r) => normTr(`${r.nereye} ${r.tasnif_no} ${r.ad}`).includes(q));
     }
 
+    // Aynı günkü, aynı yere, aynı malzeme ekranda ve resimde tek satır olur (veritabanındaki kayıtlar ayrı kalır)
+    function defterGrupla(liste) {
+      const gruplar = new Map();
+      for (const r of liste) {
+        const dusulen = r.dusuldu_zamani ? formatDateTimeTr(r.dusuldu_zamani).slice(0, 10) : "";
+        const anahtar = [dusulen, r.tarih, normTr(r.nereye), r.tasnif_no || r.ad, formatUnitWord(r.birim)].join("|");
+        const g = gruplar.get(anahtar);
+        if (g) { g.miktar = cleanNum(cleanNum(g.miktar) + cleanNum(r.miktar)); g.satirlar.push(r); }
+        else gruplar.set(anahtar, { ...r, satirlar: [r] });
+      }
+      return [...gruplar.values()];
+    }
+    const defterBirlesik = (dizi) => [...new Set(dizi.filter(Boolean))].join(", ");
+
     function renderDefter() {
       const bekleyen = defterGorunum === "bekleyen";
-      if (bekleyen) els.btnDefterBekleyen.textContent = `Düşülmemiş (${defterSatirlar.length})`;
-      const liste = defterGorunen();
+      if (bekleyen) els.btnDefterBekleyen.textContent = `Düşülmemiş (${defterGrupla(defterSatirlar).length})`;
+      const liste = defterGrupla(defterGorunen());
       if (!liste.length) {
         els.defterBody.innerHTML = `<div class="py-10 text-center text-slate-500">${defterSatirlar.length ? "Aramaya uyan satır yok." : bekleyen ? "Düşülmemiş çıkış yok." : "Henüz düşülen çıkış yok."}</div>`;
         return;
@@ -6687,9 +6701,9 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         const baslik = gun !== sonGun ? `<p class="pt-1 text-[11px] font-extrabold text-slate-500 dark:text-slate-400">${escapeHtml(gun)}</p>` : "";
         sonGun = gun;
         const alt = [
-          r.kaynak === "defter" ? "elle tutulan defterden" : shortUserLabel(r.yapan_email),
+          defterBirlesik(r.satirlar.map((x) => (x.kaynak === "defter" ? "elle tutulan defterden" : shortUserLabel(x.yapan_email)))),
           bekleyen ? "" : `çıkış ${defterTarih(r.tarih)}`,
-          bekleyen ? "" : `düşen: ${shortUserLabel(r.dusen_email)}`,
+          bekleyen ? "" : `düşen: ${defterBirlesik(r.satirlar.map((x) => shortUserLabel(x.dusen_email)))}`,
         ].filter(Boolean).join(" · ");
         const ciz = bekleyen ? "" : " line-through opacity-70";
         return `${baslik}
@@ -6725,14 +6739,16 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
 
     async function defterIsaretle(satir, dusuldu, geriAlinabilir = true) {
       if (!canWrite(satir.depo_kodu)) { warnNoWrite(satir.depo_kodu); return; }
+      let sayi = 0;
       try {
         await ensureValidSession();
-        const resp = await fetch(`${supabaseUrl}/rest/v1/rpc/defter_isaretle`, {
-          method: "POST", headers: buildHeaders(true, false), body: JSON.stringify({ p_ids: [Number(satir.id)], p_dusuldu: dusuldu }),
-        });
-        if (!resp.ok) throw new Error(resp.status === 401 || resp.status === 403 ? "Yetkiniz yok." : "İşaretlenemedi. İnterneti kontrol edin.");
-        const sayi = await resp.json().catch(() => 1);
-        if (sayi !== 0) await defterTakipNotu(satir, dusuldu);
+        for (const r of satir.satirlar || [satir]) {
+          const resp = await fetch(`${supabaseUrl}/rest/v1/rpc/defter_isaretle`, {
+            method: "POST", headers: buildHeaders(true, false), body: JSON.stringify({ p_ids: [Number(r.id)], p_dusuldu: dusuldu }),
+          });
+          if (!resp.ok) throw new Error(resp.status === 401 || resp.status === 403 ? "Yetkiniz yok." : "İşaretlenemedi. İnterneti kontrol edin.");
+          if ((await resp.json().catch(() => 1)) !== 0) { sayi++; await defterTakipNotu(r, dusuldu); }
+        }
         await loadDefter();
         loadMaterials(false, true);
         if (sayi === 0) showToast("Bu satır başka bir cihazda zaten değiştirilmiş.");
@@ -6740,16 +6756,22 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
           geriAlinabilir ? { label: "Geri Al", onClick: () => defterIsaretle(satir, !dusuldu, false) } : null);
       } catch (err) {
         showToast(err.message || "İşaretlenemedi.", true);
+        // yarıda kaldıysa ekran gerçek durumu göstersin
+        if (sayi) { await loadDefter(); loadMaterials(false, true); }
       }
     }
 
     async function defterSil(satir) {
-      const ok = await openConfirm("Satırı Sil", `${satir.nereye} · ${satir.tasnif_no} · ${formatNum(satir.miktar)} satırı defterden silinsin mi? Stok sayısı değişmez.`, "Sil", "Vazgeç", "danger");
+      const kayitlar = satir.satirlar || [satir];
+      const ek = kayitlar.length > 1 ? ` (${kayitlar.length} ayrı kaydın toplamı)` : "";
+      const ok = await openConfirm("Satırı Sil", `${satir.nereye} · ${satir.tasnif_no} · ${formatNum(satir.miktar)}${ek} satırı defterden silinsin mi? Stok sayısı değişmez.`, "Sil", "Vazgeç", "danger");
       if (!ok) return;
       try {
         await ensureValidSession();
-        const resp = await fetch(`${supabaseUrl}/rest/v1/rpc/defter_sil`, { method: "POST", headers: buildHeaders(true, false), body: JSON.stringify({ p_id: Number(satir.id) }) });
-        if (!resp.ok) throw new Error("Silinemedi (yönetici yetkisi gerekir).");
+        for (const r of kayitlar) {
+          const resp = await fetch(`${supabaseUrl}/rest/v1/rpc/defter_sil`, { method: "POST", headers: buildHeaders(true, false), body: JSON.stringify({ p_id: Number(r.id) }) });
+          if (!resp.ok) throw new Error("Silinemedi (yönetici yetkisi gerekir).");
+        }
         await loadDefter();
         showToast("Satır defterden silindi.");
       } catch (err) {
@@ -6760,7 +6782,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
     // Deftere benzeyen sayfa resmi (birime telefondan gönderilir)
     function defterSayfalari(liste, depoAdi) {
       const SAYFA = 25, W = 1240, SATIR = 58, UST = 170;
-      const sutun = [["Tarih", 160], ["Nereye", 230], ["Tasnif No", 250], ["Adet", 130], ["Malzeme", 410]];
+      const sutun = [["Tarih", 160], ["Nereye", 220], ["Tasnif No", 230], ["Adet", 180], ["Malzeme", 390]];
       const sayfalar = [];
       const toplam = Math.max(1, Math.ceil(liste.length / SAYFA));
       for (let p = 0; p < toplam; p++) {
@@ -6818,7 +6840,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       const dep = getActiveDepot();
       const gun = new Date().toLocaleDateString("tr-TR");
       const dosyalar = [];
-      for (const [i, c] of defterSayfalari(liste, dep.ad).entries()) {
+      for (const [i, c] of defterSayfalari(defterGrupla(liste), dep.ad).entries()) {
         const blob = await new Promise((ok) => c.toBlob(ok, "image/png"));
         dosyalar.push(new File([blob], `cikis_defteri_${activeDepotCode}_${gun}_${i + 1}.png`, { type: "image/png" }));
       }
@@ -8849,7 +8871,7 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
         const isaret = e.target.closest("[data-defter-isaret]");
         const sil = e.target.closest("[data-defter-sil]");
         const id = Number(isaret?.dataset.defterIsaret || sil?.dataset.defterSil || 0);
-        const satir = defterSatirlar.find((r) => Number(r.id) === id);
+        const satir = defterGrupla(defterGorunen()).find((r) => Number(r.id) === id);
         if (!satir) return;
         if (isaret) { isaret.disabled = true; await defterIsaretle(satir, defterGorunum === "bekleyen"); isaret.disabled = false; }
         else await defterSil(satir);
@@ -9310,21 +9332,18 @@ function turAdimlari(bolum) {
       { hedef: "#cardsGrid article", sart: true, baslik: "Renkler", metin: "Yeşil: sayı tutuyor. Sarı: fazla. Kırmızı: eksik. “Tahditsiz” sistemdeki sayı, kutudaki raftaki sayıdır." },
       { hedef: "#cardsGrid [data-barcode], #tableBody [data-barcode]", sart: true, baslik: "Barkod ve etiket", metin: "Tasnif numarasına dokununca barkod açılır. “Etiket Bas” ile yazıcıdan etiket çıkar." },
       { hedef: "#cardsGrid [data-inline-step='-1'], #tableBody [data-inline-step='-1']", sonu: "[data-inline-step='1']", sart: true, baslik: "Giriş ve çıkış", metin: yazabilir
-        ? `Malzeme verirken − , gelince + basın; kutuya sayı da yazabilirsiniz. − sonrası “Kaç tane?” düğmelerinden adedi seçin (5+ ile elle yazılır). Aynı malzemeyi birden fazla yere verdiyseniz “+ Başka ${activeDepotCode === "vagon" ? "vagona" : activeDepotCode === "sat4" ? "bölüme" : "makineye"} de ver” deyin. Kaydetmeden önce onay sorar.`
+        ? `Gelince +, verirken − basın (kutuya sayı da yazabilirsiniz). − basınca adedi seçin (5+ ile elle yazılır)${nereyeZorunlu() ? ` ve ${defterVar() ? "nereye verdiğinizi" : "vagon numarasını ya da birimi"} yazın; bu zorunlu.` : "; isterseniz bölümü de yazın."} Birden çok yere verdiyseniz “+ Başka ${activeDepotCode === "vagon" ? "vagona" : activeDepotCode === "sat4" ? "bölüme" : "makineye"} de ver” deyin.${nereyeZorunlu() ? ` Yalnız sayım yanlışını düzeltiyorsanız “Sayım düzeltmesi”ni işaretleyin${defterVar() ? "; o, deftere yazılmaz" : ""}. Düzenle içindeki Hızlı Çıkış da aynıdır.` : ""}`
         : "Bu depoda yalnız bakabilirsiniz; bu düğmeler “Yetkiniz yok” uyarısı verir." },
       { hedef: "#cardsGrid [data-mark-counted]", sart: true, atlaEger: !yazabilir, baslik: "Sayım işareti", metin: "Rafta sayıp doğruladığınız malzemede “✓ Say”a basın." },
       { hedef: "#cardsGrid [data-edit-item], #tableBody [data-edit-item]", sart: true, baslik: yazabilir ? "Düzenle" : "İncele", metin: yazabilir
         ? "Fotoğraf, raf adresi, not, makine no ve kritik seviye buradan girilir."
         : "Fotoğrafı ve bilgileri buradan görürsünüz." },
     ]),
-    ...bolumle(defterVar() ? "Çıkış Defteri" : "Malzeme verme", !nereyeZorunlu() ? [] : [
-      { hedef: "#cardsGrid [data-inline-step='-1'], #tableBody [data-inline-step='-1']", atlaEger: !yazabilir, baslik: "Nereye verildi?", metin: `Malzeme verirken (− ya da Düzenle içindeki Hızlı Çıkış) ${defterVar() ? "nereye verdiğinizi" : "vagon numarasını ya da birimi"} yazmak zorunlu. Yalnız sayım yanlışını düzeltiyorsanız “Sayım düzeltmesi”ni işaretleyin${defterVar() ? "; o, deftere yazılmaz" : ""}.` },
-      ...(!defterVar() ? [] : [
+    ...bolumle("Çıkış Defteri", !defterVar() ? [] : [
         { hedef: "#btnOpenDefter", baslik: "Çıkış Defteri", metin: "Kâğıt defterin yerine geçer: verdikleriniz tarih, yer, tasnif no ve adetle buraya düşer. Rafta Tahditsiz'den fazla olandan verdiğiniz yazılmaz. Şimdi içine bakalım." },
         { defterde: true, hedef: "#btnDefterBekleyen", sonu: "#btnDefterDusulen", baslik: "İki liste", metin: "“Düşülmemiş”: kurum sisteminden henüz çıkışı yapılmayanlar. “Düşülen”: yapılmış olanlar. Alttaki kutudan makine ya da tasnif no arayın." },
         { defterde: true, hedef: "#defterBody [data-defter-isaret]", baslik: "Düşüldü", metin: "Kurum sisteminden çıkışını yapınca satırdaki “Düşüldü”ye basın; Tahditsiz de azalır. Yanlış bastıysanız “Geri al” deyin. Yanlış yazılmış satırı yalnız yönetici siler." },
         { defterde: true, hedef: "#btnDefterPaylas", baslik: "Birime gönderin", metin: "“Resim paylaş”, düşülmemiş satırları defter sayfası gibi resim yapar; WhatsApp'tan gönderebilirsiniz." },
-      ]),
     ]),
     ...bolumle("Ayarlar", [
       { hedef: "#btnOpenSettings", baslik: "Ayarlar", metin: "Şimdi Ayarlar'ın içine bakalım." },
