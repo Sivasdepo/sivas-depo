@@ -2077,7 +2077,8 @@ function getCachedPhoto(item) {
       const s = String(rawStr || "").trim();
       if (!s) return [];
       const entries = [];
-      for (const part of s.split(",")) {
+      const ayrik = s.replace(/(\(\s*\d+(?:[.,]\d+)?\s*\))[ \t]*(?=[^\s,])/g, "$1, ");
+      for (const part of ayrik.split(/,(?![^()]*\))/)) {
         const t = part.trim();
         if (!t) continue;
         const m = t.match(/^(.+?)\s*\(\s*(\d+(?:[.,]\d+)?)\s*\)\s*$/);
@@ -6726,8 +6727,8 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
 
     // Kurumdan düşülünce malzemedeki makine notundan o adet silinir; işaret geri alınınca geri yazılır.
     async function defterTakipNotu(satir, dusuldu) {
-      // elle aktarılan satırların malzemede notu yoktur, nota dokunulmaz
-      if (satir.kaynak === "defter" || !satir.malzeme_id || !satir.nereye || !detectedColumns.has("makine_no")) return;
+      // eski defterdeki "Kalan" bir yer adı değildir, nota yazılmaz
+      if ((satir.kaynak === "defter" && normTr(satir.nereye) === normTr("Kalan")) || !satir.malzeme_id || !satir.nereye || !detectedColumns.has("makine_no")) return;
       try {
         const resp = await fetch(`${supabaseUrl}/rest/v1/${TABLE_NAME}?select=makine_no&id=eq.${encodeURIComponent(satir.malzeme_id)}`, { headers: buildHeaders(false) });
         const kayit = resp.ok ? (await resp.json())[0] : null;
@@ -7287,17 +7288,19 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
 
     // ---- TOPLU EKLE: tüm depo / tasnif grubu / ekrandaki liste, her birinden 1 ----
     const etiketKodu = (it) => String(it.tasnif_no || "").trim();
+    // biten (0/0) malzemeye toplu etiket basılmaz
     function topluListe(secim) {
-      if (secim === "depo") return allItems;
-      if (secim === "liste") return filteredItems;
-      if (secim.startsWith("g:")) return allItems.filter((it) => getTasnifPrefix(it.tasnif_no) === secim.slice(2));
-      return [];
+      const liste = secim === "depo" ? allItems
+        : secim === "liste" ? filteredItems
+        : secim.startsWith("g:") ? allItems.filter((it) => getTasnifPrefix(it.tasnif_no) === secim.slice(2))
+        : [];
+      return liste.filter((it) => !isZeroedItem(it));
     }
 
     function renderLabelBulk() {
       const say = (liste) => new Set(liste.map(etiketKodu).filter((k) => TASNIF_RE.test(k))).size;
-      const tum = say(allItems), ekran = say(filteredItems);
-      const gruplar = [...new Set(allItems.filter((it) => TASNIF_RE.test(etiketKodu(it))).map((it) => getTasnifPrefix(it.tasnif_no)))].sort();
+      const tum = say(topluListe("depo")), ekran = say(topluListe("liste"));
+      const gruplar = [...new Set(topluListe("depo").filter((it) => TASNIF_RE.test(etiketKodu(it))).map((it) => getTasnifPrefix(it.tasnif_no)))].sort();
       els.labelBulk.innerHTML = `<option value="">➕ Toplu ekle (her birinden 1 adet)…</option>`
         + (tum ? `<option value="depo">Tüm depo — ${tum} etiket</option>` : "")
         + (ekran && ekran !== tum ? `<option value="liste">Ekrandaki süzgeç sonucu — ${ekran} etiket</option>` : "")
