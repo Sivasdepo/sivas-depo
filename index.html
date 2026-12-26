@@ -1068,6 +1068,7 @@
           <input id="labelSearch" type="search" autocomplete="off" placeholder="Tasnif no veya ad yazıp seçin" class="flex-1 min-w-0 h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-depot-600 focus:outline-none" />
         </div>
         <div id="labelSuggest" class="hidden rounded-xl border border-slate-200 dark:border-slate-700 divide-y divide-slate-200 dark:divide-slate-700 overflow-hidden"></div>
+        <select id="labelBulk" aria-label="Toplu ekle" class="w-full h-11 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-sm font-bold text-emerald-900 dark:text-emerald-200 focus:ring-2 focus:ring-emerald-600 focus:outline-none"></select>
         <div id="labelList" class="space-y-2"></div>
         <div class="grid grid-cols-4 gap-2">
           <div class="col-span-2">
@@ -1092,6 +1093,7 @@
       <div id="labelSatoBox" class="hidden px-4 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5">
         <button id="btnLabelSato" type="button" class="w-full h-12 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-extrabold disabled:opacity-40">SATO'dan Bas</button>
         <p id="labelSatoStatus" role="status" class="hidden text-[11px] font-semibold"></p>
+        <button id="btnSatoCancel" type="button" class="hidden w-full h-10 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-extrabold">⏹ Sırada bekleyenleri iptal et</button>
       </div>
       <div class="p-4 border-t border-slate-200 dark:border-slate-800 flex gap-2">
         <button id="btnLabelClear" type="button" class="h-12 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Listeyi boşalt</button>
@@ -1601,6 +1603,8 @@
       silme: { label: "Silme", cls: "bg-rose-600 text-white" },
       geri_getirme: { label: "Geri Getirme", cls: "bg-emerald-600 text-white" },
       excel_geri_al: { label: "Excel Yüklemesi Geri Alındı", cls: "bg-amber-600 text-white" },
+      rapor_sil: { label: "Tüketim Raporundan Silindi", cls: "bg-slate-600 text-white" },
+      rapor_geri: { label: "Tüketim Raporuna Geri Alındı", cls: "bg-slate-600 text-white" },
       toplu_min: { label: "Toplu Kritik Stok", cls: "bg-orange-100 text-orange-900 dark:bg-orange-950/70 dark:text-orange-300" },
       geri_al: { label: "Geri Al", cls: "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200" },
     };
@@ -1828,7 +1832,7 @@ let zoomIndex = 0;
         "photoZoomModal", "btnClosePhotoZoom", "photoZoomImg", "btnPhotoZoomPrev", "btnPhotoZoomNext", "photoZoomCounter", "photoZoomThumbs",
         "progressOverlay", "progressTitle", "progressBar", "progressSub",
         "printArea", "toastContainer",
-        "btnOpenLabels", "labelModal", "btnCloseLabels", "btnLabelScan", "labelSearch", "labelSuggest", "labelList", "labelPaper",
+        "btnOpenLabels", "labelModal", "btnCloseLabels", "btnLabelScan", "labelSearch", "labelSuggest", "labelBulk", "btnSatoCancel", "labelList", "labelPaper",
         "labelWidth", "labelHeight", "labelPreview", "btnLabelClear", "btnLabelPrint", "btnLabelSato", "labelSatoBox", "labelSatoStatus", "labelPrintArea", "labelDepot",
 "btnForgotPassword", "btnOpenChangePassword", "changePasswordModal",
   "btnCloseChangePassword", "btnCancelChangePassword", "changePasswordForm",
@@ -7239,7 +7243,10 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
     }
 
     function renderLabels() {
-      els.labelList.innerHTML = labelQueue.length ? labelQueue.map((x, i) => `
+      const GOSTER = 30;
+      const gorunen = labelQueue.map((x, i) => [x, i]).filter(([, i]) => i < GOSTER || i === labelFocus);
+      const gizli = labelQueue.length - gorunen.length;
+      els.labelList.innerHTML = labelQueue.length ? gorunen.map(([x, i]) => `
         <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-2.5 space-y-1.5" data-label-row="${i}">
           <div class="flex items-center justify-between gap-2">
             <p class="font-mono font-bold text-sm">${escapeHtml(x.tasnif)}</p>
@@ -7250,8 +7257,8 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
             <span class="text-slate-500">Adet</span>
             <input data-label-copies="${i}" type="number" min="1" max="200" value="${x.copies}" aria-label="Adet" class="w-16 h-10 text-center font-bold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm" />
           </div>
-        </div>`).join("")
-        : '<p class="py-4 text-center text-slate-500 dark:text-slate-400">Listede etiket yok. Etiketi okutun veya yukarıdan arayın.</p>';
+        </div>`).join("") + (gizli ? `<p class="py-2 text-center text-[11px] font-bold text-slate-500 dark:text-slate-400">… ve ${gizli} etiket daha listede. Hepsi basılır; vazgeçmek için “Listeyi boşalt”.</p>` : "")
+        : '<p class="py-4 text-center text-slate-500 dark:text-slate-400">Listede etiket yok. Etiketi okutun, yukarıdan arayın ya da toplu ekleyin.</p>';
       renderLabelSummary();
     }
 
@@ -7278,6 +7285,99 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
         </button>`).join("") || '<p class="px-3 py-2.5 text-slate-500">Bu depoda eşleşen malzeme yok.</p>';
     }
 
+    // ---- TOPLU EKLE: tüm depo / tasnif grubu / ekrandaki liste, her birinden 1 ----
+    const etiketKodu = (it) => String(it.tasnif_no || "").trim();
+    function topluListe(secim) {
+      if (secim === "depo") return allItems;
+      if (secim === "liste") return filteredItems;
+      if (secim.startsWith("g:")) return allItems.filter((it) => getTasnifPrefix(it.tasnif_no) === secim.slice(2));
+      return [];
+    }
+
+    function renderLabelBulk() {
+      const say = (liste) => new Set(liste.map(etiketKodu).filter((k) => TASNIF_RE.test(k))).size;
+      const tum = say(allItems), ekran = say(filteredItems);
+      const gruplar = [...new Set(allItems.filter((it) => TASNIF_RE.test(etiketKodu(it))).map((it) => getTasnifPrefix(it.tasnif_no)))].sort();
+      els.labelBulk.innerHTML = `<option value="">➕ Toplu ekle (her birinden 1 adet)…</option>`
+        + (tum ? `<option value="depo">Tüm depo — ${tum} etiket</option>` : "")
+        + (ekran && ekran !== tum ? `<option value="liste">Ekrandaki süzgeç sonucu — ${ekran} etiket</option>` : "")
+        + (gruplar.length ? `<optgroup label="Tasnif grubu">${gruplar.map((g) => `<option value="g:${g}">${g} ile başlayanlar — ${say(topluListe(`g:${g}`))} etiket</option>`).join("")}</optgroup>` : "");
+      els.labelBulk.value = "";
+    }
+
+    function addLabelsBulk(secim) {
+      const listede = new Set(labelQueue.map((x) => x.tasnif));
+      const yeni = [];
+      let uymayan = 0;
+      for (const it of topluListe(secim)) {
+        const code = etiketKodu(it);
+        if (!TASNIF_RE.test(code)) { uymayan++; continue; }
+        if (listede.has(code)) continue;
+        listede.add(code);
+        yeni.push({ tasnif: code, name: labelText(it.sistem_adi), copies: 1 });
+      }
+      yeni.sort((a, b) => a.tasnif.localeCompare(b.tasnif));
+      labelFocus = 0;
+      labelQueue.push(...yeni);
+      renderLabels();
+      saveLabels();
+      const ek = uymayan ? ` ${uymayan} malzemenin tasnif no'su etikete uymadığı için alınmadı.` : "";
+      showToast(yeni.length ? `${yeni.length} etiket listeye eklendi.${ek}` : `Eklenecek yeni etiket yok.${ek}`);
+    }
+
+    // ---- büyük baskıda ilerleme ve iptal ----
+    const satoSuz = (depo) => `depo_kodu=eq.${encodeURIComponent(depo)}&isteyen_email=eq.${encodeURIComponent(authSession?.user?.email || "")}`;
+
+    // kendi gönderdiklerimden kaç kayıt var (alınamazsa null)
+    async function satoSay(depo, ek) {
+      try {
+        const resp = await fetch(`${supabaseUrl}/rest/v1/${PRINT_QUEUE_TABLE}?select=id&${satoSuz(depo)}&${ek}&limit=1`, { headers: { ...buildHeaders(), Prefer: "count=exact" } });
+        if (!resp.ok) return null;
+        const toplam = parseInt(String(resp.headers.get("content-range") || "").split("/")[1], 10);
+        return Number.isFinite(toplam) ? toplam : (await resp.json()).length;
+      } catch { return null; }
+    }
+
+    async function satoTopluIzle(ilkId) {
+      const run = satoWatch, depo = activeDepotCode;
+      let onceki = -1, ayni = 0;
+      while (run === satoWatch && depo === activeDepotCode && !els.labelModal.classList.contains("hidden")) {
+        const kalan = await satoSay(depo, "durum=eq.bekliyor");
+        const hata = ilkId ? await satoSay(depo, `durum=eq.hata&id=gte.${ilkId}`) : 0;
+        if (run !== satoWatch) return;
+        if (kalan !== null) {
+          const uyari = hata ? ` ${hata} etiket basılamadı; yazıcıyı kontrol edin.` : "";
+          els.btnSatoCancel.classList.toggle("hidden", !kalan);
+          if (!kalan) { setSatoStatus(`Sırada etiket kalmadı ✓${uyari}`, hata ? "bad" : "ok"); return; }
+          ayni = kalan === onceki ? ayni + 1 : 0;
+          onceki = kalan;
+          setSatoStatus(ayni >= 6 ? `Sırada ${kalan} etiket bekliyor. Yazıcının bilgisayarı kapalı veya uykuda olabilir; açılınca basılır. Tekrar göndermeyin.${uyari}` : `Basılıyor… sırada ${kalan} etiket kaldı.${uyari}`, ayni >= 6 || hata ? "bad" : "");
+        }
+        await new Promise((done) => setTimeout(done, 4000));
+      }
+    }
+
+    async function satoIptal() {
+      const depo = activeDepotCode;
+      const kalan = await satoSay(depo, "durum=eq.bekliyor");
+      const ok = await openConfirm("Baskıyı Durdur", `Sırada bekleyen ${kalan ?? ""} etiket iptal edilsin mi? Yazıcıya gitmiş olanlar yine basılabilir.`, "Evet, durdur", "Hayır", "danger");
+      if (!ok) return;
+      try {
+        await ensureValidSession();
+        const resp = await fetch(`${supabaseUrl}/rest/v1/${PRINT_QUEUE_TABLE}?${satoSuz(depo)}&durum=eq.bekliyor`, {
+          method: "PATCH", headers: buildHeaders(true, false), body: JSON.stringify({ durum: "iptal", hata: "Siteden iptal edildi" }),
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        satoWatch++;
+        satoLast = "";
+        els.btnSatoCancel.classList.add("hidden");
+        setSatoStatus("Bekleyen etiketler iptal edildi.", "ok");
+        renderLabelSummary();
+      } catch {
+        setSatoStatus("İptal edilemedi. İnterneti kontrol edip tekrar deneyin.", "bad");
+      }
+    }
+
     function openLabels() {
       let saved = null;
       try { saved = JSON.parse(safeStorageGet("local", LABEL_KEY) || "null"); } catch {}
@@ -7295,6 +7395,8 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       els.labelModal.classList.remove("hidden");
       satoWatch++;
       setSatoStatus("");
+      els.btnSatoCancel.classList.add("hidden");
+      renderLabelBulk();
       renderLabels();
       checkSatoQueue();
     }
@@ -7332,22 +7434,34 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
         } catch {}
       }
       els.labelSatoBox.classList.toggle("hidden", !ready);
+      if (ready && (await satoSay(activeDepotCode, "durum=eq.bekliyor")) > 0) satoTopluIzle(0);
     }
 
     async function postSatoJobs(rows) {
       if (!(await ensureValidSession())) throw new Error("oturum süresi dolmuş, yeniden giriş yapın");
       const depo = activeDepotCode; // etiket, bakılan deponun yazıcısından çıkar
       const gonder = (liste) => fetch(`${supabaseUrl}/rest/v1/${PRINT_QUEUE_TABLE}`, { method: "POST", headers: buildHeaders(true, true), body: JSON.stringify(liste) });
-      let resp = await gonder(rows.map((r) => ({ ...r, depo_kodu: depo })));
-      // veritabanında depo sütunu henüz yoksa eskisi gibi gönderilir
-      if (resp.status === 400 && /depo_kodu/.test(await resp.clone().text())) resp = await gonder(rows);
-      if (!resp.ok) throw new Error(`sunucu hatası ${resp.status}`);
-      return (await resp.json()).map((r) => r.id);
+      const ids = [];
+      for (let i = 0; i < rows.length; i += 500) {
+        const parca = rows.slice(i, i + 500);
+        let resp = await gonder(parca.map((r) => ({ ...r, depo_kodu: depo })));
+        // veritabanında depo sütunu henüz yoksa eskisi gibi gönderilir
+        if (resp.status === 400 && /depo_kodu/.test(await resp.clone().text())) resp = await gonder(parca);
+        if (!resp.ok) throw new Error(`sunucu hatası ${resp.status}${ids.length ? ` (${ids.length} etiket sıraya girmişti)` : ""}`);
+        ids.push(...(await resp.json()).map((r) => r.id));
+      }
+      return ids;
     }
 
     async function sendToSato() {
       if (!labelQueue.length || satoBusy) return;
       if (!navigator.onLine) { setSatoStatus("İnternet yok, yazıcıya gönderilemedi.", "bad"); return; }
+      const toplam = labelQueue.reduce((n, x) => n + x.copies, 0);
+      if (toplam > 20) {
+        const bekleyen = await satoSay(activeDepotCode, "durum=eq.bekliyor");
+        const ok = await openConfirm("Toplu Baskı", `${bekleyen > 0 ? `Dikkat: sırada zaten ${bekleyen} etiket bekliyor. ` : ""}${toplam} etiket ${getActiveDepot().ad} yazıcısına gönderilsin mi? Yaklaşık ${Math.ceil(toplam * 0.043)} metre etiket gider; ruloya bakın. Baskı sürerken kalanları iptal edebilirsiniz.`, "Gönder", "Vazgeç", "primary");
+        if (!ok) return;
+      }
       const signature = satoSignature();
       const rows = labelQueue.map((x) => ({ tasnif_no: x.tasnif, ad: labelText(x.name).slice(0, 200), adet: x.copies }));
       satoBusy = true;
@@ -7357,9 +7471,11 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
         const ids = await postSatoJobs(rows);
         satoLast = signature;
         setSatoStatus(`Gönderildi. ${getActiveDepot().ad} yazıcısından çıkması bekleniyor…`);
-        watchSatoJobs(ids, () => run !== satoWatch, setSatoStatus);
+        if (rows.length > 10) satoTopluIzle(ids[0]);
+        else watchSatoJobs(ids, () => run !== satoWatch, setSatoStatus);
       } catch (err) {
         setSatoStatus(`Yazıcıya gönderilemedi: ${err.message}`, "bad");
+        if (/sıraya girmişti/.test(err.message)) els.btnSatoCancel.classList.remove("hidden");
       }
       satoBusy = false;
       renderLabelSummary();
@@ -7416,6 +7532,12 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       els.btnLabelScan.addEventListener("click", () => openScanner("label"));
       els.btnLabelPrint.addEventListener("click", printLabels);
       els.btnLabelSato.addEventListener("click", sendToSato);
+      els.btnSatoCancel.addEventListener("click", satoIptal);
+      els.labelBulk.addEventListener("change", () => {
+        const secim = els.labelBulk.value;
+        els.labelBulk.value = "";
+        if (secim) addLabelsBulk(secim);
+      });
       els.btnLabelClear.addEventListener("click", () => { labelQueue = []; labelFocus = 0; renderLabels(); saveLabels(); });
       els.labelSearch.addEventListener("input", renderLabelSuggest);
       els.labelSearch.addEventListener("keydown", (e) => {
@@ -8102,8 +8224,54 @@ async function excelRpc(ad, govde) {
         if (!(miktar > 0) && depo === "sat4" && (m.islem_turu === "inline_eksi" || m.islem_turu === "hizli_cikis")) miktar = -cleanNum(m.fark_fiziki);
         if (miktar > 0) liste.push({ malzeme_id: m.malzeme_id, tasnif: m.tasnif_no, ad: m.sistem_adi, miktar, t, kim: m.yapan_email });
       }
-      for (const r of defter) liste.push({ malzeme_id: r.malzeme_id, tasnif: r.tasnif_no, ad: r.ad, miktar: cleanNum(r.miktar), t: new Date(`${r.tarih}T12:00:00`).getTime(), kim: "" });
+      for (const r of defter) liste.push({ malzeme_id: r.malzeme_id, tasnif: r.tasnif_no, ad: r.ad, miktar: cleanNum(r.miktar), t: new Date(`${r.tarih}T12:00:00`).getTime(), sira: new Date(`${r.tarih}T00:00:00`).getTime(), kim: "" });
       return liste;
+    }
+
+    let tuketimSilme = new Map();
+    // "Rapordan sil" işaretleri: malzeme başına son geçerli silme ("geri getir" sonuncuyu iptal eder)
+    function tuketimSilmeleri(hareketler) {
+      const yigin = new Map();
+      for (const m of hareketler) {
+        if (m.islem_turu !== "rapor_sil" && m.islem_turu !== "rapor_geri") continue;
+        const k = m.malzeme_id != null ? String(m.malzeme_id) : `t:${m.tasnif_no}`;
+        const l = yigin.get(k) || [];
+        if (m.islem_turu === "rapor_sil") l.push({ t: new Date(m.created_at).getTime(), malzeme_id: m.malzeme_id, tasnif: m.tasnif_no, ad: m.sistem_adi });
+        else l.pop();
+        if (l.length) yigin.set(k, l); else yigin.delete(k);
+      }
+      return new Map([...yigin].map(([k, l]) => [k, l[l.length - 1]]));
+    }
+    const tuketimAnahtar = (c) => (c.malzeme_id != null ? String(c.malzeme_id) : `t:${c.tasnif}`);
+
+    // Silme / geri getirme, geçmişe bir işaret satırı olarak yazılır; sayılara dokunmaz
+    async function tuketimIsaretle(tur, k) {
+      if (!isAdmin) return false;
+      try {
+        await ensureValidSession();
+        const resp = await fetch(`${supabaseUrl}/rest/v1/${MOVEMENTS_TABLE}`, {
+          method: "POST", headers: buildHeaders(true, false),
+          body: JSON.stringify({
+            depo_kodu: activeDepotCode, malzeme_id: k.malzeme_id ?? null, tasnif_no: String(k.tasnif || ""), sistem_adi: String(k.ad || ""), islem_turu: tur,
+            not_aciklama: tur === "rapor_sil" ? "Tüketim raporundan silindi" : "Tüketim raporuna geri alındı", yapan_email: String(authSession?.user?.email || ""),
+          }),
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        await openTuketim(true);
+        return true;
+      } catch {
+        showToast("Kaydedilemedi. İnternet bağlantısını kontrol edip tekrar deneyin.", true);
+        return false;
+      }
+    }
+
+    async function tuketimSil(anahtar) {
+      const g = tuketimSatir.find((x) => x.anahtar === anahtar);
+      if (!g || !isAdmin) return;
+      const ok = await openConfirm("Rapordan Sil", `${g.ad} (${g.tasnif}) tüketim raporundan silinsin mi? Stok sayısı, geçmiş ve defter değişmez. Bundan sonraki çıkışları yine sayılır.`, "Sil", "Vazgeç", "danger");
+      if (!ok) return;
+      const k = { malzeme_id: g.it ? g.it.id : g.malzeme_id, tasnif: g.tasnif, ad: g.ad };
+      if (await tuketimIsaretle("rapor_sil", k)) showToast(`${g.tasnif} rapordan silindi.`, false, { label: "Geri Al", onClick: () => tuketimIsaretle("rapor_geri", k) });
     }
 
     async function tuketimTumu(yol) {
@@ -8118,7 +8286,7 @@ async function excelRpc(ad, govde) {
       return hepsi;
     }
 
-    async function openTuketim() {
+    async function openTuketim(yenile) {
       const no = ++tuketimIstek, depo = activeDepotCode;
       tuketimKayit = [];
       tuketimSatir = [];
@@ -8126,7 +8294,7 @@ async function excelRpc(ad, govde) {
       els.tuketimModal.classList.remove("hidden");
       els.tuketimAlt.textContent = getActiveDepot().ad;
       els.tuketimAltBar.classList.add("hidden");
-      els.tuketimSearch.value = "";
+      if (yenile !== true) els.tuketimSearch.value = "";
       els.tuketimBody.innerHTML = `<div class="py-10 text-center text-slate-500">Hesaplanıyor...</div>`;
       try {
         await ensureValidSession();
@@ -8134,12 +8302,13 @@ async function excelRpc(ad, govde) {
         const bas = new Date(simdi.getFullYear(), simdi.getMonth() - 11, 1);
         const enc = encodeURIComponent(depo);
         let secim = "id,created_at,malzeme_id,tasnif_no,sistem_adi,islem_turu,fark_fiziki,yapan_email,cikis_miktari";
-        const yol = () => `${MOVEMENTS_TABLE}?select=${secim}&depo_kodu=eq.${enc}&created_at=gte.${bas.toISOString()}&islem_turu=in.(inline_eksi,hizli_cikis,duzenleme,geri_al)&order=created_at.asc,id.asc`;
+        const yol = () => `${MOVEMENTS_TABLE}?select=${secim}&depo_kodu=eq.${enc}&created_at=gte.${bas.toISOString()}&islem_turu=in.(inline_eksi,hizli_cikis,duzenleme,geri_al,rapor_sil,rapor_geri)&order=created_at.asc,id.asc`;
         const hareketler = await tuketimTumu(yol());
         const gun = `${bas.getFullYear()}-${String(bas.getMonth() + 1).padStart(2, "0")}-01`;
         const defter = depo === "loko" ? await tuketimTumu(`${DEFTER_TABLE}?select=id,tarih,malzeme_id,tasnif_no,ad,miktar&depo_kodu=eq.loko&kaynak=eq.defter&tarih=gte.${gun}&order=id.asc`) : [];
         if (no !== tuketimIstek || depo !== activeDepotCode) return;
         tuketimKayit = tuketimCikislar(hareketler, defter, depo);
+        tuketimSilme = tuketimSilmeleri(hareketler);
         renderTuketim();
       } catch (err) {
         if (no !== tuketimIstek) return;
@@ -8162,19 +8331,20 @@ async function excelRpc(ad, govde) {
     function tuketimHesapla() {
       const [bas, son] = tuketimAralik(els.tuketimDonem.value);
       const kac = Number(els.tuketimKac.value) || 1;
-      const ilk = tuketimKayit.reduce((m, c) => Math.min(m, c.t), Infinity);
+      const kayitlar = tuketimKayit.filter((c) => { const sil = tuketimSilme.get(tuketimAnahtar(c)); return !sil || (c.sira ?? c.t) > sil.t; });
+      const ilk = kayitlar.reduce((m, c) => Math.min(m, c.t), Infinity);
       // kayıt yeni başladıysa bir aydan kısa süre bir ay sayılır (öneri şişmesin)
       const gunSayisi = Math.max(0, (son - Math.max(bas, ilk)) / 86400000);
       const aySayisi = Math.max(1, gunSayisi / 30.44);
       const byId = new Map(allItems.map((it) => [String(it.id), it]));
       const grup = new Map();
-      for (const c of tuketimKayit) {
+      for (const c of kayitlar) {
         if (c.t < bas || c.t > son) continue;
-        const anahtar = c.malzeme_id != null ? String(c.malzeme_id) : `t:${c.tasnif}`;
+        const anahtar = tuketimAnahtar(c);
         let g = grup.get(anahtar);
         if (!g) {
           const it = byId.get(anahtar);
-          g = { anahtar, it, tasnif: it ? it.tasnif_no : c.tasnif, ad: it ? it.sistem_adi : c.ad, birim: it ? it.birim : "", toplam: 0, adet: 0, aylar: {} };
+          g = { anahtar, it, malzeme_id: c.malzeme_id, tasnif: it ? it.tasnif_no : c.tasnif, ad: it ? it.sistem_adi : c.ad, birim: it ? it.birim : "", toplam: 0, adet: 0, aylar: {} };
           grup.set(anahtar, g);
         }
         const d = new Date(c.t), ay = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -8226,12 +8396,23 @@ async function excelRpc(ad, govde) {
               <span class="min-w-0 flex-1">
                 <span class="block font-bold text-slate-900 dark:text-white line-clamp-2">${escapeHtml(g.ad)}</span>
                 <span class="block font-mono text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(g.tasnif)}</span>
+                ${g.it ? "" : `<span class="block text-[11px] font-bold text-amber-700 dark:text-amber-400">Listeden silinmiş malzeme</span>`}
                 <span class="block mt-1 text-[11px] text-slate-700 dark:text-slate-300">${g.adet} çıkış • aylık ortalama <strong>${formatNum(g.ortalama)}</strong>${aylar.length > 1 ? ` • ${aylar.map((a) => `${tuketimAyAdi(a)}: ${formatNum(g.aylar[a])}`).join(", ")}` : ""}</span>
                 ${g.it ? `<span class="block text-[11px] text-slate-700 dark:text-slate-300">Rafta ${formatNum(cleanNum(g.it.fiziki_sayisi))} • Kritik: ${min > 0 ? formatNum(min) : "yok"} → <strong class="text-orange-700 dark:text-orange-400">Öneri: ${formatNum(g.oneri)}</strong></span>` : ""}
               </span>
-              <span class="shrink-0 text-right"><span class="block text-base font-extrabold text-rose-700 dark:text-rose-400 tabular-nums">${formatNum(g.toplam)}</span><span class="block text-[10px] text-slate-500">${birim}</span></span>
+              <span class="shrink-0 text-right"><span class="block text-base font-extrabold text-rose-700 dark:text-rose-400 tabular-nums">${formatNum(g.toplam)}</span><span class="block text-[10px] text-slate-500">${birim}</span>
+                ${isAdmin ? `<button type="button" data-tuketim-sil="${escapeHtml(g.anahtar)}" aria-label="Rapordan sil" title="Rapordan sil" class="mt-1 w-9 h-9 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">🗑</button>` : ""}</span>
             </label>`;
         }).join("");
+      }
+      if (isAdmin && tuketimSilme.size) {
+        els.tuketimBody.insertAdjacentHTML("beforeend", `<details class="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-2.5">
+            <summary class="cursor-pointer text-[11px] font-bold text-slate-500 dark:text-slate-400">Rapordan silinenler (${tuketimSilme.size})</summary>
+            ${[...tuketimSilme].map(([k, v]) => `<div class="flex items-center gap-2 pt-2">
+              <span class="min-w-0 flex-1"><span class="block text-xs font-bold text-slate-900 dark:text-white line-clamp-1">${escapeHtml(v.ad)}</span><span class="block text-[10px] text-slate-500"><span class="font-mono">${escapeHtml(v.tasnif)}</span> • ${new Date(v.t).toLocaleDateString("tr-TR")}</span></span>
+              <button type="button" data-tuketim-geri="${escapeHtml(k)}" class="shrink-0 h-9 px-3 rounded-xl text-[11px] font-extrabold bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100">Geri getir</button>
+            </div>`).join("")}
+          </details>`);
       }
       els.tuketimAltBar.classList.toggle("hidden", !tuketimSatir.some(tuketimUygulanabilir));
       tuketimDugme();
@@ -8326,6 +8507,16 @@ async function excelRpc(ad, govde) {
         if (!k) return;
         if (k.checked) tuketimSecili.add(k.dataset.tuketim); else tuketimSecili.delete(k.dataset.tuketim);
         tuketimDugme();
+      });
+      els.tuketimBody.addEventListener("click", async (e) => {
+        const sil = e.target.closest("[data-tuketim-sil]"), geri = e.target.closest("[data-tuketim-geri]");
+        if (sil) { e.preventDefault(); await tuketimSil(sil.dataset.tuketimSil); }
+        else if (geri) {
+          const v = tuketimSilme.get(geri.dataset.tuketimGeri);
+          if (!v) return;
+          geri.disabled = true;
+          if (await tuketimIsaretle("rapor_geri", v)) showToast(`${v.tasnif} rapora geri alındı.`);
+        }
       });
       els.tuketimHepsi.addEventListener("change", () => {
         for (const g of tuketimGorunen().filter(tuketimUygulanabilir)) {
@@ -9313,9 +9504,9 @@ function turAdimlari(bolum) {
     ...bolumle("Özet ve araçlar", [
       { hedef: "[data-kpi-filter='all']", sonu: "[data-kpi-filter='deficit']", sart: true, baslik: "Sayaçlar", metin: "Toplam, eşit, fazla ve eksik kalem sayıları. Birine dokununca o liste süzülür." },
       { hedef: "#btnOpenDashboard", sart: true, baslik: "Özet", metin: "Üç depoyu yan yana karşılaştırır." },
-      { hedef: "#btnOpenLabels", sart: true, baslik: "Toplu etiket", metin: "Birden çok malzemenin etiketini birlikte hazırlayıp basar." },
+      { hedef: "#btnOpenLabels", sart: true, baslik: "Toplu etiket", metin: "Birden çok malzemenin etiketini birlikte hazırlayıp basar. “Toplu ekle” ile tüm depoyu, bir tasnif grubunu ya da ekrandaki süzgeç sonucunu tek seferde ekleyin." },
       { hedef: "#btnOpenTakipSummary", sart: true, baslik: takipDugmesi, metin: `“${takip}” yazılmış, düşülmeyi bekleyen malzemeleri toplu gösterir. Excel'e de aktarılır.` },
-      { hedef: "#btnOpenTuketim", sart: true, baslik: "Tüketim raporu", metin: "Hangi malzemeden ay ay ne kadar verildiğini gösterir ve kritik seviye önerir. Yönetici seçtiklerine tek tuşla uygular." },
+      { hedef: "#btnOpenTuketim", sart: true, baslik: "Tüketim raporu", metin: "Hangi malzemeden ay ay ne kadar verildiğini gösterir ve kritik seviye önerir. Yönetici seçtiklerine tek tuşla uygular; deneme ya da yanlış satırı 🗑 ile rapordan siler." },
       { hedef: "#btnOpenHistory", sart: true, baslik: "Geçmiş", metin: "Kim, ne zaman, neyi değiştirdi. Excel'e de aktarılır." },
       { hedef: "#btnOpenPrintReport", sart: true, baslik: "Fark Tutanağı", metin: "Eksik-fazla tutanağı, eksik listesi ya da kritik (sipariş) listesi hazırlayıp yazdırır." },
       { hedef: "#countProgressWrap", sart: true, baslik: "Bu ayki sayım", metin: "Bu ay rafta sayılıp işaretlenen malzeme oranını gösterir." },
