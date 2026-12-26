@@ -482,6 +482,10 @@
             class="shrink-0 h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-400 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 shadow-sm transition">
             <span>📊</span><span>Özet</span>
           </button>
+          <button id="btnOpenTuketim" type="button"
+            class="shrink-0 h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/70 hover:border-rose-400 text-xs font-bold text-rose-800 dark:text-rose-300 flex items-center gap-1.5 transition">
+            <span>📈</span><span>Tüketim</span>
+          </button>
           <button id="btnOpenLabels" type="button"
             class="shrink-0 h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-900/70 hover:border-emerald-500 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5 shadow-sm transition">
             <span>🏷️</span><span>Etiket Bas</span>
@@ -882,6 +886,7 @@
           <option value="duzenleme">Düzenleme</option>
           <option value="yeni_kayit">Yeni Kayıt</option>
           <option value="excel_esitleme">Excel Eşitleme</option>
+          <option value="excel_geri_al">Excel Geri Alma</option>
           <option value="sayim_dogrulama">Sayım Doğrulandı</option>
           <option value="silme">Silme</option>
           <option value="geri_getirme">Geri Getirme</option>
@@ -921,6 +926,48 @@
           class="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs focus:ring-2 focus:ring-sky-500 focus:outline-none" />
       </div>
       <div id="defterBody" class="flex-1 overflow-y-auto p-3 space-y-2 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- ===================== TÜKETİM RAPORU ===================== -->
+  <div id="tuketimModal" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full sm:max-w-2xl h-[92vh] sm:h-[85vh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h2 class="text-base font-extrabold text-slate-900 dark:text-white truncate">Tüketim Raporu</h2>
+          <p id="tuketimAlt" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnTuketimExcel" type="button" class="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition">Excel</button>
+          <button id="btnCloseTuketim" type="button" aria-label="Kapat"
+            class="w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none flex items-center justify-center">×</button>
+        </div>
+      </div>
+      <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 space-y-2">
+        <div class="grid grid-cols-2 gap-1.5">
+          <select id="tuketimDonem" aria-label="Dönem" class="h-9 px-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold focus:outline-none">
+            <option value="bu">Bu ay</option>
+            <option value="gecen">Geçen ay</option>
+            <option value="3" selected>Son 3 ay</option>
+            <option value="6">Son 6 ay</option>
+            <option value="12">Son 12 ay</option>
+          </select>
+          <select id="tuketimKac" aria-label="Kritik seviye kaç aylık" class="h-9 px-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold focus:outline-none">
+            <option value="1" selected>Öneri: 1 aylık stok</option>
+            <option value="2">Öneri: 2 aylık stok</option>
+            <option value="3">Öneri: 3 aylık stok</option>
+          </select>
+        </div>
+        <input id="tuketimSearch" type="search" placeholder="Tasnif no ya da malzeme ara..."
+          class="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+      </div>
+      <div id="tuketimBody" class="flex-1 overflow-y-auto p-3 space-y-2 text-xs"></div>
+      <div id="tuketimAltBar" class="hidden px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        <label class="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+          <input id="tuketimHepsi" type="checkbox" class="w-5 h-5 rounded border-slate-300" /><span>Tümünü seç</span>
+        </label>
+        <button id="btnTuketimUygula" type="button" class="h-10 px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-extrabold transition disabled:opacity-40">Kritik seviye yap (0)</button>
+      </div>
     </div>
   </div>
 
@@ -1214,6 +1261,10 @@
               <span>Bu Depoya Excel / CSV Yükle</span>
               <input id="excelFileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
             </label>
+            <button id="btnExcelGeri" type="button"
+              class="h-10 px-4 rounded-xl border border-amber-500 text-amber-700 dark:text-amber-300 text-xs font-bold transition">
+              ↩ Excel Yüklemesini Geri Al
+            </button>
             <button id="btnClearAllTrigger" type="button"
               class="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition">
               Bu Depoyu Temizle (Şifreli)
@@ -1323,12 +1374,31 @@
   </div>
 
   <!-- ===================== ÖZEL ONAY MODALI ===================== -->
+  <!-- ===================== EXCEL YÜKLEMESİNİ GERİ AL ===================== -->
+  <div id="excelGeriModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full sm:max-w-lg max-h-[85vh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Excel Yüklemeleri</h2>
+          <p id="excelGeriAlt" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
+        </div>
+        <button id="btnCloseExcelGeri" type="button" aria-label="Kapat"
+          class="w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none flex items-center justify-center">×</button>
+      </div>
+      <div id="excelGeriBody" class="flex-1 overflow-y-auto p-3 space-y-2 text-xs"></div>
+    </div>
+  </div>
+
   <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
       <h3 id="confirmTitle" class="text-base font-extrabold text-slate-900 dark:text-white">Onay</h3>
       <p id="confirmMessage" class="text-xs leading-relaxed text-slate-600 dark:text-slate-300"></p>
 
       <div id="confirmMachineWrap" class="hidden rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 p-3 space-y-1.5">
+        <div id="confirmAdetWrap" class="hidden space-y-1 pb-1">
+          <span class="block text-xs font-bold text-indigo-900 dark:text-indigo-200">Kaç tane?</span>
+          <div id="confirmAdet0"></div>
+        </div>
         <label id="confirmMachineLabel" for="confirmMachineInput" class="block text-xs font-bold text-indigo-900 dark:text-indigo-200">
           Makine No <span class="font-normal opacity-80">(isteğe bağlı)</span>
         </label>
@@ -1336,6 +1406,9 @@
           class="w-full h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-sm font-semibold text-slate-900 dark:text-white placeholder:font-normal placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
         <p id="confirmMachineHint" class="text-[11px] leading-snug text-indigo-800/90 dark:text-indigo-300/90"></p>
         <p id="confirmMachineError" class="hidden text-xs font-extrabold text-rose-600 dark:text-rose-400">Nereye verildiğini yazın.</p>
+        <div id="confirmEkSatirlar" class="space-y-2"></div>
+        <button id="btnConfirmEkle" type="button" class="hidden w-full h-10 rounded-xl border-2 border-dashed border-indigo-400 dark:border-indigo-600 text-xs font-extrabold text-indigo-800 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition">+ Başka makineye de ver</button>
+        <p id="confirmToplam" class="hidden text-sm font-extrabold text-indigo-950 dark:text-white tabular-nums"></p>
         <div id="confirmCorrectionWrap" class="hidden pt-1">
           <label class="flex items-center gap-2.5 cursor-pointer select-none">
             <input id="confirmCorrectionCheck" type="checkbox" class="w-5 h-5 rounded border-indigo-300 dark:border-indigo-700 text-indigo-600 shrink-0" />
@@ -1527,6 +1600,7 @@
       takip_temizle: { label: "Takip Temizlendi", cls: "bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300" },
       silme: { label: "Silme", cls: "bg-rose-600 text-white" },
       geri_getirme: { label: "Geri Getirme", cls: "bg-emerald-600 text-white" },
+      excel_geri_al: { label: "Excel Yüklemesi Geri Alındı", cls: "bg-amber-600 text-white" },
       toplu_min: { label: "Toplu Kritik Stok", cls: "bg-orange-100 text-orange-900 dark:bg-orange-950/70 dark:text-orange-300" },
       geri_al: { label: "Geri Al", cls: "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200" },
     };
@@ -1705,10 +1779,12 @@ let zoomIndex = 0;
         "btnRefresh", "btnTheme", "btnOpenSettings", "roleBadge", "headerUser", "btnLogout",
         "depotTabsBar", "btnOpenDepotMenu", "offlineBanner", "offlineBannerText", "btnRetryOnline",
         "kpiTotal", "kpiEqual", "kpiSurplus", "kpiDeficit",
-        "btnOpenDashboard", "btnOpenTakipSummary", "takipSummaryIcon", "takipSummaryBtnText",
+        "btnOpenDashboard", "btnOpenTakipSummary",
+        "btnOpenTuketim", "tuketimModal", "tuketimAlt", "btnTuketimExcel", "btnCloseTuketim", "tuketimDonem", "tuketimKac", "tuketimSearch", "tuketimBody", "tuketimAltBar", "tuketimHepsi", "btnTuketimUygula",
+        "btnExcelGeri", "excelGeriModal", "excelGeriAlt", "btnCloseExcelGeri", "excelGeriBody", "takipSummaryIcon", "takipSummaryBtnText",
         "btnOpenHistory", "btnOpenPrintReport",
         "btnOpenDefter", "defterModal", "defterTitle", "defterAlt", "btnCloseDefter", "btnDefterBekleyen", "btnDefterDusulen", "defterSearch", "defterBody", "btnDefterPaylas",
-        "confirmMachineError", "confirmCorrectionWrap", "confirmCorrectionCheck", "countProgressWrap", "countProgressLabel", "countProgressBar",
+        "confirmMachineError", "confirmAdetWrap", "confirmAdet0", "confirmEkSatirlar", "btnConfirmEkle", "confirmToplam", "confirmCorrectionWrap", "confirmCorrectionCheck", "countProgressWrap", "countProgressLabel", "countProgressBar",
         "searchInput", "btnClearSearch", "btnVoiceSearch", "regionFilter", "tasnifFilter", "sortSelect",
         "btnViewCards", "btnViewTable", "statusFilterBar", "btnMachineFilter", "btnCriticalFilter",
         "btnUncountedFilter", "btnCountedFilter", "btnZeroFilter", "resultInfo",
@@ -2129,6 +2205,98 @@ function getCachedPhoto(item) {
     }
 
     let confirmZorunlu = false;
+    let confirmAdet = null;   // adet ve birden çok yere verme: { satirlar: [{ q, ozel }], enFazla, mesaj }
+
+    function adetSecici(i) {
+      const r = confirmAdet.satirlar[i];
+      const dugme = (etiket, q, secili) => `<button type="button" data-q="${q}" data-i="${i}" aria-pressed="${secili}" class="h-10 rounded-lg text-sm font-extrabold border transition ${secili ? "bg-indigo-600 border-indigo-600 text-white" : "bg-white dark:bg-slate-900 border-indigo-300 dark:border-indigo-700 text-slate-900 dark:text-white"}">${etiket}</button>`;
+      return `<div class="grid grid-cols-6 gap-1">${[1, 2, 3, 4, 5].map((n) => dugme(n, n, !r.ozel && r.q === n)).join("")}${dugme("5+", "ozel", r.ozel)}</div>`
+        + (r.ozel ? `<input type="number" inputmode="decimal" step="any" min="0.001" data-ozel="${i}" value="${r.q > 0 ? r.q : ""}" placeholder="Kaç tane? (ör. 6)" aria-label="Adet" class="mt-1 w-full h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-sm font-extrabold text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none" />` : "");
+    }
+
+    const adetDuzeltme = () => !els.confirmCorrectionWrap.classList.contains("hidden") && els.confirmCorrectionCheck.checked;
+
+    // Toplamı ve üstteki açıklamayı tazeler (kutuları yeniden çizmez; yazarken odak kaybolmasın)
+    function adetToplam() {
+      if (!confirmAdet) return;
+      const duz = adetDuzeltme();
+      const satirlar = duz ? confirmAdet.satirlar.slice(0, 1) : confirmAdet.satirlar;
+      const toplam = cleanNum(satirlar.reduce((t, r) => t + Math.max(0, cleanNum(r.q)), 0));
+      els.confirmMessage.textContent = confirmAdet.mesaj(Math.min(toplam, confirmAdet.enFazla));
+      const fazla = toplam > confirmAdet.enFazla + 1e-9;
+      els.confirmToplam.classList.toggle("hidden", !(satirlar.length > 1 || fazla));
+      els.confirmToplam.textContent = fazla ? `Toplam ${formatNum(toplam)}: rafta yalnız ${formatNum(confirmAdet.enFazla)} var.` : `Toplam: ${formatNum(toplam)}`;
+      els.confirmToplam.classList.toggle("text-rose-600", fazla);
+    }
+
+    // Ek satırlarda yazılanları saklayıp yeniden çizer
+    function adetCiz() {
+      if (!confirmAdet) return;
+      const duz = adetDuzeltme();
+      els.confirmAdet0.innerHTML = adetSecici(0);
+      const kod = activeDepotCode;
+      els.confirmEkSatirlar.innerHTML = duz ? "" : confirmAdet.satirlar.slice(1).map((r, k) => {
+        const i = k + 1;
+        return `<div class="space-y-1 pt-2 border-t border-indigo-200 dark:border-indigo-800">
+            <div class="flex items-center justify-between gap-1.5">
+              <span class="text-xs font-bold text-indigo-900 dark:text-indigo-200">${i + 1}. ${kod === "vagon" ? "vagon" : kod === "sat4" ? "bölüm" : "makine"}: kaç tane?</span>
+              <button type="button" data-satir-sil="${i}" aria-label="Bu satırı kaldır" class="shrink-0 w-9 h-8 -my-1 rounded-xl text-slate-500 hover:text-rose-600 text-xl leading-none">×</button>
+            </div>
+            ${adetSecici(i)}
+            <input type="text" autocomplete="off" data-yer="${i}" value="${escapeHtml(r.yer || "")}" placeholder="${escapeHtml(getActiveDepot().takipPlaceholder)}" aria-label="${i + 1}. yer" class="w-full h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-sm font-semibold text-slate-900 dark:text-white placeholder:font-normal focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>`;
+      }).join("");
+      els.btnConfirmEkle.textContent = `+ Başka ${kod === "vagon" ? "vagona" : kod === "sat4" ? "bölüme" : "makineye"} de ver`;
+      els.btnConfirmEkle.classList.toggle("hidden", duz);
+      adetToplam();
+    }
+
+    function adetKur(opts) {
+      confirmAdet = null;
+      els.confirmAdetWrap.classList.add("hidden");
+      els.confirmEkSatirlar.innerHTML = "";
+      els.btnConfirmEkle.classList.add("hidden");
+      els.confirmToplam.classList.add("hidden");
+      if (!opts) return;
+      const ilk = cleanNum(opts.ilk);
+      confirmAdet = { enFazla: cleanNum(opts.enFazla), mesaj: opts.mesaj, satirlar: [{ q: ilk, ozel: !(Number.isInteger(ilk) && ilk >= 1 && ilk <= 5) }] };
+      els.confirmAdetWrap.classList.remove("hidden");
+      adetCiz();
+    }
+
+    function initAdetOlaylari() {
+      els.confirmMachineWrap.addEventListener("click", (e) => {
+        if (!confirmAdet) return;
+        const q = e.target.closest("[data-q]"), sil = e.target.closest("[data-satir-sil]");
+        if (q) {
+          const i = Number(q.dataset.i), r = confirmAdet.satirlar[i];
+          if (q.dataset.q === "ozel") { if (!r.ozel) { r.ozel = true; r.q = 0; } }
+          else { r.ozel = false; r.q = Number(q.dataset.q); }
+          els.confirmMachineError.classList.add("hidden");
+          adetCiz();
+          if (r.ozel) els.confirmMachineWrap.querySelector(`[data-ozel="${i}"]`)?.focus();
+        } else if (sil) {
+          confirmAdet.satirlar.splice(Number(sil.dataset.satirSil), 1);
+          els.confirmMachineError.classList.add("hidden");
+          adetCiz();
+        }
+      });
+      els.btnConfirmEkle.addEventListener("click", () => {
+        if (!confirmAdet) return;
+        confirmAdet.satirlar.push({ q: 1, ozel: false, yer: "" });
+        adetCiz();
+        els.confirmEkSatirlar.querySelector(`[data-yer="${confirmAdet.satirlar.length - 1}"]`)?.focus();
+      });
+      els.confirmMachineWrap.addEventListener("input", (e) => {
+        if (!confirmAdet) return;
+        const t = e.target;
+        if (t.dataset.yer) { confirmAdet.satirlar[Number(t.dataset.yer)].yer = t.value; els.confirmMachineError.classList.add("hidden"); }
+        if (t.dataset.ozel) { confirmAdet.satirlar[Number(t.dataset.ozel)].q = Math.max(0, cleanNum(t.value)); els.confirmMachineError.classList.add("hidden"); adetToplam(); }
+      });
+      els.confirmMachineWrap.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && (e.target.dataset.yer || e.target.dataset.ozel)) { e.preventDefault(); closeConfirm(true); }
+      });
+    }
     function openConfirm(title, message, okLabel = "Onayla", cancelLabel = "Vazgeç", tone = "danger", opts = null) {
       return new Promise((resolve) => {
         const dep = getActiveDepot();
@@ -2164,9 +2332,10 @@ function getCachedPhoto(item) {
           els.confirmMachineInput.disabled = false;
           els.confirmMachineInput.placeholder = dep.takipPlaceholder;
           els.confirmMachineInput.value = String(opts.initialMachine || "");
+          adetKur(opts.adet);
           const existingTxt = String(opts.existingMachine || "").trim();
           const decQty = cleanNum(opts.decreaseQty || 0);
-          const previewPart = decQty > 0 ? `Yazarsanız "(${formatNum(decQty)})" adediyle kaydedilir.` : "";
+          const previewPart = decQty > 0 && !opts.adet ? `Yazarsanız "(${formatNum(decQty)})" adediyle kaydedilir.` : "";
           els.confirmMachineHint.textContent = confirmZorunlu
             ? `${dep.takipEtiketi} ya da birim yazın (ör. 24255, Zile, TCDD).${existingTxt ? ` Mevcut not: ${existingTxt}` : ""}`
             : existingTxt
@@ -2174,6 +2343,7 @@ function getCachedPhoto(item) {
               : `Boş bırakırsanız ${dep.takipNotuEtiketi} eklenmez. ${previewPart}`;
           setTimeout(() => els.confirmMachineInput.focus(), 60);
         } else if (confirmAskClearMachine) {
+          adetKur(null);
           els.confirmMachineWrap.classList.add("hidden");
           els.confirmMachineInput.value = "";
           els.confirmMachineHint.textContent = "";
@@ -2196,6 +2366,7 @@ function getCachedPhoto(item) {
           syncHint();
           setTimeout(() => els.btnConfirmOk.focus(), 60);
         } else {
+          adetKur(null);
           els.confirmMachineWrap.classList.add("hidden");
           els.confirmClearMachineWrap.classList.add("hidden");
           els.confirmMachineInput.value = "";
@@ -2214,11 +2385,28 @@ function getCachedPhoto(item) {
       const askClearMachine = confirmAskClearMachine;
       const duzeltme = askMachine && !els.confirmCorrectionWrap.classList.contains("hidden") && els.confirmCorrectionCheck.checked;
       const typedMachine = askMachine && !duzeltme ? els.confirmMachineInput.value.trim() : "";
-      if (ok && askMachine && confirmZorunlu && !duzeltme && !typedMachine) {
+      let parcalar = [];
+      if (ok && askMachine && confirmAdet) {
+        const hata = (metin, kutu) => { els.confirmMachineError.textContent = metin; els.confirmMachineError.classList.remove("hidden"); kutu?.focus(); };
+        const satirlar = duzeltme ? confirmAdet.satirlar.slice(0, 1) : confirmAdet.satirlar;
+        for (let i = 0; i < satirlar.length; i++) {
+          const yer = duzeltme ? "" : (i === 0 ? typedMachine : String(satirlar[i].yer || "").trim());
+          const adet = cleanNum(satirlar[i].q);
+          const kutu = i === 0 ? els.confirmMachineInput : els.confirmEkSatirlar.querySelector(`[data-yer="${i}"]`);
+          if (!(adet > 0)) return hata("Kaç tane olduğunu seçin ya da yazın.", els.confirmMachineWrap.querySelector(`[data-ozel="${i}"]`));
+          if (confirmZorunlu && !duzeltme && !yer) return hata("Nereye verildiğini yazın.", kutu);
+          parcalar.push({ nereye: yer, adet });
+        }
+        const toplam = cleanNum(parcalar.reduce((t, p) => t + p.adet, 0));
+        if (toplam > confirmAdet.enFazla + 1e-9) return hata(`Rafta yalnız ${formatNum(confirmAdet.enFazla)} var, ${formatNum(toplam)} düşülemez.`);
+      } else if (ok && askMachine && confirmZorunlu && !duzeltme && !typedMachine) {
+        els.confirmMachineError.textContent = "Nereye verildiğini yazın.";
         els.confirmMachineError.classList.remove("hidden");
         els.confirmMachineInput.focus();
         return;
       }
+      const adetli = Boolean(confirmAdet);
+      confirmAdet = null;
       confirmZorunlu = false;
       const clearMachine = askClearMachine ? Boolean(els.confirmClearMachineCheck.checked) : false;
       confirmAskMachine = false;
@@ -2230,7 +2418,8 @@ function getCachedPhoto(item) {
       if (confirmResolver) {
         const fn = confirmResolver;
         confirmResolver = null;
-        if (askMachine) fn({ ok, machineNo: ok ? typedMachine : "", duzeltme: ok && duzeltme });
+        if (askMachine) fn({ ok, machineNo: ok ? typedMachine : "", duzeltme: ok && duzeltme,
+          ...(ok && adetli ? { adet: cleanNum(parcalar.reduce((t, p) => t + p.adet, 0)), parcalar: duzeltme ? [] : parcalar } : {}) });
         else if (askClearMachine) fn({ ok, clearMachine: ok ? clearMachine : false });
         else fn(ok);
       }
@@ -2568,7 +2757,7 @@ function getCachedPhoto(item) {
         if (op.type === "fiziki_delta") {
           target.fiziki_sayisi = Math.max(0, cleanNum(cleanNum(target.fiziki_sayisi) + cleanNum(op.delta)));
           if (op.machineMode === "merge" && op.machineInput) {
-            target.makine_no = mergeMachineNo(target.makine_no, op.machineInput, op.machineQty || Math.abs(op.delta));
+            target.makine_no = op.parcalar?.length ? parcaNotu(target.makine_no, op.parcalar) : mergeMachineNo(target.makine_no, op.machineInput, op.machineQty || Math.abs(op.delta));
           } else if (op.machineMode === "clear") {
             target.makine_no = "";
           }
@@ -2652,7 +2841,9 @@ function getCachedPhoto(item) {
               const cur = rows[0];
 // Bu işlem sunucuya daha önce yazılmışsa tekrar uygulama
 if (op.type === "fiziki_delta" && cur.son_sayim_tarihi && Date.parse(cur.son_sayim_tarihi) === Date.parse(op.createdAt)) {
-await logMovement({ ...kuyrukCikisi(op), depo_kodu: op.depo_kodu, malzeme_id: op.id, tasnif_no: op.tasnif_no, sistem_adi: op.sistem_adi, islem_turu: cleanNum(op.delta) < 0 ? "inline_eksi" : "inline_arti", eski_sistem: cleanNum(cur.sistem_sayisi), eski_fiziki: cleanNum(cur.fiziki_sayisi - cleanNum(op.delta)), yeni_fiziki: cleanNum(cur.fiziki_sayisi), fark_fiziki: cleanNum(op.delta), not_aciklama: "Gecikmeli bağlantıda kaydedildi" });
+if (op.parcalar?.length) await cikisKayitlari({ depo_kodu: op.depo_kodu, malzeme_id: op.id, tasnif_no: op.tasnif_no, sistem_adi: op.sistem_adi, not_aciklama: "Çevrimdışı kuyruktan eşitlendi", created_at: op.createdAt }, op.parcalar,
+  { tur: "inline_eksi", eskiF: cleanNum(cleanNum(cur.fiziki_sayisi) - cleanNum(op.delta)), sonF: cleanNum(cur.fiziki_sayisi), eskiS: cleanNum(cur.sistem_sayisi), sonS: cleanNum(cur.sistem_sayisi), not: "" });
+else await logMovement({ ...kuyrukCikisi(op), depo_kodu: op.depo_kodu, malzeme_id: op.id, tasnif_no: op.tasnif_no, sistem_adi: op.sistem_adi, islem_turu: cleanNum(op.delta) < 0 ? "inline_eksi" : "inline_arti", eski_sistem: cleanNum(cur.sistem_sayisi), eski_fiziki: cleanNum(cur.fiziki_sayisi - cleanNum(op.delta)), yeni_fiziki: cleanNum(cur.fiziki_sayisi), fark_fiziki: cleanNum(op.delta), not_aciklama: "Gecikmeli bağlantıda kaydedildi" });
 applied = true;
 break;
 }
@@ -2668,14 +2859,16 @@ break;
                   patch.fiziki_sayisi = nextF;
                   let nextMachine = cur.makine_no || "";
                   if (op.machineMode === "merge" && op.machineInput && detectedColumns.has("makine_no")) {
-                    nextMachine = mergeMachineNo(cur.makine_no, op.machineInput, op.machineQty || Math.abs(op.delta));
+                    nextMachine = op.parcalar?.length ? parcaNotu(cur.makine_no, op.parcalar) : mergeMachineNo(cur.makine_no, op.machineInput, op.machineQty || Math.abs(op.delta));
                     patch.makine_no = nextMachine;
                   } else if (op.machineMode === "clear" && detectedColumns.has("makine_no")) {
                     nextMachine = "";
                     patch.makine_no = "";
                   }
                   await patchMaterialForDepot(op.depo_kodu, op.id, patch, { fiziki_sayisi: cur.fiziki_sayisi });
-                  await logMovement({
+                  if (op.parcalar?.length) await cikisKayitlari({ depo_kodu: op.depo_kodu, malzeme_id: op.id, tasnif_no: op.tasnif_no, sistem_adi: op.sistem_adi, not_aciklama: "Çevrimdışı kuyruktan eşitlendi", created_at: op.createdAt }, op.parcalar,
+                    { tur: "inline_eksi", eskiF: oldF, sonF: nextF, eskiS: cleanNum(cur.sistem_sayisi), sonS: cleanNum(cur.sistem_sayisi), not: cur.makine_no || "" });
+                  else await logMovement({
                     depo_kodu: op.depo_kodu,
                     malzeme_id: op.id,
                     tasnif_no: op.tasnif_no,
@@ -2988,6 +3181,29 @@ break;
       } catch {}
     }
 
+    // Birden çok yere verilince her biri geçmişte ve defterde ayrı satır olur; sayılar adım adım ilerler.
+    // Kayıtlar sıraya girer: "Geri Al" asıl kayıtlardan önce yazılmasın.
+    let cikisZinciri = Promise.resolve();
+    function cikisKayitlari(temel, parcalar, { tur, eskiF, sonF, eskiS, sonS, not = "", geri = false }) {
+      cikisZinciri = cikisZinciri.then(async () => {
+        const sira = geri ? [...parcalar].reverse() : parcalar;
+        const sistemDegisir = Math.abs(cleanNum(sonS - eskiS)) > 1e-9, yon = geri ? 1 : -1;
+        let f = eskiF, sis = eskiS, notu = not;
+        for (let i = 0; i < sira.length; i++) {
+          const p = sira[i], son = i === sira.length - 1;
+          const f2 = son ? sonF : Math.max(0, cleanNum(f + yon * p.adet));
+          const s2 = son ? sonS : sistemDegisir ? Math.max(0, cleanNum(sis + yon * p.adet)) : sis;
+          if (!geri && p.nereye) notu = mergeMachineNo(notu, p.nereye, p.adet);
+          await logMovement({ ...temel, islem_turu: tur, eski_sistem: sis, yeni_sistem: s2, eski_fiziki: f, yeni_fiziki: f2,
+            fark_fiziki: cleanNum(f2 - f), takip_no: notu, ...(geri ? {} : { nereye: p.nereye, cikis_miktari: p.adet }) });
+          f = f2; sis = s2;
+        }
+      }).catch(() => {});
+      return cikisZinciri;
+    }
+
+    const parcaNotu = (mevcut, parcalar) => parcalar.reduce((n, p) => (p.nereye ? mergeMachineNo(n, p.nereye, p.adet) : n), mevcut || "");
+
     async function logMovement(entry) {
       if (!hasMovementsTable || !authSession || !navigator.onLine) return;
       try {
@@ -3006,7 +3222,9 @@ break;
           not_aciklama: String(entry.not_aciklama || ""),
           yapan_email: String(authSession?.user?.email || ""),
         };
-        const cikis = cleanNum(entry.cikis_miktari) > 0 && (entry.depo_kodu || activeDepotCode) === "loko";
+        // her depoda kaydedilir (tüketim raporu buradan sayar); çıkış defterine veritabanı yalnız Loko'yu yazar
+        const cikis = cleanNum(entry.cikis_miktari) > 0;
+        const deftereGider = cikis && (entry.depo_kodu || activeDepotCode) === "loko";
         if (cikis) { payload.nereye = String(entry.nereye || ""); payload.cikis_miktari = cleanNum(entry.cikis_miktari); }
         if (entry.created_at) payload.created_at = entry.created_at;
         const gonder = () => fetch(`${supabaseUrl}/rest/v1/${MOVEMENTS_TABLE}`, {
@@ -3021,7 +3239,7 @@ break;
           resp = await gonder();
         }
         if (resp.status === 404) hasMovementsTable = false;
-        if (cikis && !resp.ok) showToast("Uyarı: sayı kaydedildi ama çıkış deftere yazılamadı.", true);
+        if (deftereGider && !resp.ok) showToast("Uyarı: sayı kaydedildi ama çıkış deftere yazılamadı.", true);
       } catch {
         if (cleanNum(entry.cikis_miktari) > 0 && (entry.depo_kodu || activeDepotCode) === "loko") showToast("Uyarı: sayı kaydedildi ama çıkış deftere yazılamadı.", true);
       }
@@ -5180,6 +5398,7 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
           machineMode: machineMeta?.mode || "none",
           machineInput: machineMeta?.input || "",
           machineQty: machineMeta?.qty || Math.abs(delta),
+          parcalar: machineMeta?.parcalar || null,
         });
         showToast(`Çevrimdışı kuyruğa alındı (${item.tasnif_no}: ${formatNum(prevVal)} → ${formatNum(parsed)}).`, false, {
           label: "Geri Al",
@@ -5225,19 +5444,26 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
         updateSettingsCounts();
         setConnectionStatus("live", "Canlı");
 
-        logMovement({
-          malzeme_id: item.id,
-          tasnif_no: item.tasnif_no,
-          sistem_adi: item.sistem_adi,
-          islem_turu: isUndo ? "geri_al" : (delta < 0 ? "inline_eksi" : "inline_arti"),
-          eski_sistem: cleanNum(item.sistem_sayisi),
-          yeni_sistem: cleanNum(item.sistem_sayisi),
-          eski_fiziki: prevVal,
-          yeni_fiziki: parsed,
-          fark_fiziki: delta,
-          takip_no: nextMachine !== null ? nextMachine : prevMachine,
-          ...(delta < 0 && machineMeta?.mode === "merge" && machineMeta.input ? { nereye: machineMeta.input, cikis_miktari: Math.abs(delta) } : {}),
-        });
+        const parcalar = isUndo ? restoreCount?.parcalar : machineMeta?.parcalar;
+        if (parcalar?.length) {
+          const sis = cleanNum(item.sistem_sayisi);
+          cikisKayitlari({ depo_kodu: activeDepotCode, malzeme_id: item.id, tasnif_no: item.tasnif_no, sistem_adi: item.sistem_adi }, parcalar,
+            { tur: isUndo ? "geri_al" : "inline_eksi", eskiF: prevVal, sonF: parsed, eskiS: sis, sonS: sis, not: isUndo ? (nextMachine ?? prevMachine) : prevMachine, geri: isUndo });
+        } else {
+          logMovement({
+            malzeme_id: item.id,
+            tasnif_no: item.tasnif_no,
+            sistem_adi: item.sistem_adi,
+            islem_turu: isUndo ? "geri_al" : (delta < 0 ? "inline_eksi" : "inline_arti"),
+            eski_sistem: cleanNum(item.sistem_sayisi),
+            yeni_sistem: cleanNum(item.sistem_sayisi),
+            eski_fiziki: prevVal,
+            yeni_fiziki: parsed,
+            fark_fiziki: delta,
+            takip_no: nextMachine !== null ? nextMachine : prevMachine,
+            ...(delta < 0 && machineMeta?.mode === "merge" && machineMeta.input ? { nereye: machineMeta.input, cikis_miktari: Math.abs(delta) } : {}),
+          });
+        }
 
         let machineSuffix = "";
         if (nextMachine !== null && nextMachine !== prevMachine) {
@@ -5250,7 +5476,7 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
         if (!isUndo) {
           showToast(msg, false, {
             label: "Geri Al",
-            onClick: () => applyInlineFizikiImmediate(idStr, prevVal, prevMachine, null, true, before),
+            onClick: () => applyInlineFizikiImmediate(idStr, prevVal, prevMachine, null, true, { ...before, parcalar: machineMeta?.parcalar }),
           });
         } else {
           showToast(`Geri alındı: ${item.tasnif_no} (${formatNum(parsed)}).`);
@@ -5276,6 +5502,7 @@ createdAt: nowIso,
             machineMode: machineMeta?.mode || "none",
             machineInput: machineMeta?.input || "",
             machineQty: machineMeta?.qty || Math.abs(delta),
+            parcalar: machineMeta?.parcalar || null,
           });
           setConnectionStatus("offline", "Çevrimdışı");
           updateOfflineBanner();
@@ -5333,15 +5560,24 @@ if (toNum(newVal) < 0) showToast("Fiziki sayı 0'ın altına düşemez.");
         : "";
 
       if (diff < 0) {
+        const mesaj = (t) => {
+          const yeni = cleanNum(oldVal - t);
+          const sifir = Math.abs(cleanNum(item.sistem_sayisi)) < 1e-9 && Math.abs(yeni) < 1e-9
+            ? " (Tahditsiz ve Fiziki 0 olacağı için aktif listeden Biten 0/0 sekmesine taşınır.)" : "";
+          return `${item.tasnif_no || "-"} tasnifli malzeme${item.sistem_adi ? ` (${item.sistem_adi})` : ""} fiziki stoktan ${formatNum(t)} ${unitTxt} düşecek (${formatNum(oldVal)} → ${formatNum(yeni)}).${sifir}${defterFazlaNotu(item.sistem_sayisi, oldVal, t)} Emin misiniz?`;
+        };
         const res = await openConfirm(
           "Stok Düşme Onayı",
-          `${item.tasnif_no || "-"} tasnifli malzeme${item.sistem_adi ? ` (${item.sistem_adi})` : ""} ${actionText} (${formatNum(oldVal)} → ${formatNum(parsed)}).${zeroWarn}${defterFazlaNotu(item.sistem_sayisi, oldVal, Math.abs(diff))} Emin misiniz?`,
+          mesaj(Math.abs(diff)),
           "Evet", "Hayır", "warning",
-          { askMachine: true, zorunlu: true, duzeltmeSecenegi: true, existingMachine: String(item.makine_no || "").trim(), decreaseQty: Math.abs(diff) }
+          { askMachine: true, zorunlu: true, duzeltmeSecenegi: true, existingMachine: String(item.makine_no || "").trim(), decreaseQty: Math.abs(diff),
+            adet: { ilk: Math.abs(diff), enFazla: oldVal, mesaj } }
         );
         if (!res.ok) { if (inputEl) inputEl.value = oldVal; return; }
-        const nextMachine = res.machineNo ? mergeMachineNo(item.makine_no, res.machineNo, Math.abs(diff)) : null;
-        if (!stale()) await applyInlineFizikiImmediate(idStr, parsed, nextMachine, res.machineNo ? { mode: "merge", input: res.machineNo, qty: Math.abs(diff) } : null);
+        const parcalar = res.parcalar || [];
+        const yerliVar = parcalar.some((p) => p.nereye);
+        if (!stale()) await applyInlineFizikiImmediate(idStr, cleanNum(oldVal - res.adet), yerliVar ? parcaNotu(item.makine_no, parcalar) : null,
+          parcalar.length ? { mode: yerliVar ? "merge" : "none", input: parcalar.map((p) => (p.nereye ? `${p.nereye} (${formatNum(p.adet)})` : "")).filter(Boolean).join(", "), parcalar } : null);
         return;
       }
 
@@ -5674,7 +5910,7 @@ function stepPhotoZoom(delta) {
       const unitVal = els.fUnit.value.trim().toUpperCase();
       let makineVal = els.fMakineNo.value.trim();
       let clearedMachineByConfirm = false;
-      let prevSys = null, prevFiz = null, rawGuard = null;
+      let prevSys = null, prevFiz = null, rawGuard = null, prevMakine = "";
       let wasQuickIssue = false;
       let modalCikis = null;
 
@@ -5684,6 +5920,7 @@ function stepPhotoZoom(delta) {
           rawGuard = modalGuard;
           prevSys = cleanNum(existing.sistem_sayisi);
           prevFiz = cleanNum(existing.fiziki_sayisi);
+          prevMakine = String(existing.makine_no || "");
           const sChanged = Math.abs(sysQty - prevSys) >= 1e-9;
           const fChanged = Math.abs(fizQty - prevFiz) >= 1e-9;
           wasQuickIssue = Boolean(confirmedModalQty && confirmedModalQty.id === id && Math.abs(confirmedModalQty.s - sysQty) < 1e-9 && Math.abs(confirmedModalQty.f - fizQty) < 1e-9);
@@ -5811,22 +6048,25 @@ function stepPhotoZoom(delta) {
         saveDepotCache(activeDepotCode, serverItems);
         allItems = applyQueueOverlay(serverItems, activeDepotCode);
 
-        logMovement({
-          malzeme_id: saved.id,
-          tasnif_no: tasnif,
-          sistem_adi: name,
-          islem_turu: !id ? "yeni_kayit" : (wasQuickIssue ? "hizli_cikis" : "duzenleme"),
-          eski_sistem: prevSys,
-          yeni_sistem: sysQty,
-          eski_fiziki: prevFiz,
-          yeni_fiziki: fizQty,
-          fark_fiziki: prevFiz !== null ? cleanNum(fizQty - prevFiz) : fizQty,
-          takip_no: makineVal,
-          not_aciklama: els.fNote.value.trim(),
-          ...(wasQuickIssue && confirmedModalQty?.cikis
-            ? { nereye: tekEtiket(confirmedModalQty.nereye), cikis_miktari: confirmedModalQty.cikis }
-            : modalCikis ? { nereye: modalCikis.nereye, cikis_miktari: modalCikis.miktar } : {}),
-        });
+        if (id && wasQuickIssue && confirmedModalQty?.parcalar?.length) {
+          cikisKayitlari({ depo_kodu: activeDepotCode, malzeme_id: saved.id, tasnif_no: tasnif, sistem_adi: name, not_aciklama: els.fNote.value.trim() }, confirmedModalQty.parcalar,
+            { tur: "hizli_cikis", eskiF: prevFiz, sonF: fizQty, eskiS: prevSys, sonS: sysQty, not: prevMakine });
+        } else {
+          logMovement({
+            malzeme_id: saved.id,
+            tasnif_no: tasnif,
+            sistem_adi: name,
+            islem_turu: !id ? "yeni_kayit" : (wasQuickIssue ? "hizli_cikis" : "duzenleme"),
+            eski_sistem: prevSys,
+            yeni_sistem: sysQty,
+            eski_fiziki: prevFiz,
+            yeni_fiziki: fizQty,
+            fark_fiziki: prevFiz !== null ? cleanNum(fizQty - prevFiz) : fizQty,
+            takip_no: makineVal,
+            not_aciklama: els.fNote.value.trim(),
+            ...(modalCikis ? { nereye: modalCikis.nereye, cikis_miktari: modalCikis.miktar } : {}),
+          });
+        }
 
         updateRegionsDropdown();
         updateSettingsCounts();
@@ -7740,7 +7980,340 @@ function planExcelImport(rows, items, dep, regionList) {
   return { updates, inserts, unchanged, several, raw, message, missing, partial, covered, counted, groups };
 }
 
-async function handleExcelImportFile(file) {
+async function excelRpc(ad, govde) {
+      await ensureValidSession();
+      const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/rpc/${ad}`, { method: "POST", headers: buildHeaders(true, false), body: JSON.stringify(govde) }, 30000);
+      if (!resp.ok) {
+        const detay = await resp.text().catch(() => "");
+        if (/YETKI_YOK/.test(detay)) throw new Error("Bu depoda yönetici yetkiniz yok.");
+        if (/ZATEN_GERI_ALINDI/.test(detay)) throw new Error("Bu yükleme daha önce geri alınmış.");
+        throw new Error(`İşlem yapılamadı, hiçbir şey değişmedi (HTTP ${resp.status}).`);
+      }
+      return resp.json();
+    }
+
+    let excelGeriListe = [];
+
+    async function openExcelGeri() {
+      if (!isAdmin) return;
+      const depo = activeDepotCode;
+      els.excelGeriModal.classList.remove("hidden");
+      els.excelGeriAlt.textContent = `${getActiveDepot().ad} • siteden yapılan son 10 yükleme`;
+      els.excelGeriBody.innerHTML = `<div class="py-8 text-center text-slate-500">Yükleniyor...</div>`;
+      try {
+        await ensureValidSession();
+        const resp = await fetch(`${supabaseUrl}/rest/v1/excel_yuklemeleri?select=id,created_at,yapan_email,dosya_adi,guncellenen_sayisi,eklenen_sayisi,geri_alindi_zamani,geri_alan_email&depo_kodu=eq.${encodeURIComponent(depo)}&order=id.desc&limit=10`, { headers: buildHeaders(false) });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (depo !== activeDepotCode) return;
+        excelGeriListe = data;
+        renderExcelGeri();
+      } catch (err) {
+        els.excelGeriBody.innerHTML = `<div class="py-8 text-center text-rose-600">Liste alınamadı. İnternet bağlantısını kontrol edin. (${escapeHtml(err.message)})</div>`;
+      }
+    }
+
+    function renderExcelGeri() {
+      if (!excelGeriListe.length) {
+        els.excelGeriBody.innerHTML = `<div class="py-8 text-center text-slate-500">Henüz geri alınabilecek bir yükleme yok. Bundan sonra siteden yüklediğiniz Excel'ler burada görünür.</div>`;
+        return;
+      }
+      els.excelGeriBody.innerHTML = excelGeriListe.map((y) => `
+        <div class="flex items-center gap-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3">
+          <div class="min-w-0 flex-1">
+            <p class="font-extrabold text-slate-900 dark:text-white tabular-nums">${formatDateTimeTr(y.created_at)} <span class="font-semibold text-slate-500">· ${escapeHtml(shortUserLabel(y.yapan_email))}</span></p>
+            <p class="truncate text-slate-700 dark:text-slate-300">${escapeHtml(y.dosya_adi || "Excel")}</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">${Number(y.guncellenen_sayisi)} güncellendi · ${Number(y.eklenen_sayisi)} eklendi</p>
+          </div>
+          ${y.geri_alindi_zamani
+            ? `<span class="shrink-0 text-[11px] font-bold text-slate-400 text-right">Geri alındı<br>${formatDateTimeTr(y.geri_alindi_zamani)}</span>`
+            : `<button type="button" data-excel-geri="${Number(y.id)}" class="shrink-0 h-10 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold">Geri al</button>`}
+        </div>`).join("");
+    }
+
+    async function excelGeriAl(id) {
+      const y = excelGeriListe.find((x) => Number(x.id) === id);
+      if (!y || !isAdmin) return;
+      if (!navigator.onLine) { showToast("Geri almak için internet gerekli.", true); return; }
+      const ok = await openConfirm("Yüklemeyi Geri Al",
+        `${formatDateTimeTr(y.created_at)} tarihli yükleme geri alınsın mı? ${y.guncellenen_sayisi} malzeme eski haline döner, ${y.eklenen_sayisi} yeni kayıt kaldırılır (Silinenler'de durur). Yüklemeden sonra elle değiştirdiklerinize dokunulmaz.`,
+        "Geri Al", "Vazgeç", "danger");
+      if (!ok) return;
+      try {
+        showProgress("Geri alınıyor...", "", 50);
+        const s = await excelRpc("excel_geri_al", { p_id: id });
+        await loadMaterials(false, true);
+        hideProgress();
+        const kalan = s.atlanan || [];
+        showToast(`${s.geri} malzeme eski haline döndü, ${s.silinen} yeni kayıt kaldırıldı.${kalan.length ? ` Sonradan değiştiği için dokunulmayan ${kalan.length}: ${kalan.slice(0, 4).join(", ")}${kalan.length > 4 ? "…" : ""}` : ""}`);
+        await openExcelGeri();
+      } catch (err) {
+        hideProgress();
+        showToast(err.message || "Geri alınamadı.", true);
+        await openExcelGeri();
+      }
+    }
+
+    // ---------------- TÜKETİM RAPORU ----------------
+    // Sayılan: "nereye" ile verilen fiziki çıkışlar (sayım düzeltmeleri, Excel yüklemeleri sayılmaz)
+    // ve Loko'da eski kâğıt defterden aktarılan satırlar.
+    let tuketimKayit = [];
+    let tuketimSatir = [];
+    let tuketimIstek = 0;
+    const tuketimSecili = new Set();
+
+    function tuketimCikislar(hareketler, defter, depo) {
+      const liste = [];
+      for (const m of hareketler) {
+        const t = new Date(m.created_at).getTime();
+        if (m.islem_turu === "geri_al") {
+          const geri = cleanNum(m.fark_fiziki);
+          if (geri <= 0) continue;
+          for (let i = liste.length - 1; i >= 0; i--) {
+            const c = liste[i];
+            if (c.malzeme_id === m.malzeme_id && Math.abs(c.miktar - geri) < 1e-9 && c.kim === m.yapan_email && t - c.t < 86400000) { liste.splice(i, 1); break; }
+          }
+          continue;
+        }
+        let miktar = cleanNum(m.cikis_miktari);
+        // Sat4'te "nereye" isteğe bağlı: eksi düğmesi ve Hızlı Çıkış her zaman çıkıştır
+        if (!(miktar > 0) && depo === "sat4" && (m.islem_turu === "inline_eksi" || m.islem_turu === "hizli_cikis")) miktar = -cleanNum(m.fark_fiziki);
+        if (miktar > 0) liste.push({ malzeme_id: m.malzeme_id, tasnif: m.tasnif_no, ad: m.sistem_adi, miktar, t, kim: m.yapan_email });
+      }
+      for (const r of defter) liste.push({ malzeme_id: r.malzeme_id, tasnif: r.tasnif_no, ad: r.ad, miktar: cleanNum(r.miktar), t: new Date(`${r.tarih}T12:00:00`).getTime(), kim: "" });
+      return liste;
+    }
+
+    async function tuketimTumu(yol) {
+      const hepsi = [];
+      for (let off = 0; off < 50000; off += 1000) {
+        const resp = await fetch(`${supabaseUrl}/rest/v1/${yol}&limit=1000&offset=${off}`, { headers: buildHeaders(false) });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const parca = await resp.json();
+        hepsi.push(...parca);
+        if (parca.length < 1000) break;
+      }
+      return hepsi;
+    }
+
+    async function openTuketim() {
+      const no = ++tuketimIstek, depo = activeDepotCode;
+      tuketimKayit = [];
+      tuketimSatir = [];
+      tuketimSecili.clear();
+      els.tuketimModal.classList.remove("hidden");
+      els.tuketimAlt.textContent = getActiveDepot().ad;
+      els.tuketimAltBar.classList.add("hidden");
+      els.tuketimSearch.value = "";
+      els.tuketimBody.innerHTML = `<div class="py-10 text-center text-slate-500">Hesaplanıyor...</div>`;
+      try {
+        await ensureValidSession();
+        const simdi = new Date();
+        const bas = new Date(simdi.getFullYear(), simdi.getMonth() - 11, 1);
+        const enc = encodeURIComponent(depo);
+        let secim = "id,created_at,malzeme_id,tasnif_no,sistem_adi,islem_turu,fark_fiziki,yapan_email,cikis_miktari";
+        const yol = () => `${MOVEMENTS_TABLE}?select=${secim}&depo_kodu=eq.${enc}&created_at=gte.${bas.toISOString()}&islem_turu=in.(inline_eksi,hizli_cikis,duzenleme,geri_al)&order=created_at.asc,id.asc`;
+        const hareketler = await tuketimTumu(yol());
+        const gun = `${bas.getFullYear()}-${String(bas.getMonth() + 1).padStart(2, "0")}-01`;
+        const defter = depo === "loko" ? await tuketimTumu(`${DEFTER_TABLE}?select=id,tarih,malzeme_id,tasnif_no,ad,miktar&depo_kodu=eq.loko&kaynak=eq.defter&tarih=gte.${gun}&order=id.asc`) : [];
+        if (no !== tuketimIstek || depo !== activeDepotCode) return;
+        tuketimKayit = tuketimCikislar(hareketler, defter, depo);
+        renderTuketim();
+      } catch (err) {
+        if (no !== tuketimIstek) return;
+        els.tuketimBody.innerHTML = `<div class="py-10 text-center text-rose-600">Rapor alınamadı. İnternet bağlantısını kontrol edin. (${escapeHtml(err.message)})</div>`;
+      }
+    }
+
+    function tuketimAralik(donem, simdi = new Date()) {
+      const y = simdi.getFullYear(), a = simdi.getMonth();
+      if (donem === "bu") return [new Date(y, a, 1).getTime(), simdi.getTime()];
+      if (donem === "gecen") return [new Date(y, a - 1, 1).getTime(), new Date(y, a, 1).getTime() - 1];
+      return [new Date(y, a - (Number(donem) - 1), 1).getTime(), simdi.getTime()];
+    }
+
+    function tuketimAyAdi(anahtar) {
+      const [y, a] = anahtar.split("-").map(Number);
+      return new Date(y, a - 1, 1).toLocaleDateString("tr-TR", { month: "short", year: "2-digit" });
+    }
+
+    function tuketimHesapla() {
+      const [bas, son] = tuketimAralik(els.tuketimDonem.value);
+      const kac = Number(els.tuketimKac.value) || 1;
+      const ilk = tuketimKayit.reduce((m, c) => Math.min(m, c.t), Infinity);
+      // kayıt yeni başladıysa bir aydan kısa süre bir ay sayılır (öneri şişmesin)
+      const gunSayisi = Math.max(0, (son - Math.max(bas, ilk)) / 86400000);
+      const aySayisi = Math.max(1, gunSayisi / 30.44);
+      const byId = new Map(allItems.map((it) => [String(it.id), it]));
+      const grup = new Map();
+      for (const c of tuketimKayit) {
+        if (c.t < bas || c.t > son) continue;
+        const anahtar = c.malzeme_id != null ? String(c.malzeme_id) : `t:${c.tasnif}`;
+        let g = grup.get(anahtar);
+        if (!g) {
+          const it = byId.get(anahtar);
+          g = { anahtar, it, tasnif: it ? it.tasnif_no : c.tasnif, ad: it ? it.sistem_adi : c.ad, birim: it ? it.birim : "", toplam: 0, adet: 0, aylar: {} };
+          grup.set(anahtar, g);
+        }
+        const d = new Date(c.t), ay = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        g.toplam = cleanNum(g.toplam + c.miktar);
+        g.adet += 1;
+        g.aylar[ay] = cleanNum((g.aylar[ay] || 0) + c.miktar);
+      }
+      const satirlar = Array.from(grup.values());
+      for (const g of satirlar) {
+        g.ortalama = cleanNum(g.toplam / aySayisi);
+        g.oneri = Math.ceil((g.toplam / aySayisi) * kac - 1e-9);
+      }
+      satirlar.sort((a, b) => b.toplam - a.toplam || String(a.ad).localeCompare(String(b.ad), "tr"));
+      return { satirlar, gunSayisi, ilk, bas, son };
+    }
+
+    function tuketimUygulanabilir(g) {
+      return Boolean(isAdmin && detectedColumns.has("min_stok") && g.it && g.oneri > 0 && Math.abs(cleanNum(g.it.min_stok) - g.oneri) > 1e-9);
+    }
+
+    function tuketimGorunen() {
+      const q = normTr(els.tuketimSearch.value);
+      return q ? tuketimSatir.filter((g) => normTr(`${g.tasnif} ${g.ad}`).includes(q)) : tuketimSatir;
+    }
+
+    function renderTuketim() {
+      const h = tuketimHesapla();
+      tuketimSatir = h.satirlar;
+      for (const k of Array.from(tuketimSecili)) if (!tuketimSatir.some((g) => g.anahtar === k && tuketimUygulanabilir(g))) tuketimSecili.delete(k);
+      const ilkTxt = Number.isFinite(h.ilk) ? new Date(h.ilk).toLocaleDateString("tr-TR") : "";
+      els.tuketimAlt.textContent = `${getActiveDepot().ad}${ilkTxt ? ` • çıkış kayıtları ${ilkTxt} tarihinden beri` : ""}`;
+      const liste = tuketimGorunen();
+      if (!liste.length) {
+        els.tuketimBody.innerHTML = `<div class="py-10 text-center text-slate-500">${tuketimSatir.length ? "Aramaya uyan malzeme yok." : "Bu dönemde verilmiş malzeme kaydı yok."}</div>`;
+      } else {
+        const az = h.gunSayisi < 60
+          ? `<p class="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 px-3 py-2 text-[11px] text-amber-900 dark:text-amber-200">Kayıt süresi henüz kısa (${Math.max(1, Math.round(h.gunSayisi))} gün). Öneriler 2-3 ay sonra daha güvenilir olur.</p>`
+          : "";
+        els.tuketimBody.innerHTML = az + `<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">${tuketimSatir.length} çeşit malzeme • ${tuketimSatir.reduce((n, g) => n + g.adet, 0)} çıkış</p>` + liste.map((g) => {
+          const birim = escapeHtml(formatUnitWord(g.birim));
+          const aylar = Object.keys(g.aylar).sort();
+          const min = g.it ? cleanNum(g.it.min_stok) : 0;
+          const kutu = tuketimUygulanabilir(g)
+            ? `<input type="checkbox" data-tuketim="${escapeHtml(g.anahtar)}" aria-label="Seç" class="mt-0.5 w-5 h-5 shrink-0 rounded border-slate-300"${tuketimSecili.has(g.anahtar) ? " checked" : ""} />`
+            : isAdmin ? `<span class="w-5 shrink-0"></span>` : "";
+          return `
+            <label class="flex items-start gap-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-2.5">
+              ${kutu}
+              <span class="min-w-0 flex-1">
+                <span class="block font-bold text-slate-900 dark:text-white line-clamp-2">${escapeHtml(g.ad)}</span>
+                <span class="block font-mono text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(g.tasnif)}</span>
+                <span class="block mt-1 text-[11px] text-slate-700 dark:text-slate-300">${g.adet} çıkış • aylık ortalama <strong>${formatNum(g.ortalama)}</strong>${aylar.length > 1 ? ` • ${aylar.map((a) => `${tuketimAyAdi(a)}: ${formatNum(g.aylar[a])}`).join(", ")}` : ""}</span>
+                ${g.it ? `<span class="block text-[11px] text-slate-700 dark:text-slate-300">Rafta ${formatNum(cleanNum(g.it.fiziki_sayisi))} • Kritik: ${min > 0 ? formatNum(min) : "yok"} → <strong class="text-orange-700 dark:text-orange-400">Öneri: ${formatNum(g.oneri)}</strong></span>` : ""}
+              </span>
+              <span class="shrink-0 text-right"><span class="block text-base font-extrabold text-rose-700 dark:text-rose-400 tabular-nums">${formatNum(g.toplam)}</span><span class="block text-[10px] text-slate-500">${birim}</span></span>
+            </label>`;
+        }).join("");
+      }
+      els.tuketimAltBar.classList.toggle("hidden", !tuketimSatir.some(tuketimUygulanabilir));
+      tuketimDugme();
+    }
+
+    function tuketimDugme() {
+      els.btnTuketimUygula.textContent = `Kritik seviye yap (${tuketimSecili.size})`;
+      els.btnTuketimUygula.disabled = !tuketimSecili.size;
+      const uygun = tuketimGorunen().filter(tuketimUygulanabilir);
+      els.tuketimHepsi.checked = uygun.length > 0 && uygun.every((g) => tuketimSecili.has(g.anahtar));
+    }
+
+    async function tuketimUygula() {
+      if (!isAdmin) return;
+      if (!navigator.onLine) { showToast("Bu işlem için internet gerekli.", true); return; }
+      const depo = activeDepotCode;
+      const hedef = tuketimSatir.filter((g) => tuketimSecili.has(g.anahtar) && tuketimUygulanabilir(g));
+      if (!hedef.length) return;
+      const ok = await openConfirm("Kritik Seviye",
+        `${getActiveDepot().ad}: ${hedef.length} malzemenin kritik seviyesi öneriye göre değiştirilsin mi? ${hedef.slice(0, 5).map((g) => `${g.tasnif}: ${cleanNum(g.it.min_stok) > 0 ? formatNum(cleanNum(g.it.min_stok)) : "yok"} → ${formatNum(g.oneri)}`).join(", ")}${hedef.length > 5 ? ` ve ${hedef.length - 5} malzeme daha` : ""}`,
+        "Uygula", "Vazgeç", "warning");
+      if (!ok || depo !== activeDepotCode) return;
+      // "Toplu Kritik Stok" penceresinden geri alınabilsin
+      safeStorageSet("local", BULK_MIN_KEY + depo, JSON.stringify({ at: new Date().toISOString(), items: hedef.map((g) => [g.it.id, cleanNum(g.it.min_stok), g.oneri]) }));
+      const gruplar = new Map();
+      for (const g of hedef) {
+        if (!gruplar.has(g.oneri)) gruplar.set(g.oneri, []);
+        gruplar.get(g.oneri).push(g.it.id);
+      }
+      try {
+        const yazilan = await writeMinStock(depo, gruplar);
+        logMovement({ islem_turu: "toplu_min", not_aciklama: `Tüketim raporuna göre kritik seviye: ${yazilan} malzeme` });
+        await loadMaterials(false, true);
+        hideProgress();
+        tuketimSecili.clear();
+        renderTuketim();
+        showToast(`${yazilan} malzemenin kritik seviyesi güncellendi.`);
+      } catch (err) {
+        await loadMaterials(false, true);
+        hideProgress();
+        renderTuketim();
+        showToast(`${err.message || "İşlem yarıda kaldı."} "Toplu Kritik Stok" penceresinden geri alabilirsiniz.`, true);
+      }
+    }
+
+    async function tuketimExcel() {
+      const liste = tuketimGorunen();
+      if (!liste.length) { showToast("İndirilecek kayıt yok.", true); return; }
+      if (typeof window.ExcelJS === "undefined") { showToast("ExcelJS yüklenmedi.", true); return; }
+      const aylar = Array.from(new Set(liste.flatMap((g) => Object.keys(g.aylar)))).sort();
+      const wb = new window.ExcelJS.Workbook();
+      const ws = wb.addWorksheet("Tüketim");
+      ws.columns = [
+        { header: "Tasnif No", key: "tn", width: 18 },
+        { header: "Malzeme Adı", key: "ad", width: 44 },
+        { header: "Birim", key: "b", width: 8 },
+        ...aylar.map((a) => ({ header: tuketimAyAdi(a), key: a, width: 10 })),
+        { header: "Toplam", key: "top", width: 10 },
+        { header: "Aylık Ort.", key: "ort", width: 11 },
+        { header: "Rafta", key: "fiz", width: 9 },
+        { header: "Kritik", key: "min", width: 9 },
+        { header: "Önerilen", key: "on", width: 11 },
+      ];
+      for (const g of liste) {
+        ws.addRow({ tn: g.tasnif, ad: g.ad, b: g.birim, ...g.aylar, top: g.toplam, ort: g.ortalama,
+          fiz: g.it ? cleanNum(g.it.fiziki_sayisi) : "", min: g.it ? cleanNum(g.it.min_stok) : "", on: g.it ? g.oneri : "" });
+      }
+      ws.getRow(1).font = { bold: true };
+      ws.views = [{ state: "frozen", ySplit: 1 }];
+      const buf = await wb.xlsx.writeBuffer();
+      const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Tuketim_${activeDepotCode}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+
+    function initTuketimOlaylari() {
+      els.btnOpenTuketim.addEventListener("click", openTuketim);
+      els.btnCloseTuketim.addEventListener("click", () => els.tuketimModal.classList.add("hidden"));
+      els.tuketimModal.addEventListener("click", (e) => { if (e.target === els.tuketimModal) els.tuketimModal.classList.add("hidden"); });
+      els.tuketimDonem.addEventListener("change", renderTuketim);
+      els.tuketimKac.addEventListener("change", renderTuketim);
+      els.tuketimSearch.addEventListener("input", renderTuketim);
+      els.btnTuketimExcel.addEventListener("click", tuketimExcel);
+      els.btnTuketimUygula.addEventListener("click", tuketimUygula);
+      els.tuketimBody.addEventListener("change", (e) => {
+        const k = e.target.closest("[data-tuketim]");
+        if (!k) return;
+        if (k.checked) tuketimSecili.add(k.dataset.tuketim); else tuketimSecili.delete(k.dataset.tuketim);
+        tuketimDugme();
+      });
+      els.tuketimHepsi.addEventListener("change", () => {
+        for (const g of tuketimGorunen().filter(tuketimUygulanabilir)) {
+          if (els.tuketimHepsi.checked) tuketimSecili.add(g.anahtar); else tuketimSecili.delete(g.anahtar);
+        }
+        renderTuketim();
+      });
+    }
+
+    async function handleExcelImportFile(file) {
       if (!isAdmin || !file) return;
       const dep = getActiveDepot();
       if (depoColumnMissing && activeDepotCode !== "loko") {
@@ -7782,26 +8355,17 @@ async function handleExcelImportFile(file) {
         if (!ok) return;
 
         const total = updates.length + inserts.length;
-        let done = 0, failed = 0;
-        showProgress(`${dep.ad} verileri aktarılıyor...`, `0 / ${total}`, 5);
-        for (const u of updates) {
-          try {
-            await patchMaterial(u.id, u.patch);
-            // sıfırlanan sayı geçmişte görünsün (yanlışlık olursa eski sayı bulunur)
-            const z = u.zeroed;
-            if (z) await logMovement({ depo_kodu: dep.kod, malzeme_id: z.id, tasnif_no: z.tasnif_no, sistem_adi: z.sistem_adi, islem_turu: "excel_esitleme", eski_sistem: cleanNum(z.sistem_sayisi), yeni_sistem: 0, eski_fiziki: cleanNum(z.fiziki_sayisi), yeni_fiziki: cleanNum(z.fiziki_sayisi), fark_fiziki: 0, not_aciklama: "Sistem dosyasında yok: sistem sayısı 0 yapıldı" });
-          } catch { failed++; }
-          done++;
-          if (done % 10 === 0 || done === total) showProgress(`${dep.ad} verileri aktarılıyor...`, `${done} / ${total}`, (done / total) * 100);
-        }
-        for (const ins of inserts) {
-          try { await insertMaterial(ins); } catch { failed++; }
-          done++;
-          if (done % 10 === 0 || done === total) showProgress(`${dep.ad} verileri aktarılıyor...`, `${done} / ${total}`, (done / total) * 100);
-        }
-        hideProgress();
+        showProgress(`${dep.ad} verileri aktarılıyor...`, `${total} satır`, 40);
+        const sonuc = await excelRpc("excel_yukle", {
+          p_depo: dep.kod,
+          p_dosya: file.name || "",
+          p_guncelle: updates.map((u) => ({ id: u.id, patch: u.patch, sifirla: Boolean(u.zeroed) })),
+          p_ekle: inserts,
+        });
         await loadMaterials(false, true);
-        showToast(failed > 0 ? `Tamamlandı (${failed} hata).` : `${dep.ad}: ${total} satır aktarıldı.`, failed > 0);
+        hideProgress();
+        const atlanan = Number(sonuc?.atlanan) || 0;
+        showToast(`${dep.ad}: ${sonuc.guncellenen} güncellendi, ${sonuc.eklenen} eklendi.${atlanan ? ` ${atlanan} kayıt bulunamadı.` : ""}${sonuc.id ? " Yanlışsa Ayarlar'dan geri alabilirsiniz." : ""}`, atlanan > 0);
       } catch (err) {
         hideProgress();
         showToast(err.message || "Excel okunamadı.", true);
@@ -8266,6 +8830,14 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
         if (btn) clearTakipGroup(btn.dataset.clearTakipGroup, btn.dataset.groupLabel);
       });
 
+      initTuketimOlaylari();
+      els.btnExcelGeri.addEventListener("click", openExcelGeri);
+      els.btnCloseExcelGeri.addEventListener("click", () => els.excelGeriModal.classList.add("hidden"));
+      els.excelGeriModal.addEventListener("click", (e) => { if (e.target === els.excelGeriModal) els.excelGeriModal.classList.add("hidden"); });
+      els.excelGeriBody.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-excel-geri]");
+        if (b) excelGeriAl(Number(b.dataset.excelGeri));
+      });
       els.btnOpenDefter.addEventListener("click", openDefterModal);
       els.btnCloseDefter.addEventListener("click", () => els.defterModal.classList.add("hidden"));
       els.defterModal.addEventListener("click", (e) => { if (e.target === els.defterModal) els.defterModal.classList.add("hidden"); });
@@ -8285,8 +8857,10 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
       els.confirmCorrectionCheck.addEventListener("change", () => {
         els.confirmMachineInput.disabled = els.confirmCorrectionCheck.checked;
         els.confirmMachineError.classList.add("hidden");
+        adetCiz();
       });
       els.confirmMachineInput.addEventListener("input", () => els.confirmMachineError.classList.add("hidden"));
+      initAdetOlaylari();
       els.btnOpenHistory.addEventListener("click", openHistoryModal);
       els.btnCloseHistory.addEventListener("click", () => els.historyModal.classList.add("hidden"));
       els.historyModal.addEventListener("click", (e) => { if (e.target === els.historyModal) els.historyModal.classList.add("hidden"); });
@@ -8517,23 +9091,25 @@ updateOfflineCacheStatusUI();
         const nextF = Math.max(0, cleanNum(curF - qty));
         const actualDec = fizikiOnly ? cleanNum(curF - nextF) : Math.max(cleanNum(curS - nextS), cleanNum(curF - nextF));
         if (actualDec <= 0) { showToast(fizikiOnly ? "Fiziki stok zaten 0." : "Stok zaten 0.", true); return; }
+        const mesaj = (t) => `${els.fTasnif.value.trim() || "-"} için ${fizikiOnly ? "" : `Tahditsiz (${formatNum(curS)} → ${formatNum(Math.max(0, cleanNum(curS - t)))}) ve `}Fiziki (${formatNum(curF)} → ${formatNum(Math.max(0, cleanNum(curF - t)))}) düşecek.${defterFazlaNotu(curS, curF, t)} Emin misiniz?`;
         const res = await openConfirm(
           "Hızlı Malzeme Çıkışı Onayı",
-          `${els.fTasnif.value.trim() || "-"} için ${fizikiOnly ? "" : `Tahditsiz (${formatNum(curS)} → ${formatNum(nextS)}) ve `}Fiziki (${formatNum(curF)} → ${formatNum(nextF)}) düşecek.${defterFazlaNotu(curS, curF, actualDec)} Emin misiniz?`,
+          mesaj(actualDec),
           "Evet", "Hayır", "warning",
-          { askMachine: true, zorunlu: true, initialMachine: els.quickIssueMachine.value.trim(), existingMachine: els.fMakineNo.value.trim(), decreaseQty: actualDec || qty }
+          { askMachine: true, zorunlu: true, initialMachine: els.quickIssueMachine.value.trim(), existingMachine: els.fMakineNo.value.trim(), decreaseQty: actualDec,
+            adet: { ilk: actualDec, enFazla: fizikiOnly ? curF : Math.max(curS, curF), mesaj } }
         );
         if (!res.ok) return;
-        if (!fizikiOnly) els.fSystemQty.value = nextS;
-        els.fPhysicalQty.value = nextF;
-        if (res.machineNo) {
-          els.fMakineNo.value = mergeMachineNo(els.fMakineNo.value, res.machineNo, actualDec || qty);
+        const verilen = res.adet, sonS = fizikiOnly ? curS : Math.max(0, cleanNum(curS - verilen)), sonF = Math.max(0, cleanNum(curF - verilen));
+        if (!fizikiOnly) els.fSystemQty.value = sonS;
+        els.fPhysicalQty.value = sonF;
+        if (res.parcalar.some((p) => p.nereye)) {
+          els.fMakineNo.value = parcaNotu(els.fMakineNo.value, res.parcalar);
           els.quickIssueMachine.value = "";
         }
+        els.quickIssueQty.value = 1;
         const onceki = confirmedModalQty && confirmedModalQty.id === els.fItemId.value.trim() ? confirmedModalQty : null;
-        confirmedModalQty = { id: els.fItemId.value.trim(), s: nextS, f: nextF,
-          nereye: mergeMachineNo(onceki?.nereye || "", res.machineNo, actualDec || qty),
-          cikis: cleanNum((onceki?.cikis || 0) + (actualDec || qty)) };
+        confirmedModalQty = { id: els.fItemId.value.trim(), s: sonS, f: sonF, parcalar: [...(onceki?.parcalar || []), ...res.parcalar] };
         updateModalDiffPreview();
         showToast(`Çıkış uygulandı${res.machineNo ? ` (${dep.takipEtiketi}: ${els.fMakineNo.value})` : ""}. Kaydet'e basın.`);
       });
@@ -8717,6 +9293,7 @@ function turAdimlari(bolum) {
       { hedef: "#btnOpenDashboard", sart: true, baslik: "Özet", metin: "Üç depoyu yan yana karşılaştırır." },
       { hedef: "#btnOpenLabels", sart: true, baslik: "Toplu etiket", metin: "Birden çok malzemenin etiketini birlikte hazırlayıp basar." },
       { hedef: "#btnOpenTakipSummary", sart: true, baslik: takipDugmesi, metin: `“${takip}” yazılmış, düşülmeyi bekleyen malzemeleri toplu gösterir. Excel'e de aktarılır.` },
+      { hedef: "#btnOpenTuketim", sart: true, baslik: "Tüketim raporu", metin: "Hangi malzemeden ay ay ne kadar verildiğini gösterir ve kritik seviye önerir. Yönetici seçtiklerine tek tuşla uygular." },
       { hedef: "#btnOpenHistory", sart: true, baslik: "Geçmiş", metin: "Kim, ne zaman, neyi değiştirdi. Excel'e de aktarılır." },
       { hedef: "#btnOpenPrintReport", sart: true, baslik: "Fark Tutanağı", metin: "Eksik-fazla tutanağı, eksik listesi ya da kritik (sipariş) listesi hazırlayıp yazdırır." },
       { hedef: "#countProgressWrap", sart: true, baslik: "Bu ayki sayım", metin: "Bu ay rafta sayılıp işaretlenen malzeme oranını gösterir." },
@@ -8733,7 +9310,7 @@ function turAdimlari(bolum) {
       { hedef: "#cardsGrid article", sart: true, baslik: "Renkler", metin: "Yeşil: sayı tutuyor. Sarı: fazla. Kırmızı: eksik. “Tahditsiz” sistemdeki sayı, kutudaki raftaki sayıdır." },
       { hedef: "#cardsGrid [data-barcode], #tableBody [data-barcode]", sart: true, baslik: "Barkod ve etiket", metin: "Tasnif numarasına dokununca barkod açılır. “Etiket Bas” ile yazıcıdan etiket çıkar." },
       { hedef: "#cardsGrid [data-inline-step='-1'], #tableBody [data-inline-step='-1']", sonu: "[data-inline-step='1']", sart: true, baslik: "Giriş ve çıkış", metin: yazabilir
-        ? "Malzeme verirken − , gelince + basın; kutuya sayı da yazabilirsiniz. Kaydetmeden önce onay sorar."
+        ? `Malzeme verirken − , gelince + basın; kutuya sayı da yazabilirsiniz. − sonrası “Kaç tane?” düğmelerinden adedi seçin (5+ ile elle yazılır). Aynı malzemeyi birden fazla yere verdiyseniz “+ Başka ${activeDepotCode === "vagon" ? "vagona" : activeDepotCode === "sat4" ? "bölüme" : "makineye"} de ver” deyin. Kaydetmeden önce onay sorar.`
         : "Bu depoda yalnız bakabilirsiniz; bu düğmeler “Yetkiniz yok” uyarısı verir." },
       { hedef: "#cardsGrid [data-mark-counted]", sart: true, atlaEger: !yazabilir, baslik: "Sayım işareti", metin: "Rafta sayıp doğruladığınız malzemede “✓ Say”a basın." },
       { hedef: "#cardsGrid [data-edit-item], #tableBody [data-edit-item]", sart: true, baslik: yazabilir ? "Düzenle" : "İncele", metin: yazabilir
@@ -8755,6 +9332,7 @@ function turAdimlari(bolum) {
       { ayarda: true, hedef: "#btnTheme", sart: true, baslik: "Tema", metin: "Açık ya da koyu görünümü buradan seçin." },
       { ayarda: true, hedef: "#offlineCacheStatusBox", sart: true, baslik: "İnternetsiz kullanım", metin: "“3 Depoyu Cihaza İndir” ile internet yokken de listeyi görürsünüz; − / + işlemleri bağlantı gelince gönderilir." },
       { ayarda: true, hedef: "#adminToolsBox > div", sart: true, baslik: "Excel yükleme", metin: "Sistemden inen Excel'i bu depoya yükler. “Depoyu Temizle” bütün depoyu siler ve şifre ister." },
+      { ayarda: true, hedef: "#btnExcelGeri", sart: true, baslik: "Yüklemeyi geri alma", metin: "Yanlış Excel yüklediyseniz buradan geri alırsınız. Sonradan elle değiştirdiklerinize dokunulmaz." },
       { ayarda: true, hedef: "#btnDownloadXlsxBackup", sonu: "#btnDownloadJsonBackup", sart: true, baslik: "Tam yedek", metin: "Üç deponun yedeği. Excel okumak için, .json sistemi geri kurmak içindir. Haftada bir alın." },
       { ayarda: true, hedef: "#btnShowTrash", sart: true, baslik: "Silinen malzemeler", metin: "Silinen kayıtları buradan geri getirirsiniz." },
       { ayarda: true, hedef: "#sNotifyBox", sart: true, baslik: "Bildirimler", metin: "“Bildirimleri Aç” deyin; stok giriş-çıkışı ve kritik seviye telefonunuza gelir. iPhone'da önce ana ekrana ekleyin." },
