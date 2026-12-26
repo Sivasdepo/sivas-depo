@@ -3903,7 +3903,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       try {
         const ids = await postSatoJobs([{ tasnif_no: String(item.tasnif_no).trim(), ad: labelText(item.sistem_adi).slice(0, 200), adet: 1 }]);
         if (stale()) return;
-        setBarcodeStatus("Gönderildi. Yazıcıdan çıkması bekleniyor…");
+        setBarcodeStatus(`Gönderildi. ${getActiveDepot().ad} yazıcısından çıkması bekleniyor…`);
         const result = await watchSatoJobs(ids, stale, setBarcodeStatus);
         if (stale() || result === "bekliyor") return; // henüz sırada: düğme kapalı kalır
         els.btnBarcodeLabel.textContent = "Tekrar Bas";
@@ -6737,7 +6737,11 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
 
     async function postSatoJobs(rows) {
       if (!(await ensureValidSession())) throw new Error("oturum süresi dolmuş, yeniden giriş yapın");
-      const resp = await fetch(`${supabaseUrl}/rest/v1/${PRINT_QUEUE_TABLE}`, { method: "POST", headers: buildHeaders(true, true), body: JSON.stringify(rows) });
+      const depo = activeDepotCode; // etiket, bakılan deponun yazıcısından çıkar
+      const gonder = (liste) => fetch(`${supabaseUrl}/rest/v1/${PRINT_QUEUE_TABLE}`, { method: "POST", headers: buildHeaders(true, true), body: JSON.stringify(liste) });
+      let resp = await gonder(rows.map((r) => ({ ...r, depo_kodu: depo })));
+      // veritabanında depo sütunu henüz yoksa eskisi gibi gönderilir
+      if (resp.status === 400 && /depo_kodu/.test(await resp.clone().text())) resp = await gonder(rows);
       if (!resp.ok) throw new Error(`sunucu hatası ${resp.status}`);
       return (await resp.json()).map((r) => r.id);
     }
@@ -6753,7 +6757,7 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       try {
         const ids = await postSatoJobs(rows);
         satoLast = signature;
-        setSatoStatus("Gönderildi. Yazıcıdan çıkması bekleniyor…");
+        setSatoStatus(`Gönderildi. ${getActiveDepot().ad} yazıcısından çıkması bekleniyor…`);
         watchSatoJobs(ids, () => run !== satoWatch, setSatoStatus);
       } catch (err) {
         setSatoStatus(`Yazıcıya gönderilemedi: ${err.message}`, "bad");
@@ -6777,7 +6781,7 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
         if (failed) { show(`Basılamadı: ${failed.hata || "yazıcı hatası"}`, "bad"); return "hata"; }
         if (jobs.length && jobs.every((j) => j.durum === "basildi")) { show("Basıldı ✓", "ok"); return "basildi"; }
       }
-      show("Henüz basılmadı. Yazıcı bilgisayarı kapalı veya uykuda olabilir; uyanınca basılır. Tekrar göndermeyin.", "bad");
+      show(`Henüz basılmadı. ${getActiveDepot().ad} yazıcısının bilgisayarı kapalı veya uykuda olabilir; uyanınca basılır. Tekrar göndermeyin.`, "bad");
       return "bekliyor";
     }
 
@@ -8312,40 +8316,95 @@ function turBul(secici) {
 function turAdimlari(bolum) {
   if (bolum === "ana") {
     const adimlar = [
-      { baslik: "Hoş geldiniz 👋", metin: "Uygulamayı kısaca tanıtalım. İstemezseniz “Atla” deyin." },
-      { hedef: "#depotCardsGrid > *", baslik: "Depo seçin", metin: "Çalışacağınız depoya dokununca malzemeleri açılır." },
+      { baslik: "Hoş geldiniz 👋", metin: "Uygulamayı düğme düğme tanıtalım. İstemezseniz “Atla” deyin." },
+      { hedef: "#depotCardsGrid > *", baslik: "Depo seçin", metin: "Çalışacağınız depoya dokununca malzemeleri açılır. Kartta kalem, fazla ve eksik sayıları yazar." },
+      { hedef: "#btnDsRefreshStats", sart: true, baslik: "Özetleri yenile", metin: "Depo kartlarındaki sayıları günceller." },
+      { hedef: "#btnDsTheme", sart: true, baslik: "Tema", metin: "Açık ve koyu görünüm arasında geçiş yapar." },
+      { hedef: "#btnDsLogout", sart: true, baslik: "Çıkış", metin: "Ortak bir cihazda işiniz bitince buradan çıkın." },
     ];
     const kurulu = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true || document.referrer.startsWith("android-app://");
     if (!kurulu) {
       const iphone = /iphone|ipad|ipod/i.test(navigator.userAgent);
       adimlar.push({ baslik: "Ana ekrana ekleyin", metin: iphone
         ? "Safari'de Paylaş düğmesine basıp “Ana Ekrana Ekle” deyin. Uygulamayı o simgeden açın; bildirimler yalnız böyle gelir."
-        : "Chrome'da sağ üstteki ⋮ menüsünden “Ana ekrana ekle” (ya da “Uygulamayı yükle”) deyin." });
+        : "Tarayıcının ⋮ menüsünden “Ana ekrana ekle” (ya da “Uygulamayı yükle”) deyin." });
     }
-    adimlar.push({ baslik: "Devamı depoda", metin: "Şimdi bir depoya dokunun; düğmeleri orada göstereceğiz." });
-    return adimlar;
+    adimlar.push({ baslik: "Devamı depoda", metin: "Şimdi bir depoya dokunun; oradaki bütün düğmeleri göstereceğiz." });
+    return adimlar.filter((a) => !a.sart || turBul(a.hedef));
   }
+
   const yazabilir = canWrite();
-  return [
-    { hedef: "#searchInput", baslik: "Arama", metin: "Tasnif no, malzeme adı, raf ya da not yazın; liste hemen süzülür." },
-    { hedef: "#btnScan", baslik: "Etiket okutun", metin: "“Tara”ya basıp raftaki etiketi kameraya gösterin; malzeme açılır." },
-    { hedef: "#cardsGrid [data-barcode], #tableBody [data-barcode]", sart: true, baslik: "Barkod ve etiket", metin: "Tasnif numarasına dokununca barkod açılır. “Etiket Bas” ile yazıcıdan etiket çıkar." },
-    { hedef: "#cardsGrid [data-inline-step='-1'], #tableBody [data-inline-step='-1']", sonu: "[data-inline-step='1']", sart: true, baslik: "Giriş ve çıkış", metin: yazabilir
-      ? "Malzeme verirken − , gelince + basın. Kaydetmeden önce onay sorar."
-      : "Bu depoda yalnız bakabilirsiniz; bu düğmeler “Yetkiniz yok” uyarısı verir." },
-    { hedef: "#cardsGrid [data-mark-counted]", sart: true, atlaEger: !yazabilir, baslik: "Sayım", metin: "Rafta sayıp doğruladığınız malzemede “✓ Say”a basın." },
-    { hedef: "#cardsGrid [data-edit-item], #tableBody [data-edit-item]", sart: true, baslik: yazabilir ? "Düzenle" : "İncele", metin: yazabilir
-      ? "Fotoğraf, raf adresi, not ve makine no buradan girilir."
-      : "Fotoğrafı ve bilgileri buradan görürsünüz." },
-    { hedef: "#statusFilterBar", baslik: "Süzgeçler", metin: "Eksik, fazla, kritik ya da biten malzemeleri tek dokunuşla listeleyin." },
-    { hedef: "#depotTabsBar", baslik: "Depo değiştirme", metin: "Depolar arasında buradan geçin." },
-    { hedef: "#btnOpenSettings", baslik: "Bildirimleri açın", metin: "Ayarlar → “Bildirimleri Aç”. Stok hareketi ve kritik seviye telefonunuza gelir. Bu turu da oradan tekrar açabilirsiniz." },
-  ].filter((a) => !a.atlaEger && (!a.sart || turBul(a.hedef)));
+  const takip = getActiveDepot().takipEtiketi || "Makine No";
+  const takipDugmesi = document.getElementById("takipSummaryBtnText")?.textContent.trim() || "Takip Özeti";
+  const bolumle = (ad, liste) => liste.map((a) => Object.assign({ grup: ad }, a));
+  const liste = [
+    ...bolumle("Üst kısım", [
+      { hedef: "#depotTabsBar", baslik: "Depo sekmeleri", metin: "Loko, Vagon ve Sat4 arasında tek dokunuşla geçin." },
+      { hedef: "#btnOpenDepotMenu", sart: true, baslik: "Depo ekranı", metin: "Depo seçme ekranına döner." },
+      { hedef: "#btnNewItem", sart: true, atlaEger: !yazabilir, baslik: "Yeni malzeme", metin: "Listede olmayan bir malzemeyi buradan ekleyin." },
+      { hedef: "#btnRefresh", sart: true, baslik: "Yenile", metin: "Listeyi yeniden çeker. Başkasının yaptığı değişiklikler çoğunlukla kendiliğinden de gelir." },
+      { hedef: "#btnExportExcelPc", sart: true, baslik: "Excel çıktısı", metin: "Bu deponun listesini renkli Excel (.xlsx) dosyası olarak indirir." },
+      { hedef: "#btnThemePc", sart: true, baslik: "Tema", metin: "Açık ve koyu görünüm arasında geçiş yapar." },
+      { hedef: "#btnOpenChangePassword", sart: true, baslik: "Şifre değiştirme", metin: "Kendi şifrenizi buradan değiştirirsiniz. Şifrenizi kimseyle paylaşmayın." },
+      { hedef: "#btnLogout", sart: true, baslik: "Çıkış", metin: "Ortak bir cihazda işiniz bitince buradan çıkın." },
+    ]),
+    ...bolumle("Özet ve araçlar", [
+      { hedef: "[data-kpi-filter='all']", sonu: "[data-kpi-filter='deficit']", sart: true, baslik: "Sayaçlar", metin: "Toplam, eşit, fazla ve eksik kalem sayıları. Birine dokununca o liste süzülür." },
+      { hedef: "#btnOpenDashboard", sart: true, baslik: "Özet", metin: "Üç depoyu yan yana karşılaştırır." },
+      { hedef: "#btnOpenLabels", sart: true, baslik: "Toplu etiket", metin: "Birden çok malzemenin etiketini birlikte hazırlayıp basar." },
+      { hedef: "#btnOpenTakipSummary", sart: true, baslik: takipDugmesi, metin: `“${takip}” yazılmış, düşülmeyi bekleyen malzemeleri toplu gösterir. Excel'e de aktarılır.` },
+      { hedef: "#btnOpenHistory", sart: true, baslik: "Geçmiş", metin: "Kim, ne zaman, neyi değiştirdi. Excel'e de aktarılır." },
+      { hedef: "#btnOpenPrintReport", sart: true, baslik: "Fark Tutanağı", metin: "Eksik-fazla tutanağı, eksik listesi ya da kritik (sipariş) listesi hazırlayıp yazdırır." },
+      { hedef: "#countProgressWrap", sart: true, baslik: "Bu ayki sayım", metin: "Bu ay rafta sayılıp işaretlenen malzeme oranını gösterir." },
+    ]),
+    ...bolumle("Arama ve süzme", [
+      { hedef: "#searchInput", baslik: "Arama", metin: "Tasnif no, malzeme adı, raf, not ya da makine no yazın." + (turBul("#btnVoiceSearch") ? " Mikrofona basıp söyleyebilirsiniz de." : "") },
+      { hedef: "#btnScan", baslik: "Etiket okutun", metin: "“Tara”ya basıp raftaki etiketi kameraya gösterin; malzeme açılır." },
+      { hedef: "#regionFilter", sonu: "#sortSelect", baslik: "Bölge, tasnif, sıralama", metin: "Listeyi bölgeye ya da tasnife göre daraltın, sıralamayı değiştirin." },
+      { hedef: "#btnViewCards", sonu: "#btnViewTable", baslik: "Kart ya da tablo", metin: "Listenin görünüşünü buradan seçin." },
+      { hedef: "#statusFilterBar", baslik: "Süzgeçler", metin: "Eksik, fazla, fotoğraflı, kritik, sayılmayan ya da biten (0/0) malzemeleri listeleyin." },
+      { hedef: "#btnBulkMin", sart: true, baslik: "Toplu kritik stok", metin: "Süzülmüş listedeki bütün malzemelere aynı minimumu yazar. Dikkat: 0 yazmak minimumları siler." },
+    ]),
+    ...bolumle("Malzeme kartı", [
+      { hedef: "#cardsGrid article", sart: true, baslik: "Renkler", metin: "Yeşil: sayı tutuyor. Sarı: fazla. Kırmızı: eksik. “Tahditsiz” sistemdeki sayı, kutudaki raftaki sayıdır." },
+      { hedef: "#cardsGrid [data-barcode], #tableBody [data-barcode]", sart: true, baslik: "Barkod ve etiket", metin: "Tasnif numarasına dokununca barkod açılır. “Etiket Bas” ile yazıcıdan etiket çıkar." },
+      { hedef: "#cardsGrid [data-inline-step='-1'], #tableBody [data-inline-step='-1']", sonu: "[data-inline-step='1']", sart: true, baslik: "Giriş ve çıkış", metin: yazabilir
+        ? "Malzeme verirken − , gelince + basın; kutuya sayı da yazabilirsiniz. Kaydetmeden önce onay sorar."
+        : "Bu depoda yalnız bakabilirsiniz; bu düğmeler “Yetkiniz yok” uyarısı verir." },
+      { hedef: "#cardsGrid [data-mark-counted]", sart: true, atlaEger: !yazabilir, baslik: "Sayım işareti", metin: "Rafta sayıp doğruladığınız malzemede “✓ Say”a basın." },
+      { hedef: "#cardsGrid [data-edit-item], #tableBody [data-edit-item]", sart: true, baslik: yazabilir ? "Düzenle" : "İncele", metin: yazabilir
+        ? "Fotoğraf, raf adresi, not, makine no ve kritik seviye buradan girilir."
+        : "Fotoğrafı ve bilgileri buradan görürsünüz." },
+    ]),
+    ...bolumle("Ayarlar", [
+      { hedef: "#btnOpenSettings", baslik: "Ayarlar", metin: "Şimdi Ayarlar'ın içine bakalım." },
+      { ayarda: true, hedef: "#btnExportExcel", sart: true, baslik: "Excel çıktısı", metin: "Bu deponun listesini renkli Excel (.xlsx) olarak telefonunuza indirir." },
+      { ayarda: true, hedef: "#btnTheme", sart: true, baslik: "Tema", metin: "Açık ya da koyu görünümü buradan seçin." },
+      { ayarda: true, hedef: "#offlineCacheStatusBox", sart: true, baslik: "İnternetsiz kullanım", metin: "“3 Depoyu Cihaza İndir” ile internet yokken de listeyi görürsünüz; − / + işlemleri bağlantı gelince gönderilir." },
+      { ayarda: true, hedef: "#adminToolsBox > div", sart: true, baslik: "Excel yükleme", metin: "Sistemden inen Excel'i bu depoya yükler. “Depoyu Temizle” bütün depoyu siler ve şifre ister." },
+      { ayarda: true, hedef: "#btnDownloadXlsxBackup", sonu: "#btnDownloadJsonBackup", sart: true, baslik: "Tam yedek", metin: "Üç deponun yedeği. Excel okumak için, .json sistemi geri kurmak içindir. Haftada bir alın." },
+      { ayarda: true, hedef: "#btnShowTrash", sart: true, baslik: "Silinen malzemeler", metin: "Silinen kayıtları buradan geri getirirsiniz." },
+      { ayarda: true, hedef: "#sNotifyBox", sart: true, baslik: "Bildirimler", metin: "“Bildirimleri Aç” deyin; stok giriş-çıkışı ve kritik seviye telefonunuza gelir. iPhone'da önce ana ekrana ekleyin." },
+      { ayarda: true, hedef: "#btnTurTekrar", baslik: "Hepsi bu!", metin: "Bu turu istediğiniz zaman buradan tekrar açabilirsiniz." },
+    ]),
+  ];
+  // Ayarlar penceresindeki düğmelerin görünüp görünmediğine bakmak için kısa süre açılır
+  const kapali = els.settingsModal.classList.contains("hidden");
+  if (kapali) els.btnOpenSettings.click();
+  const sonuc = liste.filter((a) => !a.atlaEger && (!a.sart || turBul(a.hedef)));
+  if (kapali) els.settingsModal.classList.add("hidden");
+  return sonuc;
+}
+
+function turPencere(acik) {
+  const kapali = els.settingsModal.classList.contains("hidden");
+  if (acik && kapali) els.btnOpenSettings.click();
+  else if (!acik && !kapali) els.settingsModal.classList.add("hidden");
 }
 
 function turAlani(adim, el) {
   const r = el.getBoundingClientRect();
-  const son = adim.sonu && el.parentElement.querySelector(adim.sonu);
+  const son = adim.sonu && turBul(adim.sonu);
   if (!son) return r;
   const s = son.getBoundingClientRect();
   return { left: Math.min(r.left, s.left), top: Math.min(r.top, s.top), right: Math.max(r.right, s.right), bottom: Math.max(r.bottom, s.bottom) };
@@ -8383,7 +8442,8 @@ function turGoster() {
   const t = turDurumu;
   const adim = t.adimlar[t.sira];
   const son = t.sira === t.adimlar.length - 1;
-  t.kok.querySelector(".tur-sayac").textContent = `${t.sira + 1} / ${t.adimlar.length}`;
+  if (t.bolum === "depo") turPencere(!!adim.ayarda);
+  t.kok.querySelector(".tur-sayac").textContent = `${adim.grup ? adim.grup + " · " : ""}${t.sira + 1} / ${t.adimlar.length}`;
   t.kok.querySelector(".tur-baslik").textContent = adim.baslik;
   t.kok.querySelector(".tur-metin").textContent = adim.metin;
   t.kok.querySelector('[data-tur="geri"]').style.display = t.sira ? "" : "none";
@@ -8400,6 +8460,8 @@ function turKapat() {
   if (!t) return;
   turDurumu = null;
   clearInterval(t.zamanlayici);
+  if (t.bolum === "depo") els.settingsModal.classList.add("hidden");
+  window.scrollTo(0, t.baslangicY);
   window.removeEventListener("resize", turYerlestir);
   window.removeEventListener("scroll", turYerlestir, true);
   document.removeEventListener("keydown", turTus, true);
@@ -8433,7 +8495,7 @@ function turBaslat(bolum) {
   <p class="tur-sayac"></p><h3 class="tur-baslik" id="turBaslik"></h3><p class="tur-metin"></p>
   <div class="tur-dugmeler"><button type="button" data-tur="atla">Atla</button><button type="button" data-tur="geri">Geri</button><button type="button" data-tur="ileri">İleri</button></div>
 </div>`;
-  turDurumu = { bolum, adimlar, sira: 0, kok };
+  turDurumu = { bolum, adimlar, sira: 0, kok, baslangicY: window.scrollY };
   kok.addEventListener("click", (e) => {
     const komut = e.target.closest("[data-tur]")?.dataset.tur;
     if (!komut || !turDurumu) return;
