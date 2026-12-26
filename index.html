@@ -252,6 +252,7 @@
         </svg>
         <span>Kayıt ve silme yetkileri Supabase veritabanı kurallarıyla korunmaktadır.</span>
       </div>
+      <p class="text-center text-[11px] font-bold text-slate-500 dark:text-slate-400">Hazırlayan: Yasin YURTTAŞ - Sivas SASK</p>
     </div>
   </section>
 
@@ -672,7 +673,7 @@
     </main>
 
     <footer id="appFooter" class="py-4 px-4 text-center text-[11px] text-slate-500 dark:text-slate-400 border-t border-slate-200/70 dark:border-slate-800/70">
-      Sivas Depo Mobil v2.0 • Değişiklikler canlı eşitlenir • Excel için <strong>Renkli Excel</strong> veya PC betiğini kullanın.
+      Sivas Depo Mobil v2.0 • Değişiklikler canlı eşitlenir • Excel için <strong>Renkli Excel</strong> veya PC betiğini kullanın.<br><strong>Hazırlayan: Yasin YURTTAŞ - Sivas SASK</strong>
     </footer>
   </div>
 
@@ -1287,7 +1288,11 @@
                 <span>Fotoğrafları dahil et</span>
               </label>
             </div>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Haftada bir indirip güvenli bir klasörde saklamanız önerilir (ücretsiz Supabase otomatik günlük yedek almaz). Excel dosyası okumak için, .json dosyası sistemi geri kurmak içindir.</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Excel okumak için, .json sistemi geri kurmak içindir. Haftalık yedekler aynı veritabanında durur; ayda bir tanesini bilgisayara indirip saklayın.</p>
+            <details id="haftalikYedekBolum" class="rounded-xl border border-slate-200 dark:border-slate-700">
+              <summary class="h-10 px-3 flex items-center gap-2 text-xs font-bold cursor-pointer select-none">📁 Haftalık otomatik yedekler <span class="font-medium text-slate-500 dark:text-slate-400">(her Pazar 23:59)</span></summary>
+              <div id="haftalikYedekListe" class="max-h-64 overflow-y-auto px-2 pb-2 space-y-1.5"></div>
+            </details>
           </div>
           <div class="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -3467,7 +3472,7 @@ if (needsSktWarning(row)) {
       els.adminToolsDepotName.textContent = dep.ad;
       els.clearAllDepotName.textContent = dep.ad;
       els.printReportDepotLabel.textContent = `${dep.takipIcon} ${dep.ad}`;
-      els.appFooter.innerHTML = `Sivas Depo Mobil v2.0 • <strong>${escapeHtml(dep.ad)}</strong> • Sürüm: ${surumEtiketi()}`;
+      els.appFooter.innerHTML = `Sivas Depo Mobil v2.0 • <strong>${escapeHtml(dep.ad)}</strong> • Sürüm: ${surumEtiketi()}<br><strong>Hazırlayan: Yasin YURTTAŞ - Sivas SASK</strong>`;
       document.title = `${dep.ad} — Sivas Depo Mobil`;
       renderDepotTabs();
     }
@@ -7796,13 +7801,15 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       else showToast(`Tam yedek indirildi (${counts}).`);
     }
 
-    async function downloadJsonBackup() {
+    async function downloadJsonBackup(kayitli) {
       if (!isAdmin) return;
-      const includePhotos = Boolean(els.chkBackupIncludePhotos.checked);
+      const hazir = kayitli && Array.isArray(kayitli.items) ? kayitli : null; // haftalık yedek
+      const includePhotos = !hazir && Boolean(els.chkBackupIncludePhotos.checked);
       try {
-        const data = await collectBackupData(includePhotos);
+        const data = hazir || await collectBackupData(includePhotos);
+        const tarih = data.tarih || new Date().toISOString();
         const backup = {
-          yedek_tarihi: new Date().toISOString(),
+          yedek_tarihi: tarih,
           uygulama: "Sivas Depo Mobil v2.0",
           fotograflar_dahil: includePhotos,
           depolar: depots,
@@ -7811,9 +7818,10 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
           son_hareketler: data.movements,
           silinen_malzemeler: data.trash,
           fotograf_dosyalari: data.photos,
+          ...(data.defter ? { cikis_defteri: data.defter } : {}),
         };
         const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
-        saveBlob(blob, `sivas_depo_tam_yedek_${new Date().toISOString().slice(0, 10)}${includePhotos ? "_fotolu" : ""}.json`);
+        saveBlob(blob, `sivas_depo_${hazir ? "haftalik" : "tam"}_yedek_${tarih.slice(0, 10)}${includePhotos ? "_fotolu" : ""}.json`);
         hideProgress();
         showBackupResult(data);
       } catch (err) {
@@ -7860,12 +7868,14 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       }
     }
 
-    async function downloadXlsxBackup() {
+    async function downloadXlsxBackup(kayitli) {
       if (!isAdmin) return;
+      const hazir = kayitli && Array.isArray(kayitli.items) ? kayitli : null;
       if (typeof window.ExcelJS === "undefined") { showToast("ExcelJS yüklenmedi.", true); return; }
-      const includePhotos = Boolean(els.chkBackupIncludePhotos.checked);
+      const includePhotos = !hazir && Boolean(els.chkBackupIncludePhotos.checked);
       try {
-        const data = await collectBackupData(includePhotos);
+        const data = hazir || await collectBackupData(includePhotos);
+        const tarih = data.tarih || new Date().toISOString();
         showProgress("Yedek hazırlanıyor...", "Excel dosyası oluşturuluyor...", 85);
         const wb = new window.ExcelJS.Workbook();
         const depotOf = (kod) => depots.find((d) => d.kod === kod);
@@ -7877,7 +7887,7 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
         const num = (v) => (v === null || v === undefined || v === "" ? "" : cleanNum(v));
 
         addBackupSheet(wb, "Özet", [["Bilgi", 36], ["Değer", 24]], [
-          ["Yedek tarihi", formatDateTimeTr(new Date().toISOString())],
+          ["Yedek tarihi", formatDateTimeTr(tarih)],
           ...groups.map((g) => [`${depotName(g.kod)} (kayıt)`, g.list.length]),
           ["Toplam malzeme", data.items.length],
           ["Hareket kaydı", data.movements.length],
@@ -7923,16 +7933,82 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
           ];
         }));
 
+        if (data.defter?.length) addBackupSheet(wb, "Çıkış Defteri", [
+          ["Tarih", 14], ["Depo", 18], ["Tasnif No", 22], ["Malzeme adı", 55], ["Miktar", 10], ["Birim", 9], ["Nereye", 20], ["Yapan", 14], ["Düşüldü", 19],
+        ], data.defter.map((d) => [formatShortDateTr(d.tarih), depotName(d.depo_kodu), d.tasnif_no || "", d.ad || "", num(d.miktar), d.birim || "", d.nereye || "", userName(d.yapan_email), formatDateTimeTr(d.dusuldu_zamani)]));
+
         if (data.photos.length) await addPhotoSheet(wb, data.photos, depotName);
 
         const buf = await wb.xlsx.writeBuffer();
         const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-        saveBlob(blob, `sivas_depo_tam_yedek_${new Date().toISOString().slice(0, 10)}${includePhotos ? "_fotolu" : ""}.xlsx`);
+        saveBlob(blob, `sivas_depo_${hazir ? "haftalik" : "tam"}_yedek_${tarih.slice(0, 10)}${includePhotos ? "_fotolu" : ""}.xlsx`);
         hideProgress();
         showBackupResult(data);
       } catch (err) {
         hideProgress();
         showToast(err.message || "Yedek indirilemedi.", true);
+      }
+    }
+
+    // ---- HAFTALIK OTOMATİK YEDEKLER (veritabanında her Pazar 23:59) ----
+    const YEDEK_TABLE = "haftalik_yedekler";
+    let yedekIndiriliyor = false;
+    const yedekZamani = (iso) => new Date(iso).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", weekday: "long", hour: "2-digit", minute: "2-digit" });
+
+    async function yedekOku(yol) {
+      if (!(await ensureValidSession())) throw new Error("Oturum süresi doldu, lütfen yeniden giriş yapın.");
+      const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${YEDEK_TABLE}?${yol}`, { headers: buildHeaders(false), cache: "no-store" }, 45000);
+      if (!resp.ok) throw new Error(`Yedekler okunamadı (HTTP ${resp.status})`);
+      return resp.json();
+    }
+
+    async function haftalikYedekListele() {
+      const kutu = document.getElementById("haftalikYedekListe");
+      if (!kutu || !isAdmin) return;
+      const not = (m) => { kutu.innerHTML = `<p class="py-2 px-1 text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(m)}</p>`; };
+      not("Yükleniyor...");
+      try {
+        const liste = await yedekOku("select=id,created_at,ozet&order=created_at.desc&limit=1000");
+        if (!liste.length) { not("Henüz yedek yok. İlki Pazar 23:59'da kendiliğinden alınır."); return; }
+        const aylar = new Map();
+        for (const y of liste) {
+          const ay = new Date(y.created_at).toLocaleDateString("tr-TR", { month: "long", year: "numeric" });
+          if (!aylar.has(ay)) aylar.set(ay, []);
+          aylar.get(ay).push(y);
+        }
+        const dugme = "h-8 px-2.5 rounded-lg text-[11px] font-bold";
+        kutu.innerHTML = [...aylar].map(([ay, l], i) => `
+          <details class="rounded-lg bg-slate-50 dark:bg-slate-900/50"${i === 0 ? " open" : ""}>
+            <summary class="py-2 px-2 text-xs font-bold cursor-pointer select-none">📁 ${escapeHtml(ay)} (${l.length})</summary>
+            ${l.map((y) => `
+              <div class="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 border-t border-slate-200 dark:border-slate-700">
+                <span class="text-[11px]"><strong>${escapeHtml(yedekZamani(y.created_at))}</strong><br><span class="text-slate-500 dark:text-slate-400">${cleanNum(y.ozet?.malzeme)} malzeme</span></span>
+                <span class="flex gap-1.5">
+                  <button type="button" data-yedek="${cleanNum(y.id)}" data-tur="xlsx" class="${dugme} bg-emerald-600 text-white">⬇ Excel</button>
+                  <button type="button" data-yedek="${cleanNum(y.id)}" data-tur="json" class="${dugme} border border-emerald-600 text-emerald-700 dark:text-emerald-300">⬇ .json</button>
+                </span>
+              </div>`).join("")}
+          </details>`).join("");
+      } catch (err) {
+        not(err.message || "Yedekler okunamadı.");
+      }
+    }
+
+    async function haftalikYedekIndir(id, tur) {
+      if (!isAdmin || yedekIndiriliyor) return;
+      yedekIndiriliyor = true;
+      try {
+        showProgress("Yedek hazırlanıyor...", "Kayıtlı yedek okunuyor...", 40);
+        const [y] = await yedekOku(`select=created_at,veri&id=eq.${encodeURIComponent(id)}`);
+        if (!y) throw new Error("Bu yedek bulunamadı.");
+        const data = { items: [], movements: [], trash: [], defter: [], ...y.veri, photos: [], failedPhotos: 0, tarih: y.created_at };
+        if (tur === "xlsx") await downloadXlsxBackup(data);
+        else await downloadJsonBackup(data);
+      } catch (err) {
+        hideProgress();
+        showToast(err.message || "Yedek indirilemedi.", true);
+      } finally {
+        yedekIndiriliyor = false;
       }
     }
 
@@ -9111,6 +9187,7 @@ updateOfflineCacheStatusUI();
         applyDepotUI(); updateSettingsCounts(); applyRoleUI();
         renderNotifyState();
         resetTrashView();
+        document.getElementById("haftalikYedekBolum").open = false; // her açılışta güncel liste
         els.settingsModal.classList.remove("hidden");
       });
       els.btnCloseSettings.addEventListener("click", () => els.settingsModal.classList.add("hidden"));
@@ -9125,8 +9202,14 @@ updateOfflineCacheStatusUI();
         const ok = copyTextFallback(SQL_SETUP_TEXT);
         showToast(ok ? "SQL panoya kopyalandı." : "Kopyalanamadı.", !ok);
       });
-      els.btnDownloadJsonBackup.addEventListener("click", downloadJsonBackup);
-      els.btnDownloadXlsxBackup.addEventListener("click", downloadXlsxBackup);
+      els.btnDownloadJsonBackup.addEventListener("click", () => downloadJsonBackup());
+      els.btnDownloadXlsxBackup.addEventListener("click", () => downloadXlsxBackup());
+      const yedekBolum = document.getElementById("haftalikYedekBolum");
+      yedekBolum.addEventListener("toggle", () => { if (yedekBolum.open) haftalikYedekListele(); });
+      document.getElementById("haftalikYedekListe").addEventListener("click", (e) => {
+        const d = e.target.closest("[data-yedek]");
+        if (d) haftalikYedekIndir(d.dataset.yedek, d.dataset.tur);
+      });
       els.btnNotifyOn.addEventListener("click", enableNotifications);
       els.btnNotifyOff.addEventListener("click", disableNotifications);
       els.btnNotifyTest.addEventListener("click", testNotification);
@@ -9561,7 +9644,8 @@ function turAdimlari(bolum) {
       { ayarda: true, hedef: "#offlineCacheStatusBox", sart: true, baslik: "İnternetsiz kullanım", metin: "“3 Depoyu Cihaza İndir” ile internet yokken de listeyi görürsünüz; − / + işlemleri bağlantı gelince gönderilir." },
       { ayarda: true, hedef: "#adminToolsBox > div", sart: true, baslik: "Excel yükleme", metin: "Sistemden inen Excel'i bu depoya yükler. “Depoyu Temizle” bütün depoyu siler ve şifre ister." },
       { ayarda: true, hedef: "#btnExcelGeri", sart: true, baslik: "Yüklemeyi geri alma", metin: "Yanlış Excel yüklediyseniz buradan geri alırsınız. Sonradan elle değiştirdiklerinize dokunulmaz." },
-      { ayarda: true, hedef: "#btnDownloadXlsxBackup", sonu: "#btnDownloadJsonBackup", sart: true, baslik: "Tam yedek", metin: "Üç deponun yedeği. Excel okumak için, .json sistemi geri kurmak içindir. Haftada bir alın." },
+      { ayarda: true, hedef: "#btnDownloadXlsxBackup", sonu: "#btnDownloadJsonBackup", sart: true, baslik: "Tam yedek", metin: "Üç deponun yedeği. Excel okumak için, .json sistemi geri kurmak içindir. İstediğiniz an alabilirsiniz." },
+      { ayarda: true, hedef: "#haftalikYedekBolum", sart: true, baslik: "Haftalık yedek", metin: "Her Pazar 23:59'da yedek kendiliğinden alınır. Klasörü açın, tarihe göre Excel ya da .json indirin." },
       { ayarda: true, hedef: "#btnShowTrash", sart: true, baslik: "Silinen malzemeler", metin: "Silinen kayıtları buradan geri getirirsiniz." },
       { ayarda: true, hedef: "#sNotifyBox", sart: true, baslik: "Bildirimler", metin: "“Bildirimleri Aç” deyin; stok giriş-çıkışı ve kritik seviye telefonunuza gelir. iPhone'da önce ana ekrana ekleyin." },
       { ayarda: true, hedef: "#btnTurTekrar", baslik: "Hepsi bu!", metin: "Bu turu istediğiniz zaman buradan tekrar açabilirsiniz." },
