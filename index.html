@@ -9492,6 +9492,8 @@ function turAdimlari(bolum) {
   const yazabilir = canWrite();
   const takip = getActiveDepot().takipEtiketi || "Makine No";
   const takipDugmesi = document.getElementById("takipSummaryBtnText")?.textContent.trim() || "Takip Özeti";
+  const notSuzgeci = (document.getElementById("btnMachineFilter")?.textContent || "Makine Notlu").split("•")[0].trim();
+  const [kime, notOrnek] = activeDepotCode === "vagon" ? ["hangi vagona", "80123 (2)"] : activeDepotCode === "sat4" ? ["hangi bölüme", "Teknik (2)"] : ["hangi makineye", "22050 (4)"];
   const bolumle = (ad, liste) => liste.map((a) => Object.assign({ grup: ad }, a));
   const liste = [
     ...bolumle("Üst kısım", [
@@ -9507,9 +9509,9 @@ function turAdimlari(bolum) {
     ...bolumle("Özet ve araçlar", [
       { hedef: "[data-kpi-filter='all']", sonu: "[data-kpi-filter='deficit']", sart: true, baslik: "Sayaçlar", metin: "Toplam, eşit, fazla ve eksik kalem sayıları. Birine dokununca o liste süzülür." },
       { hedef: "#btnOpenDashboard", sart: true, baslik: "Özet", metin: "Üç depoyu yan yana karşılaştırır." },
-      { hedef: "#btnOpenLabels", sart: true, baslik: "Toplu etiket", metin: "Birden çok malzemenin etiketini birlikte hazırlayıp basar. “Toplu ekle” ile tüm depoyu, bir tasnif grubunu ya da ekrandaki süzgeç sonucunu tek seferde ekleyin." },
+      { hedef: "#btnOpenLabels", sart: true, baslik: "Toplu etiket", metin: "Birden çok malzemenin etiketini birlikte hazırlayıp basar. İçini az sonra göstereceğiz." },
       { hedef: "#btnOpenTakipSummary", sart: true, baslik: takipDugmesi, metin: `“${takip}” yazılmış, düşülmeyi bekleyen malzemeleri toplu gösterir. Excel'e de aktarılır.` },
-      { hedef: "#btnOpenTuketim", sart: true, baslik: "Tüketim raporu", metin: "Hangi malzemeden ay ay ne kadar verildiğini gösterir ve kritik seviye önerir. Yönetici seçtiklerine tek tuşla uygular; deneme ya da yanlış satırı 🗑 ile rapordan siler." },
+      { hedef: "#btnOpenTuketim", sart: true, baslik: "Tüketim raporu", metin: "Hangi malzemeden ay ay ne kadar verildiğini gösterir ve kritik seviye önerir. İçini az sonra göstereceğiz." },
       { hedef: "#btnOpenHistory", sart: true, baslik: "Geçmiş", metin: "Kim, ne zaman, neyi değiştirdi. Excel'e de aktarılır." },
       { hedef: "#btnOpenPrintReport", sart: true, baslik: "Fark Tutanağı", metin: "Eksik-fazla tutanağı, eksik listesi ya da kritik (sipariş) listesi hazırlayıp yazdırır." },
       { hedef: "#countProgressWrap", sart: true, baslik: "Bu ayki sayım", metin: "Bu ay rafta sayılıp işaretlenen malzeme oranını gösterir." },
@@ -9519,25 +9521,38 @@ function turAdimlari(bolum) {
       { hedef: "#btnScan", baslik: "Etiket okutun", metin: "“Tara”ya basıp raftaki etiketi kameraya gösterin; malzeme açılır." },
       { hedef: "#regionFilter", sonu: "#sortSelect", baslik: "Bölge, tasnif, sıralama", metin: "Listeyi bölgeye ya da tasnife göre daraltın, sıralamayı değiştirin." },
       { hedef: "#btnViewCards", sonu: "#btnViewTable", baslik: "Kart ya da tablo", metin: "Listenin görünüşünü buradan seçin." },
-      { hedef: "#statusFilterBar", baslik: "Süzgeçler", metin: "Eksik, fazla, fotoğraflı, kritik, sayılmayan ya da biten (0/0) malzemeleri listeleyin." },
+      { hedef: "#statusFilterBar", baslik: "Süzgeçler", metin: `Eşit, fazla, eksik, fotoğraflı, “${notSuzgeci}”, kritik, sayılan, sayılmayan${activeDepotCode === "sat4" ? ", son kullanma tarihi yaklaşan" : ""} ya da biten (0/0) malzemeleri listeleyin.` },
       { hedef: "#btnBulkMin", sart: true, baslik: "Toplu kritik stok", metin: "Süzülmüş listedeki bütün malzemelere aynı minimumu yazar. Dikkat: 0 yazmak minimumları siler." },
     ]),
     ...bolumle("Malzeme kartı", [
-      { hedef: "#cardsGrid article", sart: true, baslik: "Renkler", metin: "Yeşil: sayı tutuyor. Sarı: fazla. Kırmızı: eksik. “Tahditsiz” sistemdeki sayı, kutudaki raftaki sayıdır." },
+      { hedef: "#cardsGrid article", sart: true, baslik: "Renkler", metin: `Yeşil: sayı tutuyor. Sarı: fazla. Kırmızı: eksik. “Tahditsiz” sistemdeki sayı, kutudaki raftaki sayıdır. Kartta “${notOrnek}” gibi bir yazı varsa o malzemeden ${kime} kaç verildiğini gösterir.` },
       { hedef: "#cardsGrid [data-barcode], #tableBody [data-barcode]", sart: true, baslik: "Barkod ve etiket", metin: "Tasnif numarasına dokununca barkod açılır. “Etiket Bas” ile yazıcıdan etiket çıkar." },
       { hedef: "#cardsGrid [data-inline-step='-1'], #tableBody [data-inline-step='-1']", sonu: "[data-inline-step='1']", sart: true, baslik: "Giriş ve çıkış", metin: yazabilir
         ? `Gelince +, verirken − basın (kutuya sayı da yazabilirsiniz). − basınca adedi seçin (5+ ile elle yazılır)${nereyeZorunlu() ? ` ve ${defterVar() ? "nereye verdiğinizi" : "vagon numarasını ya da birimi"} yazın; bu zorunlu.` : "; isterseniz bölümü de yazın."} Birden çok yere verdiyseniz “+ Başka ${activeDepotCode === "vagon" ? "vagona" : activeDepotCode === "sat4" ? "bölüme" : "makineye"} de ver” deyin.${nereyeZorunlu() ? ` Yalnız sayım yanlışını düzeltiyorsanız “Sayım düzeltmesi”ni işaretleyin${defterVar() ? "; o, deftere yazılmaz" : ""}. Düzenle içindeki Hızlı Çıkış da aynıdır.` : ""}`
         : "Bu depoda yalnız bakabilirsiniz; bu düğmeler “Yetkiniz yok” uyarısı verir." },
       { hedef: "#cardsGrid [data-mark-counted]", sart: true, atlaEger: !yazabilir, baslik: "Sayım işareti", metin: "Rafta sayıp doğruladığınız malzemede “✓ Say”a basın." },
       { hedef: "#cardsGrid [data-edit-item], #tableBody [data-edit-item]", sart: true, baslik: yazabilir ? "Düzenle" : "İncele", metin: yazabilir
-        ? "Fotoğraf, raf adresi, not, makine no ve kritik seviye buradan girilir."
+        ? `Fotoğraf, raf adresi, not, “${takip}”${activeDepotCode === "sat4" ? ", son kullanma tarihi" : ""} ve kritik seviye buradan girilir. “${takip}” kutusuna elle yazmak (ör. ${notOrnek}) stoku değiştirmez.`
         : "Fotoğrafı ve bilgileri buradan görürsünüz." },
     ]),
     ...bolumle("Çıkış Defteri", !defterVar() ? [] : [
         { hedef: "#btnOpenDefter", baslik: "Çıkış Defteri", metin: "Kâğıt defterin yerine geçer: verdikleriniz tarih, yer, tasnif no ve adetle buraya düşer. Rafta Tahditsiz'den fazla olandan verdiğiniz yazılmaz. Şimdi içine bakalım." },
-        { defterde: true, hedef: "#btnDefterBekleyen", sonu: "#btnDefterDusulen", baslik: "İki liste", metin: "“Düşülmemiş”: kurum sisteminden henüz çıkışı yapılmayanlar. “Düşülen”: yapılmış olanlar. Alttaki kutudan makine ya da tasnif no arayın." },
-        { defterde: true, hedef: "#defterBody [data-defter-isaret]", baslik: "Düşüldü", metin: "Kurum sisteminden çıkışını yapınca satırdaki “Düşüldü”ye basın; Tahditsiz de azalır. Yanlış bastıysanız “Geri al” deyin. Yanlış yazılmış satırı yalnız yönetici siler." },
+        { defterde: true, hedef: "#btnDefterBekleyen", sonu: "#btnDefterDusulen", baslik: "İki liste", metin: "“Düşülmemiş”: kurum sisteminden henüz çıkışı yapılmayanlar. “Düşülen”: yapılmış olanlar. Aynı gün aynı yere verilen aynı malzeme tek satırda toplanır. Alttaki kutudan makine ya da tasnif no arayın." },
+        { defterde: true, hedef: "#defterBody [data-defter-isaret]", baslik: "Düşüldü", metin: "Kurum sisteminden çıkışını yapınca satırdaki “Düşüldü”ye basın; Tahditsiz de azalır, karttaki makine yazısından o adet silinir. Yanlış bastıysanız “Geri al” deyin. Yanlış yazılmış satırı yalnız yönetici siler." },
         { defterde: true, hedef: "#btnDefterPaylas", baslik: "Birime gönderin", metin: "“Resim paylaş”, düşülmemiş satırları defter sayfası gibi resim yapar; WhatsApp'tan gönderebilirsiniz." },
+    ]),
+    ...bolumle("Etiket Baskısı", !turBul("#btnOpenLabels") ? [] : [
+        { etikette: true, hedef: "#btnLabelScan", sonu: "#labelSearch", baslik: "Tek tek ekleyin", metin: "Tasnif no ya da ad yazıp seçin; “📷 Okut” ile raftaki etiketi okutarak da eklersiniz." },
+        { etikette: true, hedef: "#labelBulk", baslik: "Toplu ekle", metin: "Tüm depoyu, bir tasnif grubunu ya da ekrandaki süzgeç sonucunu tek seferde ekler; her birinden 1 adet. Biten (0/0) malzemeler gelmez." },
+        { etikette: true, hedef: "#btnLabelSato", baslik: "SATO'dan Bas", metin: "Etiketler bu deponun SATO yazıcısından çıkar; yazıcının bağlı olduğu bilgisayar açık olmalı. 20'den çoksa önce sorar; baskı sürerken kalan sayıyı gösterir, bekleyenleri iptal edebilirsiniz." },
+        { etikette: true, hedef: "#btnLabelPrint", baslik: "Yazdır ya da boşalt", metin: "“Yazdır” bu cihazın yazıcısını kullanır (A4 kâğıda da dizer). Listede etiket varken yanında “Listeyi boşalt” çıkar; yeni bir baskıdan önce ona basın." },
+    ]),
+    ...bolumle("Tüketim Raporu", !turBul("#btnOpenTuketim") ? [] : [
+        { tuketimde: true, hedef: "#tuketimDonem", sonu: "#tuketimKac", baslik: "Dönem ve öneri", metin: "Hangi ayların sayılacağını ve önerilen kritik seviyenin kaç aylık stok olacağını seçin." },
+        { tuketimde: true, hedef: "#tuketimBody label", baslik: "Satırlar", metin: isAdmin
+          ? "Verilen toplamı, aylık ortalamayı ve öneriyi gösterir. İşaretlediklerinize öneriyi alttaki düğmeyle yazarsınız. 🗑 satırı yalnız rapordan siler; stok ve defter değişmez. En alttaki “Rapordan silinenler”den geri getirilir."
+          : "Verilen toplamı, aylık ortalamayı ve kritik seviye önerisini gösterir." },
+        { tuketimde: true, hedef: "#btnTuketimExcel", baslik: "Excel", metin: "Raporu Excel dosyası olarak indirir." },
     ]),
     ...bolumle("Ayarlar", [
       { hedef: "#btnOpenSettings", baslik: "Ayarlar", metin: "Şimdi Ayarlar'ın içine bakalım." },
@@ -9570,6 +9585,18 @@ function turDefter(acik) {
   const kapali = els.defterModal.classList.contains("hidden");
   if (acik && kapali) openDefterModal();
   else if (!acik && !kapali) els.defterModal.classList.add("hidden");
+}
+
+function turEtiket(acik) {
+  const kapali = els.labelModal.classList.contains("hidden");
+  if (acik && kapali) openLabels();
+  else if (!acik && !kapali) closeLabels();
+}
+
+function turTuketim(acik) {
+  const kapali = els.tuketimModal.classList.contains("hidden");
+  if (acik && kapali) openTuketim();
+  else if (!acik && !kapali) els.tuketimModal.classList.add("hidden");
 }
 
 function turAlani(adim, el) {
@@ -9612,7 +9639,7 @@ function turGoster() {
   const t = turDurumu;
   const adim = t.adimlar[t.sira];
   const son = t.sira === t.adimlar.length - 1;
-  if (t.bolum === "depo") { turPencere(!!adim.ayarda); turDefter(!!adim.defterde); }
+  if (t.bolum === "depo") { turPencere(!!adim.ayarda); turDefter(!!adim.defterde); turEtiket(!!adim.etikette); turTuketim(!!adim.tuketimde); }
   t.kok.querySelector(".tur-sayac").textContent = `${adim.grup ? adim.grup + " · " : ""}${t.sira + 1} / ${t.adimlar.length}`;
   t.kok.querySelector(".tur-baslik").textContent = adim.baslik;
   t.kok.querySelector(".tur-metin").textContent = adim.metin;
@@ -9630,7 +9657,7 @@ function turKapat() {
   if (!t) return;
   turDurumu = null;
   clearInterval(t.zamanlayici);
-  if (t.bolum === "depo") { els.settingsModal.classList.add("hidden"); els.defterModal.classList.add("hidden"); }
+  if (t.bolum === "depo") { turPencere(false); turDefter(false); turEtiket(false); turTuketim(false); }
   window.scrollTo(0, t.baslangicY);
   window.removeEventListener("resize", turYerlestir);
   window.removeEventListener("scroll", turYerlestir, true);
@@ -9653,7 +9680,7 @@ function turBaslat(bolum) {
   if (turDurumu) return;
   const ekran = bolum === "ana" ? els.depotSelectScreen : els.appShell;
   if (ekran.classList.contains("hidden") || document.getElementById("updateModal")) return;
-  const acikPencere = ["confirmModal", "settingsModal", "itemModal", "changePasswordModal", "barcodeModal", "defterModal"]
+  const acikPencere = ["confirmModal", "settingsModal", "itemModal", "changePasswordModal", "barcodeModal", "defterModal", "labelModal", "tuketimModal"]
     .some((id) => { const m = document.getElementById(id); return m && !m.classList.contains("hidden"); });
   if (acikPencere) return;
   const adimlar = turAdimlari(bolum);
