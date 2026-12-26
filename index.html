@@ -474,6 +474,10 @@
       <!-- Hızlı Araçlar Çubuğu + Aylık Sayım İlerlemesi -->
       <section class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button id="btnOpenDefter" type="button"
+            class="shrink-0 h-9 px-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 hover:border-amber-500 text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5 transition">
+            <span>📒</span><span>Çıkış Defteri</span>
+          </button>
           <button id="btnOpenDashboard" type="button"
             class="shrink-0 h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-400 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 shadow-sm transition">
             <span>📊</span><span>Özet</span>
@@ -894,6 +898,32 @@
     </div>
   </div>
 
+  <!-- ===================== ÇIKIŞ DEFTERİ ===================== -->
+  <div id="defterModal" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full sm:max-w-2xl h-[92vh] sm:h-[85vh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h2 id="defterTitle" class="text-base font-extrabold text-slate-900 dark:text-white truncate">Çıkış Defteri</h2>
+          <p id="defterAlt" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnDefterPaylas" type="button" class="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition">📤 Resim paylaş</button>
+          <button id="btnCloseDefter" type="button" aria-label="Kapat"
+            class="w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none flex items-center justify-center">×</button>
+        </div>
+      </div>
+      <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 space-y-2">
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btnDefterBekleyen" type="button" class="h-9 rounded-xl text-xs font-extrabold">Düşülmemiş</button>
+          <button id="btnDefterDusulen" type="button" class="h-9 rounded-xl text-xs font-extrabold">Düşülen</button>
+        </div>
+        <input id="defterSearch" type="search" placeholder="Makine no, tasnif no ya da malzeme ara..."
+          class="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+      </div>
+      <div id="defterBody" class="flex-1 overflow-y-auto p-3 space-y-2 text-xs"></div>
+    </div>
+  </div>
+
   <!-- ===================== GENEL ÖZET (DASHBOARD) MODALI ===================== -->
   <div id="dashboardModal" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="w-full sm:max-w-3xl max-h-[90vh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
@@ -1305,6 +1335,13 @@
         <input id="confirmMachineInput" type="text" autocomplete="off" placeholder="ör. 24255, 22015..."
           class="w-full h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-sm font-semibold text-slate-900 dark:text-white placeholder:font-normal placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
         <p id="confirmMachineHint" class="text-[11px] leading-snug text-indigo-800/90 dark:text-indigo-300/90"></p>
+        <p id="confirmMachineError" class="hidden text-xs font-extrabold text-rose-600 dark:text-rose-400">Nereye verildiğini yazın.</p>
+        <div id="confirmCorrectionWrap" class="hidden pt-1">
+          <label class="flex items-center gap-2.5 cursor-pointer select-none">
+            <input id="confirmCorrectionCheck" type="checkbox" class="w-5 h-5 rounded border-indigo-300 dark:border-indigo-700 text-indigo-600 shrink-0" />
+            <span class="text-xs font-semibold text-indigo-900 dark:text-indigo-200">Sayım düzeltmesi (deftere yazma)</span>
+          </label>
+        </div>
       </div>
 
       <div id="confirmClearMachineWrap" class="hidden rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 p-3 space-y-1.5">
@@ -1669,7 +1706,9 @@ let zoomIndex = 0;
         "depotTabsBar", "btnOpenDepotMenu", "offlineBanner", "offlineBannerText", "btnRetryOnline",
         "kpiTotal", "kpiEqual", "kpiSurplus", "kpiDeficit",
         "btnOpenDashboard", "btnOpenTakipSummary", "takipSummaryIcon", "takipSummaryBtnText",
-        "btnOpenHistory", "btnOpenPrintReport", "countProgressWrap", "countProgressLabel", "countProgressBar",
+        "btnOpenHistory", "btnOpenPrintReport",
+        "btnOpenDefter", "defterModal", "defterTitle", "defterAlt", "btnCloseDefter", "btnDefterBekleyen", "btnDefterDusulen", "defterSearch", "defterBody", "btnDefterPaylas",
+        "confirmMachineError", "confirmCorrectionWrap", "confirmCorrectionCheck", "countProgressWrap", "countProgressLabel", "countProgressBar",
         "searchInput", "btnClearSearch", "btnVoiceSearch", "regionFilter", "tasnifFilter", "sortSelect",
         "btnViewCards", "btnViewTable", "statusFilterBar", "btnMachineFilter", "btnCriticalFilter",
         "btnUncountedFilter", "btnCountedFilter", "btnZeroFilter", "resultInfo",
@@ -2089,6 +2128,7 @@ function getCachedPhoto(item) {
       setTimeout(dismiss, ttl);
     }
 
+    let confirmZorunlu = false;
     function openConfirm(title, message, okLabel = "Onayla", cancelLabel = "Vazgeç", tone = "danger", opts = null) {
       return new Promise((resolve) => {
         const dep = getActiveDepot();
@@ -2113,15 +2153,24 @@ function getCachedPhoto(item) {
           els.confirmClearMachineWrap.classList.add("hidden");
           els.confirmClearMachineCheck.checked = false;
           els.confirmClearMachineCheck.onchange = null;
-          els.confirmMachineLabel.innerHTML = `${escapeHtml(dep.takipEtiketi)} <span class="font-normal opacity-80">(isteğe bağlı)</span>`;
+          confirmZorunlu = Boolean(opts.zorunlu);
+          els.confirmMachineLabel.innerHTML = confirmZorunlu
+            ? `Nereye verildi? <span class="font-normal opacity-80">(zorunlu)</span>`
+            : `${escapeHtml(dep.takipEtiketi)} <span class="font-normal opacity-80">(isteğe bağlı)</span>`;
+          els.confirmMachineError.classList.add("hidden");
+          els.confirmCorrectionWrap.classList.toggle("hidden", !opts.duzeltmeSecenegi);
+          els.confirmCorrectionCheck.checked = false;
+          els.confirmMachineInput.disabled = false;
           els.confirmMachineInput.placeholder = dep.takipPlaceholder;
           els.confirmMachineInput.value = String(opts.initialMachine || "");
           const existingTxt = String(opts.existingMachine || "").trim();
           const decQty = cleanNum(opts.decreaseQty || 0);
           const previewPart = decQty > 0 ? `Yazarsanız "(${formatNum(decQty)})" adediyle kaydedilir.` : "";
-          els.confirmMachineHint.textContent = existingTxt
-            ? `Mevcut: ${existingTxt} • Boş bırakırsanız değişmez. ${previewPart}`
-            : `Boş bırakırsanız ${dep.takipNotuEtiketi} eklenmez. ${previewPart}`;
+          els.confirmMachineHint.textContent = confirmZorunlu
+            ? `${dep.takipEtiketi} ya da birim yazın (ör. 24255, Zile, TCDD).${existingTxt ? ` Mevcut not: ${existingTxt}` : ""}`
+            : existingTxt
+              ? `Mevcut: ${existingTxt} • Boş bırakırsanız değişmez. ${previewPart}`
+              : `Boş bırakırsanız ${dep.takipNotuEtiketi} eklenmez. ${previewPart}`;
           setTimeout(() => els.confirmMachineInput.focus(), 60);
         } else if (confirmAskClearMachine) {
           els.confirmMachineWrap.classList.add("hidden");
@@ -2162,7 +2211,14 @@ function getCachedPhoto(item) {
       const ok = Boolean(result);
       const askMachine = confirmAskMachine;
       const askClearMachine = confirmAskClearMachine;
-      const typedMachine = askMachine ? els.confirmMachineInput.value.trim() : "";
+      const duzeltme = askMachine && !els.confirmCorrectionWrap.classList.contains("hidden") && els.confirmCorrectionCheck.checked;
+      const typedMachine = askMachine && !duzeltme ? els.confirmMachineInput.value.trim() : "";
+      if (ok && askMachine && confirmZorunlu && !duzeltme && !typedMachine) {
+        els.confirmMachineError.classList.remove("hidden");
+        els.confirmMachineInput.focus();
+        return;
+      }
+      confirmZorunlu = false;
       const clearMachine = askClearMachine ? Boolean(els.confirmClearMachineCheck.checked) : false;
       confirmAskMachine = false;
       confirmAskClearMachine = false;
@@ -2173,7 +2229,7 @@ function getCachedPhoto(item) {
       if (confirmResolver) {
         const fn = confirmResolver;
         confirmResolver = null;
-        if (askMachine) fn({ ok, machineNo: ok ? typedMachine : "" });
+        if (askMachine) fn({ ok, machineNo: ok ? typedMachine : "", duzeltme: ok && duzeltme });
         else if (askClearMachine) fn({ ok, clearMachine: ok ? clearMachine : false });
         else fn(ok);
       }
@@ -2595,7 +2651,7 @@ function getCachedPhoto(item) {
               const cur = rows[0];
 // Bu işlem sunucuya daha önce yazılmışsa tekrar uygulama
 if (op.type === "fiziki_delta" && cur.son_sayim_tarihi && Date.parse(cur.son_sayim_tarihi) === Date.parse(op.createdAt)) {
-await logMovement({ depo_kodu: op.depo_kodu, malzeme_id: op.id, tasnif_no: op.tasnif_no, sistem_adi: op.sistem_adi, islem_turu: cleanNum(op.delta) < 0 ? "inline_eksi" : "inline_arti", yeni_fiziki: cleanNum(cur.fiziki_sayisi), fark_fiziki: cleanNum(op.delta), not_aciklama: "Gecikmeli bağlantıda kaydedildi" });
+await logMovement({ ...kuyrukCikisi(op), depo_kodu: op.depo_kodu, malzeme_id: op.id, tasnif_no: op.tasnif_no, sistem_adi: op.sistem_adi, islem_turu: cleanNum(op.delta) < 0 ? "inline_eksi" : "inline_arti", yeni_fiziki: cleanNum(cur.fiziki_sayisi), fark_fiziki: cleanNum(op.delta), not_aciklama: "Gecikmeli bağlantıda kaydedildi" });
 applied = true;
 break;
 }
@@ -2631,6 +2687,7 @@ break;
                     fark_fiziki: cleanNum(nextF - oldF),
                     takip_no: nextMachine,
                     not_aciklama: "Çevrimdışı kuyruktan eşitlendi",
+                    ...kuyrukCikisi(op),
                   });
                 } else if (op.type === "mark_counted") {
                   await patchMaterialForDepot(op.depo_kodu, op.id, patch);
@@ -2948,13 +3005,30 @@ break;
           not_aciklama: String(entry.not_aciklama || ""),
           yapan_email: String(authSession?.user?.email || ""),
         };
-        const resp = await fetch(`${supabaseUrl}/rest/v1/${MOVEMENTS_TABLE}`, {
+        const cikis = cleanNum(entry.cikis_miktari) > 0;
+        if (cikis) { payload.nereye = String(entry.nereye || ""); payload.cikis_miktari = cleanNum(entry.cikis_miktari); }
+        if (entry.created_at) payload.created_at = entry.created_at;
+        const gonder = () => fetch(`${supabaseUrl}/rest/v1/${MOVEMENTS_TABLE}`, {
           method: "POST",
           headers: buildHeaders(true, false),
           body: JSON.stringify(payload),
         });
+        let resp = await gonder();
+        // veritabanında defter sütunları yoksa hareket eskisi gibi yazılır
+        if (cikis && resp.status === 400 && /cikis_miktari|nereye/.test(await resp.clone().text())) {
+          delete payload.nereye; delete payload.cikis_miktari;
+          resp = await gonder();
+        }
         if (resp.status === 404) hasMovementsTable = false;
-      } catch {}
+        if (cikis && !resp.ok) showToast("Uyarı: sayı kaydedildi ama çıkış deftere yazılamadı.", true);
+      } catch {
+        if (cleanNum(entry.cikis_miktari) > 0) showToast("Uyarı: sayı kaydedildi ama çıkış deftere yazılamadı.", true);
+      }
+    }
+
+    function kuyrukCikisi(op) {
+      const cikis = cleanNum(op.delta) < 0 && op.machineMode === "merge" && op.machineInput;
+      return { created_at: op.createdAt, ...(cikis ? { nereye: op.machineInput, cikis_miktari: Math.abs(cleanNum(op.delta)) } : {}) };
     }
 
     async function fetchDepotSummaryStats() {
@@ -5142,6 +5216,7 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
           yeni_fiziki: parsed,
           fark_fiziki: delta,
           takip_no: nextMachine !== null ? nextMachine : prevMachine,
+          ...(delta < 0 && machineMeta?.mode === "merge" && machineMeta.input ? { nereye: machineMeta.input, cikis_miktari: Math.abs(delta) } : {}),
         });
 
         let machineSuffix = "";
@@ -5242,7 +5317,7 @@ if (toNum(newVal) < 0) showToast("Fiziki sayı 0'ın altına düşemez.");
           "Stok Düşme Onayı",
           `${item.tasnif_no || "-"} tasnifli malzeme${item.sistem_adi ? ` (${item.sistem_adi})` : ""} ${actionText} (${formatNum(oldVal)} → ${formatNum(parsed)}).${zeroWarn} Emin misiniz?`,
           "Evet", "Hayır", "warning",
-          { askMachine: true, existingMachine: String(item.makine_no || "").trim(), decreaseQty: Math.abs(diff) }
+          { askMachine: true, zorunlu: true, duzeltmeSecenegi: true, existingMachine: String(item.makine_no || "").trim(), decreaseQty: Math.abs(diff) }
         );
         if (!res.ok) { if (inputEl) inputEl.value = oldVal; return; }
         const nextMachine = res.machineNo ? mergeMachineNo(item.makine_no, res.machineNo, Math.abs(diff)) : null;
@@ -5581,6 +5656,7 @@ function stepPhotoZoom(delta) {
       let clearedMachineByConfirm = false;
       let prevSys = null, prevFiz = null, rawGuard = null;
       let wasQuickIssue = false;
+      let modalCikis = null;
 
       if (id) {
         const existing = allItems.find((x) => String(x.id) === id);
@@ -5613,9 +5689,10 @@ function stepPhotoZoom(delta) {
 
             if (isDecrease) {
               const decQty = isFizDec ? cleanNum(prevFiz - fizQty) : cleanNum(prevSys - sysQty);
-              const res = await openConfirm("Stok Düşme Onayı", `${tasnif} (${name}) için ${changes.join(" ve ")}.${zeroWarn} Emin misiniz?`, "Evet", "Hayır", "warning", { askMachine: true, existingMachine: makineVal, decreaseQty: decQty });
+              const res = await openConfirm("Stok Düşme Onayı", `${tasnif} (${name}) için ${changes.join(" ve ")}.${zeroWarn} Emin misiniz?`, "Evet", "Hayır", "warning", { askMachine: true, zorunlu: isFizDec, duzeltmeSecenegi: isFizDec, existingMachine: makineVal, decreaseQty: decQty });
               if (!res.ok) return;
               if (res.machineNo) makineVal = mergeMachineNo(makineVal, res.machineNo, decQty);
+              if (isFizDec && res.machineNo) modalCikis = { nereye: res.machineNo, miktar: cleanNum(prevFiz - fizQty) };
             } else if (makineVal) {
               const defaultClear = wasDeficit && nowReached;
               const res = await openConfirm("Stok Değişikliği Onayı", `${tasnif} (${name}) için ${changes.join(" ve ")}.${zeroWarn} Emin misiniz?`, "Evet", "Hayır", "primary", { askClearMachine: true, existingMachine: makineVal, defaultClearMachine: defaultClear });
@@ -5726,6 +5803,9 @@ function stepPhotoZoom(delta) {
           fark_fiziki: prevFiz !== null ? cleanNum(fizQty - prevFiz) : fizQty,
           takip_no: makineVal,
           not_aciklama: els.fNote.value.trim(),
+          ...(wasQuickIssue && confirmedModalQty?.cikis
+            ? { nereye: tekEtiket(confirmedModalQty.nereye), cikis_miktari: confirmedModalQty.cikis }
+            : modalCikis ? { nereye: modalCikis.nereye, cikis_miktari: modalCikis.miktar } : {}),
         });
 
         updateRegionsDropdown();
@@ -6259,6 +6339,242 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
     }
 
     // ---- HAREKET GEÇMİŞİ (AUDIT LOG) ----
+    // ---------------- Çıkış Defteri ----------------
+    const DEFTER_TABLE = "cikis_defteri";
+    let defterSatirlar = [];
+    let defterGorunum = "bekleyen";
+    let defterIstekNo = 0;
+
+    function tekEtiket(not) {
+      const e = parseMachineEntries(not);
+      return e.length === 1 ? e[0].label : String(not || "");
+    }
+    function takipNotundanDus(mevcut, nereye, miktar) {
+      const kayitlar = parseMachineEntries(mevcut);
+      for (const p of parseMachineEntries(nereye)) {
+        const i = kayitlar.findIndex((e) => e.hasQty && e.key === p.key);
+        if (i < 0) continue;
+        kayitlar[i].qty = cleanNum(kayitlar[i].qty - (p.hasQty ? p.qty : cleanNum(miktar)));
+        if (kayitlar[i].qty <= 1e-9) kayitlar.splice(i, 1);
+      }
+      return kayitlar.map((e) => (e.hasQty ? `${e.label} (${String(cleanNum(e.qty))})` : e.label)).join(", ");
+    }
+    function defterTarih(v) {
+      const m = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+      return m ? `${m[3]}.${m[2]}.${m[1]}` : String(v || "");
+    }
+
+    async function openDefterModal() {
+      els.defterModal.classList.remove("hidden");
+      els.defterAlt.textContent = `${getActiveDepot().ad} • sistemden düşünce “Düşüldü”ye basın`;
+      els.defterSearch.value = "";
+      defterGorunum = "bekleyen";
+      await loadDefter();
+    }
+
+    function renderDefterSekmeler() {
+      const acik = "h-9 rounded-xl text-xs font-extrabold bg-slate-900 text-white dark:bg-sky-500 dark:text-slate-950";
+      const kapali = "h-9 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300";
+      const bekleyen = defterGorunum === "bekleyen";
+      els.btnDefterBekleyen.className = bekleyen ? acik : kapali;
+      els.btnDefterDusulen.className = bekleyen ? kapali : acik;
+      els.btnDefterBekleyen.textContent = "Düşülmemiş";
+      els.btnDefterDusulen.textContent = "Düşülen";
+      els.btnDefterPaylas.classList.toggle("hidden", !bekleyen);
+    }
+
+    async function loadDefter() {
+      const no = ++defterIstekNo;
+      const depo = activeDepotCode;
+      renderDefterSekmeler();
+      defterSatirlar = [];
+      els.defterBody.innerHTML = `<div class="py-10 text-center text-slate-500">Defter yükleniyor...</div>`;
+      try {
+        await ensureValidSession();
+        const suzgec = defterGorunum === "bekleyen"
+          ? "dusuldu_zamani=is.null&order=tarih.asc,id.asc&limit=1000"
+          : "dusuldu_zamani=not.is.null&order=dusuldu_zamani.desc,id.desc&limit=200";
+        const resp = await fetch(`${supabaseUrl}/rest/v1/${DEFTER_TABLE}?select=*&depo_kodu=eq.${encodeURIComponent(depo)}&${suzgec}`, { headers: buildHeaders(false) });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (no !== defterIstekNo) return;
+        defterSatirlar = data;
+        renderDefter();
+      } catch (err) {
+        if (no !== defterIstekNo) return;
+        els.defterBody.innerHTML = `<div class="py-10 text-center text-rose-600">Defter alınamadı. İnternet bağlantısını kontrol edin. (${escapeHtml(err.message)})</div>`;
+      }
+    }
+
+    function defterGorunen() {
+      const q = normTr(els.defterSearch.value);
+      if (!q) return defterSatirlar;
+      return defterSatirlar.filter((r) => normTr(`${r.nereye} ${r.tasnif_no} ${r.ad}`).includes(q));
+    }
+
+    function renderDefter() {
+      const bekleyen = defterGorunum === "bekleyen";
+      if (bekleyen) els.btnDefterBekleyen.textContent = `Düşülmemiş (${defterSatirlar.length})`;
+      const liste = defterGorunen();
+      if (!liste.length) {
+        els.defterBody.innerHTML = `<div class="py-10 text-center text-slate-500">${defterSatirlar.length ? "Aramaya uyan satır yok." : bekleyen ? "Düşülmemiş çıkış yok." : "Henüz düşülen çıkış yok."}</div>`;
+        return;
+      }
+      let sonGun = "";
+      els.defterBody.innerHTML = liste.map((r) => {
+        const gun = bekleyen ? defterTarih(r.tarih) : `Düşülme: ${formatDateTimeTr(r.dusuldu_zamani).slice(0, 10)}`;
+        const baslik = gun !== sonGun ? `<p class="pt-1 text-[11px] font-extrabold text-slate-500 dark:text-slate-400">${escapeHtml(gun)}</p>` : "";
+        sonGun = gun;
+        const alt = [
+          r.kaynak === "defter" ? "elle tutulan defterden" : shortUserLabel(r.yapan_email),
+          bekleyen ? "" : `çıkış ${defterTarih(r.tarih)}`,
+          bekleyen ? "" : `düşen: ${shortUserLabel(r.dusen_email)}`,
+        ].filter(Boolean).join(" · ");
+        const ciz = bekleyen ? "" : " line-through opacity-70";
+        return `${baslik}
+          <div class="flex items-center gap-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-2.5" data-defter-satir="${Number(r.id)}">
+            <div class="min-w-0 flex-1${ciz}">
+              <p class="flex flex-wrap items-baseline gap-x-2"><span class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(r.nereye || "—")}</span>
+                <span class="text-sm font-extrabold text-rose-700 dark:text-rose-400 tabular-nums">${formatNum(r.miktar)} ${escapeHtml(formatUnitWord(r.birim))}</span></p>
+              <p class="text-[11px] text-slate-700 dark:text-slate-300 line-clamp-2"><span class="font-mono font-bold">${escapeHtml(r.tasnif_no)}</span> ${escapeHtml(r.ad)}</p>
+              <p class="text-[10px] text-slate-400">${escapeHtml(alt)}</p>
+            </div>
+            ${isAdmin ? `<button type="button" data-defter-sil="${Number(r.id)}" aria-label="Satırı sil" class="shrink-0 w-8 h-10 rounded-xl text-slate-400 hover:text-rose-600">🗑</button>` : ""}
+            <button type="button" data-defter-isaret="${Number(r.id)}" class="shrink-0 h-10 px-3 rounded-xl text-xs font-extrabold ${bekleyen ? "bg-emerald-600 hover:bg-emerald-500 text-white" : "bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100"}">${bekleyen ? "✓ Düşüldü" : "↩ Geri al"}</button>
+          </div>`;
+      }).join("");
+    }
+
+    // Kurumdan düşülünce malzemedeki makine notundan o adet silinir; işaret geri alınınca geri yazılır.
+    async function defterTakipNotu(satir, dusuldu) {
+      // elle aktarılan satırların malzemede notu yoktur, nota dokunulmaz
+      if (satir.kaynak === "defter" || !satir.malzeme_id || !satir.nereye || !detectedColumns.has("makine_no")) return;
+      try {
+        const resp = await fetch(`${supabaseUrl}/rest/v1/${TABLE_NAME}?select=makine_no&id=eq.${encodeURIComponent(satir.malzeme_id)}`, { headers: buildHeaders(false) });
+        const kayit = resp.ok ? (await resp.json())[0] : null;
+        if (!kayit) return;
+        const mevcut = String(kayit.makine_no || "");
+        const yeni = dusuldu ? takipNotundanDus(mevcut, satir.nereye, satir.miktar) : mergeMachineNo(mevcut, satir.nereye, cleanNum(satir.miktar));
+        if (yeni === mevcut.trim()) return;
+        await patchMaterialForDepot(satir.depo_kodu, satir.malzeme_id, { makine_no: yeni }, { makine_no: kayit.makine_no });
+      } catch {
+        showToast(`${satir.tasnif_no}: makine notu güncellenemedi, malzemeden kontrol edin.`, true);
+      }
+    }
+
+    async function defterIsaretle(satir, dusuldu, geriAlinabilir = true) {
+      if (!canWrite(satir.depo_kodu)) { warnNoWrite(satir.depo_kodu); return; }
+      try {
+        await ensureValidSession();
+        const resp = await fetch(`${supabaseUrl}/rest/v1/rpc/defter_isaretle`, {
+          method: "POST", headers: buildHeaders(true, false), body: JSON.stringify({ p_ids: [Number(satir.id)], p_dusuldu: dusuldu }),
+        });
+        if (!resp.ok) throw new Error(resp.status === 401 || resp.status === 403 ? "Yetkiniz yok." : "İşaretlenemedi. İnterneti kontrol edin.");
+        const sayi = await resp.json().catch(() => 1);
+        if (sayi !== 0) await defterTakipNotu(satir, dusuldu);
+        await loadDefter();
+        loadMaterials(false, true);
+        if (sayi === 0) showToast("Bu satır başka bir cihazda zaten değiştirilmiş.");
+        else showToast(dusuldu ? `${satir.tasnif_no} düşüldü olarak işaretlendi.` : `${satir.tasnif_no} yeniden düşülmemiş.`, false,
+          geriAlinabilir ? { label: "Geri Al", onClick: () => defterIsaretle(satir, !dusuldu, false) } : null);
+      } catch (err) {
+        showToast(err.message || "İşaretlenemedi.", true);
+      }
+    }
+
+    async function defterSil(satir) {
+      const ok = await openConfirm("Satırı Sil", `${satir.nereye} · ${satir.tasnif_no} · ${formatNum(satir.miktar)} satırı defterden silinsin mi? Stok sayısı değişmez.`, "Sil", "Vazgeç", "danger");
+      if (!ok) return;
+      try {
+        await ensureValidSession();
+        const resp = await fetch(`${supabaseUrl}/rest/v1/rpc/defter_sil`, { method: "POST", headers: buildHeaders(true, false), body: JSON.stringify({ p_id: Number(satir.id) }) });
+        if (!resp.ok) throw new Error("Silinemedi (yönetici yetkisi gerekir).");
+        await loadDefter();
+        showToast("Satır defterden silindi.");
+      } catch (err) {
+        showToast(err.message || "Silinemedi.", true);
+      }
+    }
+
+    // Deftere benzeyen sayfa resmi (birime telefondan gönderilir)
+    function defterSayfalari(liste, depoAdi) {
+      const SAYFA = 25, W = 1240, SATIR = 58, UST = 170;
+      const sutun = [["Tarih", 160], ["Nereye", 230], ["Tasnif No", 250], ["Adet", 130], ["Malzeme", 410]];
+      const sayfalar = [];
+      const toplam = Math.max(1, Math.ceil(liste.length / SAYFA));
+      for (let p = 0; p < toplam; p++) {
+        const dilim = liste.slice(p * SAYFA, (p + 1) * SAYFA);
+        const c = document.createElement("canvas");
+        c.width = W; c.height = UST + SATIR * (dilim.length + 1) + 40;
+        const g = c.getContext("2d");
+        const sigdir = (metin, en) => {
+          let t = String(metin ?? "");
+          if (g.measureText(t).width <= en) return t;
+          while (t && g.measureText(t + "…").width > en) t = t.slice(0, -1);
+          return t + "…";
+        };
+        g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+        g.fillStyle = "#000"; g.textBaseline = "middle";
+        g.font = "bold 40px Arial, sans-serif"; g.fillText("Sivas Depo — Düşülmemiş Çıkışlar", 30, 58);
+        g.font = "28px Arial, sans-serif";
+        g.fillText(`${depoAdi}  •  ${new Date().toLocaleDateString("tr-TR")}  •  ${liste.length} kalem  •  Sayfa ${p + 1}/${toplam}`, 30, 120);
+        g.fillStyle = "#e2e8f0"; g.fillRect(30, UST, W - 60, SATIR);
+        const satirlar = [sutun.map((x) => x[0]), ...dilim.map((r) => [defterTarih(r.tarih), r.nereye, r.tasnif_no, `${formatNum(r.miktar)} ${formatUnitWord(r.birim)}`, r.ad])];
+        satirlar.forEach((hucreler, i) => {
+          let x = 30;
+          g.fillStyle = "#000";
+          g.font = i === 0 ? "bold 26px Arial, sans-serif" : "25px Arial, sans-serif";
+          const orta = UST + SATIR * i + SATIR / 2;
+          hucreler.forEach((h, k) => {
+            const en = sutun[k][1] - 16;
+            const metin = String(h ?? "");
+            if (i > 0 && k === 4 && g.measureText(metin).width > en) {
+              // uzun malzeme adı iki satıra bölünür
+              g.font = "21px Arial, sans-serif";
+              let n = metin.length;
+              while (n > 1 && g.measureText(metin.slice(0, n)).width > en) n--;
+              const bosluk = metin.lastIndexOf(" ", n);
+              if (n < metin.length && bosluk > n * 0.6) n = bosluk;
+              g.fillText(metin.slice(0, n), x + 8, orta - 12);
+              g.fillText(sigdir(metin.slice(n).trim(), en), x + 8, orta + 13);
+              g.font = "25px Arial, sans-serif";
+            } else g.fillText(sigdir(metin, en), x + 8, orta);
+            x += sutun[k][1];
+          });
+        });
+        g.strokeStyle = "#64748b"; g.lineWidth = 1.5;
+        for (let i = 0; i <= satirlar.length; i++) { g.beginPath(); g.moveTo(30, UST + SATIR * i); g.lineTo(W - 30, UST + SATIR * i); g.stroke(); }
+        let x = 30;
+        for (const gen of [0, ...sutun.map((s2) => s2[1])]) { x += gen; g.beginPath(); g.moveTo(x, UST); g.lineTo(x, UST + SATIR * satirlar.length); g.stroke(); }
+        sayfalar.push(c);
+      }
+      return sayfalar;
+    }
+
+    async function defterPaylas() {
+      const liste = defterGorunen();
+      if (!liste.length) { showToast("Paylaşılacak satır yok.", true); return; }
+      const dep = getActiveDepot();
+      const gun = new Date().toLocaleDateString("tr-TR");
+      const dosyalar = [];
+      for (const [i, c] of defterSayfalari(liste, dep.ad).entries()) {
+        const blob = await new Promise((ok) => c.toBlob(ok, "image/png"));
+        dosyalar.push(new File([blob], `cikis_defteri_${activeDepotCode}_${gun}_${i + 1}.png`, { type: "image/png" }));
+      }
+      if (navigator.canShare && navigator.canShare({ files: dosyalar })) {
+        try { await navigator.share({ files: dosyalar, title: `${dep.ad} çıkış defteri ${gun}` }); return; }
+        catch (err) { if (err && err.name === "AbortError") return; }
+      }
+      for (const f of dosyalar) {
+        const url = URL.createObjectURL(f);
+        const a = document.createElement("a");
+        a.href = url; a.download = f.name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
+      showToast("Resim indirildi. Galeriden ya da indirilenlerden gönderebilirsiniz.");
+    }
+
     async function openHistoryModal() {
       els.historyModal.classList.remove("hidden");
 historyCache = [];
@@ -7929,6 +8245,27 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
         if (btn) clearTakipGroup(btn.dataset.clearTakipGroup, btn.dataset.groupLabel);
       });
 
+      els.btnOpenDefter.addEventListener("click", openDefterModal);
+      els.btnCloseDefter.addEventListener("click", () => els.defterModal.classList.add("hidden"));
+      els.defterModal.addEventListener("click", (e) => { if (e.target === els.defterModal) els.defterModal.classList.add("hidden"); });
+      els.btnDefterBekleyen.addEventListener("click", () => { defterGorunum = "bekleyen"; loadDefter(); });
+      els.btnDefterDusulen.addEventListener("click", () => { defterGorunum = "dusulen"; loadDefter(); });
+      els.defterSearch.addEventListener("input", renderDefter);
+      els.btnDefterPaylas.addEventListener("click", defterPaylas);
+      els.defterBody.addEventListener("click", async (e) => {
+        const isaret = e.target.closest("[data-defter-isaret]");
+        const sil = e.target.closest("[data-defter-sil]");
+        const id = Number(isaret?.dataset.defterIsaret || sil?.dataset.defterSil || 0);
+        const satir = defterSatirlar.find((r) => Number(r.id) === id);
+        if (!satir) return;
+        if (isaret) { isaret.disabled = true; await defterIsaretle(satir, defterGorunum === "bekleyen"); isaret.disabled = false; }
+        else await defterSil(satir);
+      });
+      els.confirmCorrectionCheck.addEventListener("change", () => {
+        els.confirmMachineInput.disabled = els.confirmCorrectionCheck.checked;
+        els.confirmMachineError.classList.add("hidden");
+      });
+      els.confirmMachineInput.addEventListener("input", () => els.confirmMachineError.classList.add("hidden"));
       els.btnOpenHistory.addEventListener("click", openHistoryModal);
       els.btnCloseHistory.addEventListener("click", () => els.historyModal.classList.add("hidden"));
       els.historyModal.addEventListener("click", (e) => { if (e.target === els.historyModal) els.historyModal.classList.add("hidden"); });
@@ -8161,7 +8498,7 @@ if (actualDec <= 0) { showToast("Stok zaten 0.", true); return; }
           "Hızlı Malzeme Çıkışı Onayı",
           `${els.fTasnif.value.trim() || "-"} için Tahditsiz (${formatNum(curS)} → ${formatNum(nextS)}) ve Fiziki (${formatNum(curF)} → ${formatNum(nextF)}) düşecek. Emin misiniz?`,
           "Evet", "Hayır", "warning",
-          { askMachine: true, initialMachine: els.quickIssueMachine.value.trim(), existingMachine: els.fMakineNo.value.trim(), decreaseQty: actualDec || qty }
+          { askMachine: true, zorunlu: true, initialMachine: els.quickIssueMachine.value.trim(), existingMachine: els.fMakineNo.value.trim(), decreaseQty: actualDec || qty }
         );
         if (!res.ok) return;
         els.fSystemQty.value = nextS; els.fPhysicalQty.value = nextF;
@@ -8169,7 +8506,10 @@ if (actualDec <= 0) { showToast("Stok zaten 0.", true); return; }
           els.fMakineNo.value = mergeMachineNo(els.fMakineNo.value, res.machineNo, actualDec || qty);
           els.quickIssueMachine.value = "";
         }
-        confirmedModalQty = { id: els.fItemId.value.trim(), s: nextS, f: nextF };
+        const onceki = confirmedModalQty && confirmedModalQty.id === els.fItemId.value.trim() ? confirmedModalQty : null;
+        confirmedModalQty = { id: els.fItemId.value.trim(), s: nextS, f: nextF,
+          nereye: mergeMachineNo(onceki?.nereye || "", res.machineNo, actualDec || qty),
+          cikis: cleanNum((onceki?.cikis || 0) + (actualDec || qty)) };
         updateModalDiffPreview();
         showToast(`Çıkış uygulandı${res.machineNo ? ` (${dep.takipEtiketi}: ${els.fMakineNo.value})` : ""}. Kaydet'e basın.`);
       });
@@ -8350,6 +8690,7 @@ function turAdimlari(bolum) {
     ]),
     ...bolumle("Özet ve araçlar", [
       { hedef: "[data-kpi-filter='all']", sonu: "[data-kpi-filter='deficit']", sart: true, baslik: "Sayaçlar", metin: "Toplam, eşit, fazla ve eksik kalem sayıları. Birine dokununca o liste süzülür." },
+      { hedef: "#btnOpenDefter", sart: true, baslik: "Çıkış Defteri", metin: "Verilen malzemeler burada listelenir. Kurumdan düşünce işaretleyin; birime resim olarak gönderin." },
       { hedef: "#btnOpenDashboard", sart: true, baslik: "Özet", metin: "Üç depoyu yan yana karşılaştırır." },
       { hedef: "#btnOpenLabels", sart: true, baslik: "Toplu etiket", metin: "Birden çok malzemenin etiketini birlikte hazırlayıp basar." },
       { hedef: "#btnOpenTakipSummary", sart: true, baslik: takipDugmesi, metin: `“${takip}” yazılmış, düşülmeyi bekleyen malzemeleri toplu gösterir. Excel'e de aktarılır.` },
