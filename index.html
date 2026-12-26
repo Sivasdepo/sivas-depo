@@ -2651,7 +2651,7 @@ function getCachedPhoto(item) {
               const cur = rows[0];
 // Bu işlem sunucuya daha önce yazılmışsa tekrar uygulama
 if (op.type === "fiziki_delta" && cur.son_sayim_tarihi && Date.parse(cur.son_sayim_tarihi) === Date.parse(op.createdAt)) {
-await logMovement({ ...kuyrukCikisi(op), depo_kodu: op.depo_kodu, malzeme_id: op.id, tasnif_no: op.tasnif_no, sistem_adi: op.sistem_adi, islem_turu: cleanNum(op.delta) < 0 ? "inline_eksi" : "inline_arti", yeni_fiziki: cleanNum(cur.fiziki_sayisi), fark_fiziki: cleanNum(op.delta), not_aciklama: "Gecikmeli bağlantıda kaydedildi" });
+await logMovement({ ...kuyrukCikisi(op), depo_kodu: op.depo_kodu, malzeme_id: op.id, tasnif_no: op.tasnif_no, sistem_adi: op.sistem_adi, islem_turu: cleanNum(op.delta) < 0 ? "inline_eksi" : "inline_arti", eski_sistem: cleanNum(cur.sistem_sayisi), eski_fiziki: cleanNum(cur.fiziki_sayisi - cleanNum(op.delta)), yeni_fiziki: cleanNum(cur.fiziki_sayisi), fark_fiziki: cleanNum(op.delta), not_aciklama: "Gecikmeli bağlantıda kaydedildi" });
 applied = true;
 break;
 }
@@ -3024,6 +3024,14 @@ break;
       } catch {
         if (cleanNum(entry.cikis_miktari) > 0) showToast("Uyarı: sayı kaydedildi ama çıkış deftere yazılamadı.", true);
       }
+    }
+
+    // önceden fazla olan adet kurum sisteminden düşülmez (veritabanı da aynı kuralı uygular)
+    function defterFazlaNotu(sistem, fiziki, adet) {
+      const fazla = cleanNum(Math.max(0, cleanNum(fiziki) - cleanNum(sistem)));
+      if (fazla <= 0 || adet <= 0) return "";
+      if (fazla >= adet) return ` Bu malzemede ${formatNum(fazla)} fazla var: deftere yazılmayacak.`;
+      return ` ${formatNum(fazla)} adedi fazladan karşılanıyor: deftere ${formatNum(cleanNum(adet - fazla))} yazılacak.`;
     }
 
     function kuyrukCikisi(op) {
@@ -5315,7 +5323,7 @@ if (toNum(newVal) < 0) showToast("Fiziki sayı 0'ın altına düşemez.");
       if (diff < 0) {
         const res = await openConfirm(
           "Stok Düşme Onayı",
-          `${item.tasnif_no || "-"} tasnifli malzeme${item.sistem_adi ? ` (${item.sistem_adi})` : ""} ${actionText} (${formatNum(oldVal)} → ${formatNum(parsed)}).${zeroWarn} Emin misiniz?`,
+          `${item.tasnif_no || "-"} tasnifli malzeme${item.sistem_adi ? ` (${item.sistem_adi})` : ""} ${actionText} (${formatNum(oldVal)} → ${formatNum(parsed)}).${zeroWarn}${defterFazlaNotu(item.sistem_sayisi, oldVal, Math.abs(diff))} Emin misiniz?`,
           "Evet", "Hayır", "warning",
           { askMachine: true, zorunlu: true, duzeltmeSecenegi: true, existingMachine: String(item.makine_no || "").trim(), decreaseQty: Math.abs(diff) }
         );
@@ -5689,7 +5697,7 @@ function stepPhotoZoom(delta) {
 
             if (isDecrease) {
               const decQty = isFizDec ? cleanNum(prevFiz - fizQty) : cleanNum(prevSys - sysQty);
-              const res = await openConfirm("Stok Düşme Onayı", `${tasnif} (${name}) için ${changes.join(" ve ")}.${zeroWarn} Emin misiniz?`, "Evet", "Hayır", "warning", { askMachine: true, zorunlu: isFizDec, duzeltmeSecenegi: isFizDec, existingMachine: makineVal, decreaseQty: decQty });
+              const res = await openConfirm("Stok Düşme Onayı", `${tasnif} (${name}) için ${changes.join(" ve ")}.${zeroWarn}${isFizDec ? defterFazlaNotu(prevSys, prevFiz, cleanNum(prevFiz - fizQty)) : ""} Emin misiniz?`, "Evet", "Hayır", "warning", { askMachine: true, zorunlu: isFizDec, duzeltmeSecenegi: isFizDec, existingMachine: makineVal, decreaseQty: decQty });
               if (!res.ok) return;
               if (res.machineNo) makineVal = mergeMachineNo(makineVal, res.machineNo, decQty);
               if (isFizDec && res.machineNo) modalCikis = { nereye: res.machineNo, miktar: cleanNum(prevFiz - fizQty) };
@@ -6366,7 +6374,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
 
     async function openDefterModal() {
       els.defterModal.classList.remove("hidden");
-      els.defterAlt.textContent = `${getActiveDepot().ad} • sistemden düşünce “Düşüldü”ye basın`;
+      els.defterAlt.textContent = `${getActiveDepot().ad} • sistemden düşünce “Düşüldü”ye basın, Tahditsiz de azalır`;
       els.defterSearch.value = "";
       defterGorunum = "bekleyen";
       await loadDefter();
@@ -8496,7 +8504,7 @@ updateOfflineCacheStatusUI();
 if (actualDec <= 0) { showToast("Stok zaten 0.", true); return; }
         const res = await openConfirm(
           "Hızlı Malzeme Çıkışı Onayı",
-          `${els.fTasnif.value.trim() || "-"} için Tahditsiz (${formatNum(curS)} → ${formatNum(nextS)}) ve Fiziki (${formatNum(curF)} → ${formatNum(nextF)}) düşecek. Emin misiniz?`,
+          `${els.fTasnif.value.trim() || "-"} için Tahditsiz (${formatNum(curS)} → ${formatNum(nextS)}) ve Fiziki (${formatNum(curF)} → ${formatNum(nextF)}) düşecek.${defterFazlaNotu(curS, curF, actualDec)} Emin misiniz?`,
           "Evet", "Hayır", "warning",
           { askMachine: true, zorunlu: true, initialMachine: els.quickIssueMachine.value.trim(), existingMachine: els.fMakineNo.value.trim(), decreaseQty: actualDec || qty }
         );
@@ -8690,7 +8698,7 @@ function turAdimlari(bolum) {
     ]),
     ...bolumle("Özet ve araçlar", [
       { hedef: "[data-kpi-filter='all']", sonu: "[data-kpi-filter='deficit']", sart: true, baslik: "Sayaçlar", metin: "Toplam, eşit, fazla ve eksik kalem sayıları. Birine dokununca o liste süzülür." },
-      { hedef: "#btnOpenDefter", sart: true, baslik: "Çıkış Defteri", metin: "Verilen malzemeler burada listelenir. Kurumdan düşünce işaretleyin; birime resim olarak gönderin." },
+      { hedef: "#btnOpenDefter", sart: true, baslik: "Çıkış Defteri", metin: "Verilenler burada listelenir (fazladan verilen yazılmaz). Kurumdan düşünce “Düşüldü”ye basın, Tahditsiz de azalır. Birime resim olarak gönderin." },
       { hedef: "#btnOpenDashboard", sart: true, baslik: "Özet", metin: "Üç depoyu yan yana karşılaştırır." },
       { hedef: "#btnOpenLabels", sart: true, baslik: "Toplu etiket", metin: "Birden çok malzemenin etiketini birlikte hazırlayıp basar." },
       { hedef: "#btnOpenTakipSummary", sart: true, baslik: takipDugmesi, metin: `“${takip}” yazılmış, düşülmeyi bekleyen malzemeleri toplu gösterir. Excel'e de aktarılır.` },
