@@ -905,6 +905,24 @@
   </div>
 
   <!-- ===================== ÇIKIŞ DEFTERİ ===================== -->
+  <div id="ozetModal" class="hidden fixed inset-0 z-[70] bg-slate-950/70 flex items-center justify-center p-4">
+    <form id="ozetForm" class="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4 space-y-2.5 text-slate-800 dark:text-slate-100">
+      <p class="text-sm font-extrabold">Aylık Özet</p>
+      <p id="ozetDepo" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
+      <label class="block text-[11px] font-bold">Ay
+        <select id="ozetAy" class="mt-1 w-full h-11 px-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-sm font-bold"></select></label>
+      <label class="block text-[11px] font-bold">Onaylayan (ikinci imza)
+        <input id="ozetOnaylayan" type="text" maxlength="60" class="mt-1 w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-sm" /></label>
+      <label class="block text-[11px] font-bold">Onaylayanın görevi
+        <input id="ozetGorev" type="text" maxlength="60" class="mt-1 w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-sm" /></label>
+      <p class="text-[10px] text-slate-500 dark:text-slate-400">Eşit / eksik / kritik sayıları çıktıyı aldığınız günkü durumdur.</p>
+      <div class="flex gap-2">
+        <button id="ozetVazgec" type="button" class="flex-1 h-11 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-bold">Vazgeç</button>
+        <button type="submit" class="flex-1 h-11 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold">Yazdır / PDF</button>
+      </div>
+    </form>
+  </div>
+
   <div id="defterAdetModal" class="hidden fixed inset-0 z-[70] bg-slate-950/70 flex items-center justify-center p-4">
     <form id="defterAdetForm" class="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4 space-y-2.5 text-slate-800 dark:text-slate-100">
       <p class="text-sm font-extrabold">Kaç adet düşüldü?</p>
@@ -954,6 +972,7 @@
           <p id="tuketimAlt" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnAylikOzet" type="button" class="h-9 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold transition whitespace-nowrap">📄 Aylık Özet</button>
           <button id="btnTuketimExcel" type="button" class="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition">Excel</button>
           <button id="btnCloseTuketim" type="button" aria-label="Kapat"
             class="w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none flex items-center justify-center">×</button>
@@ -8387,9 +8406,17 @@ async function excelRpc(ad, govde) {
         let miktar = cleanNum(m.cikis_miktari);
         // Sat4'te "nereye" isteğe bağlı: eksi düğmesi ve Hızlı Çıkış her zaman çıkıştır
         if (!(miktar > 0) && depo === "sat4" && (m.islem_turu === "inline_eksi" || m.islem_turu === "hizli_cikis")) miktar = -cleanNum(m.fark_fiziki);
-        if (miktar > 0) liste.push({ malzeme_id: m.malzeme_id, tasnif: m.tasnif_no, ad: m.sistem_adi, miktar, t, kim: m.yapan_email });
+        if (miktar > 0) liste.push({ malzeme_id: m.malzeme_id, tasnif: m.tasnif_no, ad: m.sistem_adi, miktar, t, kim: m.yapan_email, nereye: m.nereye });
       }
-      for (const r of defter) liste.push({ malzeme_id: r.malzeme_id, tasnif: r.tasnif_no, ad: r.ad, miktar: cleanNum(r.miktar), t: new Date(`${r.tarih}T12:00:00`).getTime(), sira: new Date(`${r.tarih}T00:00:00`).getTime(), kim: "" });
+      // kısmi "Düşüldü" satırı böldüyse aynı gün, aynı yer tek çıkış sayılır
+      const defterGrup = new Map();
+      for (const r of defter) {
+        const k = `${r.malzeme_id}|${r.tarih}|${r.nereye || ""}`, g = defterGrup.get(k);
+        if (g) { g.miktar = cleanNum(g.miktar + cleanNum(r.miktar)); continue; }
+        const c = { malzeme_id: r.malzeme_id, tasnif: r.tasnif_no, ad: r.ad, miktar: cleanNum(r.miktar), t: new Date(`${r.tarih}T12:00:00`).getTime(), sira: new Date(`${r.tarih}T00:00:00`).getTime(), kim: "", nereye: r.nereye };
+        defterGrup.set(k, c);
+        liste.push(c);
+      }
       return liste;
     }
 
@@ -8466,11 +8493,11 @@ async function excelRpc(ad, govde) {
         const simdi = new Date();
         const bas = new Date(simdi.getFullYear(), simdi.getMonth() - 11, 1);
         const enc = encodeURIComponent(depo);
-        let secim = "id,created_at,malzeme_id,tasnif_no,sistem_adi,islem_turu,fark_fiziki,yapan_email,cikis_miktari";
+        let secim = "id,created_at,malzeme_id,tasnif_no,sistem_adi,islem_turu,fark_fiziki,yapan_email,cikis_miktari,nereye";
         const yol = () => `${MOVEMENTS_TABLE}?select=${secim}&depo_kodu=eq.${enc}&created_at=gte.${bas.toISOString()}&islem_turu=in.(inline_eksi,hizli_cikis,duzenleme,geri_al,rapor_sil,rapor_geri)&order=created_at.asc,id.asc`;
         const hareketler = await tuketimTumu(yol());
         const gun = `${bas.getFullYear()}-${String(bas.getMonth() + 1).padStart(2, "0")}-01`;
-        const defter = depo === "loko" ? await tuketimTumu(`${DEFTER_TABLE}?select=id,tarih,malzeme_id,tasnif_no,ad,miktar&depo_kodu=eq.loko&kaynak=eq.defter&tarih=gte.${gun}&order=id.asc`) : [];
+        const defter = depo === "loko" ? await tuketimTumu(`${DEFTER_TABLE}?select=id,tarih,malzeme_id,tasnif_no,ad,miktar,nereye&depo_kodu=eq.loko&kaynak=eq.defter&tarih=gte.${gun}&order=id.asc`) : [];
         if (no !== tuketimIstek || depo !== activeDepotCode) return;
         tuketimKayit = tuketimCikislar(hareketler, defter, depo);
         tuketimSilme = tuketimSilmeleri(hareketler);
@@ -8533,6 +8560,128 @@ async function excelRpc(ad, govde) {
     function tuketimGorunen() {
       const q = normTr(els.tuketimSearch.value);
       return q ? tuketimSatir.filter((g) => normTr(`${g.tasnif} ${g.ad}`).includes(q)) : tuketimSatir;
+    }
+
+    // ---- AYLIK ÖZET (tek sayfa, imzalı) ----
+    const OZET_IMZA_KEY = "sivas_depo_ozet_onaylayan", OZET_GOREV_KEY = "sivas_depo_ozet_gorev";
+    const ozetAyAdi = (deger) => { const [y, a] = deger.split("-").map(Number); return new Date(y, a - 1, 1).toLocaleDateString("tr-TR", { month: "long", year: "numeric" }); };
+
+    function ozetAc() {
+      const simdi = new Date();
+      const secenek = [];
+      for (let i = 0; i < 12; i++) {
+        const d = new Date(simdi.getFullYear(), simdi.getMonth() - i, 1);
+        const deger = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        secenek.push(`<option value="${deger}">${escapeHtml(ozetAyAdi(deger))}</option>`);
+      }
+      const sec = document.getElementById("ozetAy");
+      sec.innerHTML = secenek.join("");
+      // ayın ilk haftasında genelde bir önceki ayın özeti alınır
+      sec.selectedIndex = simdi.getDate() <= 7 ? 1 : 0;
+      document.getElementById("ozetDepo").textContent = getActiveDepot().ad;
+      document.getElementById("ozetOnaylayan").value = safeStorageGet("local", OZET_IMZA_KEY) || "Kemal ÇINAR";
+      document.getElementById("ozetGorev").value = safeStorageGet("local", OZET_GOREV_KEY) || "Satınalma ve Stok Kontrol Şefi";
+      document.getElementById("ozetModal").classList.remove("hidden");
+    }
+
+    function ozetHtml(deger, onaylayan, gorev, bekleyen) {
+      const dep = getActiveDepot();
+      const [y, a] = deger.split("-").map(Number);
+      const bas = new Date(y, a - 1, 1).getTime(), son = new Date(y, a, 1).getTime() - 1;
+      const buAy = deger === `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`;
+      const byId = new Map(allItems.map((it) => [String(it.id), it]));
+      const kisalt = (v, n) => { const t = String(v || ""); return escapeHtml(t.length > n ? `${t.slice(0, n - 1)}…` : t); };
+      const birim = (it) => escapeHtml(formatUnitWord(it?.birim || "ADT"));
+
+      // ay içindeki çıkışlar (rapordan silinenler sayılmaz)
+      const cikis = tuketimKayit.filter((c) => { const sil = tuketimSilme.get(tuketimAnahtar(c)); return c.t >= bas && c.t <= son && (!sil || (c.sira ?? c.t) > sil.t); });
+      const urun = new Map(), yer = new Map();
+      for (const c of cikis) {
+        const k = tuketimAnahtar(c), it = byId.get(String(c.malzeme_id));
+        const u = urun.get(k) || { tasnif: it?.tasnif_no || c.tasnif, ad: it?.sistem_adi || c.ad, it, miktar: 0, kez: 0 };
+        u.miktar = cleanNum(u.miktar + c.miktar); u.kez++; urun.set(k, u);
+        const n = String(c.nereye || "").trim();
+        if (!n || normTr(n) === normTr("Kalan")) continue;
+        const g = yer.get(normTr(n)) || { ad: n, kalem: new Set(), kez: 0 };
+        g.kalem.add(k); g.kez++; yer.set(normTr(n), g);
+      }
+      const enCok = [...urun.values()].sort((p, q) => q.miktar - p.miktar).slice(0, 10);
+      const yerler = [...yer.values()].sort((p, q) => q.kez - p.kez || q.kalem.size - p.kalem.size).slice(0, 8);
+
+      // bugünkü stok durumu
+      const canli = allItems.filter((it) => !isZeroedItem(it));
+      const eksik = canli.filter((it) => getDiff(it) < -1e-9).sort((p, q) => getDiff(p) - getDiff(q));
+      const fazla = canli.filter((it) => getDiff(it) > 1e-9);
+      const kritik = allItems.filter(isCriticalItem);
+      const kutular = [["Malzeme", canli.length], ["Eşit", canli.length - eksik.length - fazla.length], ["Fazla", fazla.length], ["Eksik", eksik.length], ["Kritik", kritik.length]];
+      if (buAy) kutular.push(["Bu ay sayılan", canli.filter(isCountedThisMonth).length]);
+
+      const tablo = (baslik, sutunlar, satirlar, bos, daha = 0) => `
+        <p style="margin:9px 0 3px;font-weight:bold;font-size:9.5pt;">${baslik}</p>
+        <table style="font-size:8pt;">
+          <thead><tr>${sutunlar.map((x) => `<th style="padding:2px 4px;">${x}</th>`).join("")}</tr></thead>
+          <tbody>${satirlar.map((h) => `<tr>${h.map((x) => `<td style="padding:2px 4px;">${x}</td>`).join("")}</tr>`).join("")
+            || `<tr><td colspan="${sutunlar.length}" style="padding:2px 4px;text-align:center;">${bos}</td></tr>`}</tbody>
+        </table>${daha > 0 ? `<p style="margin:1px 0 0;font-size:7.5pt;">ve ${daha} satır daha</p>` : ""}`;
+      const ikili = (sol, sag) => `<div style="display:flex;gap:10px;align-items:flex-start;"><div style="width:50%;">${sol}</div><div style="width:50%;">${sag}</div></div>`;
+
+      const yerAdi = { loko: "makineler", vagon: "vagonlar", sat4: "bölümler" }[dep.kod] || "yerler";
+      const yerTablo = tablo(`En çok malzeme alan ${yerAdi}`, [escapeHtml(dep.takipEtiketi), "Çeşit", "Kez"],
+        yerler.map((g) => [kisalt(g.ad, 24), g.kalem.size, g.kez]), "Bu ay kayıt yok.", yer.size - yerler.length);
+      const eksikTablo = tablo("En büyük eksikler", ["Tasnif No", "Malzeme", "Eksik"],
+        eksik.slice(0, 8).map((it) => [escapeHtml(it.tasnif_no), kisalt(it.sistem_adi, 22), `${formatNum(-getDiff(it))} ${birim(it)}`]), "Eksik yok.", eksik.length - 8);
+      const kritikTablo = tablo("Kritik seviyedekiler", ["Tasnif No", "Malzeme", "Rafta", "Kritik"],
+        kritik.slice(0, 8).map((it) => [escapeHtml(it.tasnif_no), kisalt(it.sistem_adi, 20), formatNum(it.fiziki_sayisi), formatNum(it.min_stok)]), "Kritik malzeme yok.", kritik.length - 8);
+
+      let orta = yerTablo;
+      if (bekleyen) {
+        const grup = new Map();
+        for (const b of bekleyen) {
+          const g = grup.get(b.tasnif_no) || { ...b, miktar: 0 };
+          g.miktar = cleanNum(g.miktar + cleanNum(b.miktar)); grup.set(b.tasnif_no, g);
+        }
+        const l = [...grup.values()];
+        orta = ikili(yerTablo, tablo("Sistemden düşülmeyi bekleyen", ["Tasnif No", "Malzeme", "Adet"],
+          l.slice(0, 8).map((g) => [escapeHtml(g.tasnif_no), kisalt(g.ad, 20), `${formatNum(g.miktar)} ${escapeHtml(formatUnitWord(g.birim))}`]), "Bekleyen yok.", l.length - 8));
+      }
+
+      const imza = (baslik, ad, gorevi) => `<div style="width:40%;"><p style="margin:0;font-weight:bold;">${baslik}</p><p style="margin:2px 0 0;">${escapeHtml(ad)}</p><p style="margin:0 0 30px;font-size:8pt;">${escapeHtml(gorevi)}</p><div style="border-top:1px solid #334155;padding-top:3px;">İmza</div></div>`;
+      return `
+        <div style="text-align:center;margin-bottom:8px;">
+          <h2 style="margin:0;font-size:14pt;font-weight:bold;">${escapeHtml(dep.ad.toUpperCase())}</h2>
+          <p style="margin:2px 0;font-size:11pt;font-weight:bold;">AYLIK ÖZET — ${escapeHtml(ozetAyAdi(deger).toLocaleUpperCase("tr-TR"))}</p>
+          <p style="margin:0;font-size:8.5pt;">Çıktı tarihi: ${new Date().toLocaleDateString("tr-TR")} • Stok durumu bu tarihe aittir</p>
+        </div>
+        <table style="font-size:9pt;text-align:center;">
+          <thead><tr>${kutular.map(([k]) => `<th style="text-align:center;">${k}</th>`).join("")}</tr></thead>
+          <tbody><tr>${kutular.map(([, v]) => `<td style="text-align:center;font-weight:bold;font-size:11pt;">${v}</td>`).join("")}</tr></tbody>
+        </table>
+        ${tablo("Ay içinde en çok verilen 10 malzeme", ["#", "Tasnif No", "Malzeme", "Verilen", "Kez"],
+          enCok.map((u, i) => [i + 1, escapeHtml(u.tasnif), kisalt(u.ad, 56), `${formatNum(u.miktar)} ${birim(u.it)}`, u.kez]), "Bu ay çıkış kaydı yok.")}
+        ${orta}
+        ${ikili(eksikTablo, kritikTablo)}
+        <div style="display:flex;justify-content:space-between;margin-top:22px;text-align:center;font-size:9pt;">
+          ${imza("Hazırlayan", "Yasin YURTTAŞ", "Memur")}${imza("Onaylayan", onaylayan, gorev)}
+        </div>`;
+    }
+
+    async function ozetYazdir() {
+      const deger = document.getElementById("ozetAy").value;
+      const onaylayan = document.getElementById("ozetOnaylayan").value.trim();
+      safeStorageSet("local", OZET_IMZA_KEY, onaylayan);
+      const gorev = document.getElementById("ozetGorev").value.trim();
+      safeStorageSet("local", OZET_GOREV_KEY, gorev);
+      try {
+        await ensureValidSession();
+        const bekleyen = activeDepotCode === "loko"
+          ? await tuketimTumu(`${DEFTER_TABLE}?select=id,tasnif_no,ad,miktar,birim&depo_kodu=eq.loko&dusuldu_zamani=is.null&order=id.asc`) : null;
+        clearLabelPrint();
+        els.printArea.innerHTML = ozetHtml(deger, onaylayan, gorev, bekleyen);
+        document.getElementById("ozetModal").classList.add("hidden");
+        setTimeout(() => window.print(), 150);
+      } catch (err) {
+        showToast("Özet hazırlanamadı. İnternet bağlantısını kontrol edin.", true);
+      }
     }
 
     function renderTuketim() {
@@ -9223,6 +9372,9 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
       els.btnDefterDusulen.addEventListener("click", () => { defterGorunum = "dusulen"; loadDefter(); });
       els.defterSearch.addEventListener("input", renderDefter);
       els.btnDefterPaylas.addEventListener("click", defterPaylas);
+      document.getElementById("btnAylikOzet").addEventListener("click", ozetAc);
+      document.getElementById("ozetVazgec").addEventListener("click", () => document.getElementById("ozetModal").classList.add("hidden"));
+      document.getElementById("ozetForm").addEventListener("submit", (e) => { e.preventDefault(); ozetYazdir(); });
       document.getElementById("defterAdetGiris").addEventListener("input", defterAdetKalanYaz);
       document.getElementById("defterAdetVazgec").addEventListener("click", defterAdetKapat);
       document.getElementById("defterAdetForm").addEventListener("submit", (e) => { e.preventDefault(); defterDus(); });
@@ -9725,6 +9877,7 @@ function turAdimlari(bolum) {
         { tuketimde: true, hedef: "#tuketimBody label", baslik: "Satırlar", metin: isAdmin
           ? "Verilen toplamı, aylık ortalamayı ve öneriyi gösterir. İşaretlediklerinize öneriyi alttaki düğmeyle yazarsınız. 🗑 satırı yalnız rapordan siler; stok ve defter değişmez. En alttaki “Rapordan silinenler”den geri getirilir."
           : "Verilen toplamı, aylık ortalamayı ve kritik seviye önerisini gösterir." },
+        { tuketimde: true, hedef: "#btnAylikOzet", baslik: "Aylık Özet", metin: "Ayı seçin, tek sayfalık özeti yazdırın ya da PDF kaydedin. Altında imza yerleri vardır." },
         { tuketimde: true, hedef: "#btnTuketimExcel", baslik: "Excel", metin: "Raporu Excel dosyası olarak indirir." },
     ]),
     ...bolumle("Ayarlar", [
