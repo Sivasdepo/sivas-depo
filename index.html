@@ -748,7 +748,7 @@
         <div id="quickIssueWrap" class="hidden rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 p-3 space-y-2.5">
           <div>
             <p class="text-xs font-bold text-amber-900 dark:text-amber-300">Hızlı Malzeme Çıkışı</p>
-            <p class="text-[11px] text-amber-800/80 dark:text-amber-400/80">Hem Tahditsiz hem Fiziki sayıdan birlikte düşer (0 altına inmez).</p>
+            <p class="text-[11px] text-amber-800/80 dark:text-amber-400/80">Yalnız Fiziki sayıdan düşer (0 altına inmez). Tahditsiz, defterde “Düşüldü” deyince azalır.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <input id="quickIssueMachine" type="text" placeholder="Makine No (ör. 24255)"
@@ -8499,23 +8499,23 @@ updateOfflineCacheStatusUI();
         const qty = cleanNum(els.quickIssueQty.value);
         if (qty <= 0) return;
         const curS = cleanNum(els.fSystemQty.value), curF = cleanNum(els.fPhysicalQty.value);
-        const nextS = Math.max(0, cleanNum(curS - qty)), nextF = Math.max(0, cleanNum(curF - qty));
-        const actualDec = Math.max(cleanNum(curS - nextS), cleanNum(curF - nextF));
-if (actualDec <= 0) { showToast("Stok zaten 0.", true); return; }
+        const nextF = Math.max(0, cleanNum(curF - qty));
+        const actualDec = cleanNum(curF - nextF);
+        if (actualDec <= 0) { showToast("Fiziki stok zaten 0.", true); return; }
         const res = await openConfirm(
           "Hızlı Malzeme Çıkışı Onayı",
-          `${els.fTasnif.value.trim() || "-"} için Tahditsiz (${formatNum(curS)} → ${formatNum(nextS)}) ve Fiziki (${formatNum(curF)} → ${formatNum(nextF)}) düşecek.${defterFazlaNotu(curS, curF, actualDec)} Emin misiniz?`,
+          `${els.fTasnif.value.trim() || "-"} için Fiziki (${formatNum(curF)} → ${formatNum(nextF)}) düşecek.${defterFazlaNotu(curS, curF, actualDec)} Emin misiniz?`,
           "Evet", "Hayır", "warning",
           { askMachine: true, zorunlu: true, initialMachine: els.quickIssueMachine.value.trim(), existingMachine: els.fMakineNo.value.trim(), decreaseQty: actualDec || qty }
         );
         if (!res.ok) return;
-        els.fSystemQty.value = nextS; els.fPhysicalQty.value = nextF;
+        els.fPhysicalQty.value = nextF;
         if (res.machineNo) {
           els.fMakineNo.value = mergeMachineNo(els.fMakineNo.value, res.machineNo, actualDec || qty);
           els.quickIssueMachine.value = "";
         }
         const onceki = confirmedModalQty && confirmedModalQty.id === els.fItemId.value.trim() ? confirmedModalQty : null;
-        confirmedModalQty = { id: els.fItemId.value.trim(), s: nextS, f: nextF,
+        confirmedModalQty = { id: els.fItemId.value.trim(), s: curS, f: nextF,
           nereye: mergeMachineNo(onceki?.nereye || "", res.machineNo, actualDec || qty),
           cikis: cleanNum((onceki?.cikis || 0) + (actualDec || qty)) };
         updateModalDiffPreview();
