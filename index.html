@@ -2883,6 +2883,8 @@ function getCachedPhoto(item) {
       isFlushingQueue = true;
       let sent = 0;
       let failed = 0;
+      const gidenler = [];
+      let yeniHata = 0;
 
       try {
         const valid = await ensureValidSession();
@@ -2891,6 +2893,7 @@ function getCachedPhoto(item) {
 
         const snapshot = [...offlineQueue];
         for (const op of snapshot) {
+          const oncekiHata = op.error;
           op.error = "";
           let networkStopped = false;
           try {
@@ -2979,6 +2982,7 @@ break;
               offlineQueue = offlineQueue.filter((item) => item.opId !== op.opId);
               await saveOfflineQueue();
               sent++;
+              gidenler.push(op);
             }
           } catch (err) {
             if (isLikelyNetworkError(err)) {
@@ -2991,12 +2995,16 @@ break;
               if (target) target.error = err.message || "Gönderim hatası";
               await saveOfflineQueue();
               failed++;
+              if (!oncekiHata) yeniHata++;
             }
           }
           if (networkStopped) break;
         }
 
+        if (gidenler.length || yeniHata) kuyrukBildir(gidenler, yeniHata);
         if (sent > 0) {
+          isOfflineMode = false;
+          setConnectionStatus("live", "Canlı");
           showToast(`${sent} çevrimdışı işlem sunucuya eşitlendi.`);
           if (reloadAfter) await loadMaterials(false, true);
         } else if (showFeedback && failed > 0) {
@@ -3009,6 +3017,32 @@ break;
         updateOfflineCacheStatusUI();
         renderOfflineQueueModal();
       }
+    }
+
+    // Çevrimdışı bekleyenler gönderilince bu telefona haber ver (bildirimi açık cihazda)
+    async function kuyrukBildir(gidenler, hatali) {
+      if (safeStorageGet("local", PUSH_FLAG) !== "1" || !("Notification" in window) || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return;
+      const ozet = gidenler.slice(0, 3).map((op) =>
+        `${op.sistem_adi || op.tasnif_no} ${op.type === "mark_counted" ? "sayıldı" : (cleanNum(op.delta) > 0 ? "+" : "") + formatNum(op.delta)}`
+      ).join(", ") + (gidenler.length > 3 ? ` ve ${gidenler.length - 3} işlem daha` : "");
+      const metin = [
+        gidenler.length ? `İnternet geldi: ${gidenler.length} işlem sisteme işlendi (${ozet}).` : "",
+        hatali ? `${hatali} çevrimdışı işlem gönderilemedi, uygulamadan kontrol edin.` : "",
+      ].filter(Boolean).join(" ");
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        await reg.showNotification("Sivas Depo", { body: metin, tag: "cevrimdisi", renotify: true, icon: "./icon-192.png" });
+      } catch {}
+    }
+
+    // Bekleyen işlemi kendiliğinden gönder. Zamanlayıcı, hata almış işlemi sürekli tekrar denemez.
+    function kuyruguDene(olay = false) {
+      if (!authSession || isFlushingQueue || !offlineQueue.length || !navigator.onLine) return;
+      if (!olay && !offlineQueue.some((op) => !op.error)) return;
+      const depoEkrani = !els.appShell.classList.contains("hidden");
+      flushOfflineQueue(false, depoEkrani).then(() => {
+        if (!els.depotSelectScreen.classList.contains("hidden")) fetchDepotSummaryStats();
+      });
     }
 
     function renderOfflineQueueModal() {
@@ -9963,6 +9997,10 @@ updateOfflineCacheStatusUI();
         if (offlineQueue.length > 0) flushOfflineQueue(true);
         else if (authSession && !els.appShell.classList.contains("hidden")) loadMaterials(false, true);
       });
+      // Uygulama öne gelince hemen, internet zayıfsa 10 saniyede bir yeniden dene
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) kuyruguDene(true); });
+      window.addEventListener("pageshow", () => kuyruguDene(true));
+      setInterval(() => kuyruguDene(false), 10000);
       window.addEventListener("offline", () => {
         isOfflineMode = true;
      updateOfflineBanner();
@@ -10156,7 +10194,7 @@ function turAdimlari(bolum) {
       { hedef: "#btnOpenSettings", baslik: "Ayarlar", metin: "Şimdi Ayarlar'ın içine bakalım." },
       { ayarda: true, hedef: "#btnExportExcel", sart: true, baslik: "Excel çıktısı", metin: "Bu deponun listesini renkli Excel (.xlsx) olarak telefonunuza indirir." },
       { ayarda: true, hedef: "#btnTheme", sart: true, baslik: "Tema", metin: "Açık ya da koyu görünümü buradan seçin." },
-      { ayarda: true, hedef: "#offlineCacheStatusBox", sart: true, baslik: "İnternetsiz kullanım", metin: "“3 Depoyu Cihaza İndir” ile internet yokken de listeyi görürsünüz; − / + işlemleri bağlantı gelince gönderilir." },
+      { ayarda: true, hedef: "#offlineCacheStatusBox", sart: true, baslik: "İnternetsiz kullanım", metin: "“3 Depoyu Cihaza İndir” ile internet yokken de listeyi görürsünüz. − / + işlemleri telefonda bekler; internet gelince uygulama açıkken kendiliğinden gönderilir (kapalıysa açtığınız anda). Bildirimler açıksa haber de gelir." },
       { ayarda: true, hedef: "#adminToolsBox > div", sart: true, baslik: "Excel yükleme", metin: "Sistemden inen Excel'i bu depoya yükler. “Depoyu Temizle” bütün depoyu siler ve şifre ister." },
       { ayarda: true, hedef: "#btnExcelGeri", sart: true, baslik: "Yüklemeyi geri alma", metin: "Yanlış Excel yüklediyseniz buradan geri alırsınız. Sonradan elle değiştirdiklerinize dokunulmaz." },
       { ayarda: true, hedef: "#btnDownloadXlsxBackup", sonu: "#btnDownloadJsonBackup", sart: true, baslik: "Tam yedek", metin: "Üç deponun yedeği. Excel okumak için, .json sistemi geri kurmak içindir. İstediğiniz an alabilirsiniz." },
