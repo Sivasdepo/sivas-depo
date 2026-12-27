@@ -1138,7 +1138,7 @@
         <button id="btnCloseOfflineQueue" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none">×</button>
       </div>
       <div id="offlineQueueBody" class="flex-1 overflow-y-auto p-5 space-y-2"></div>
-      <details class="gonderim-gunlugu hidden px-5 pb-3 text-[11px] text-slate-600 dark:text-slate-300"><summary class="font-bold cursor-pointer">Gönderim günlüğü</summary><pre class="mt-1 whitespace-pre-wrap font-mono leading-relaxed"></pre></details>
+      <details class="gonderim-gunlugu hidden px-5 pb-3 text-[11px] text-slate-600 dark:text-slate-300"><summary class="font-bold cursor-pointer">Gönderim günlüğü</summary><pre class="mt-1 max-h-64 overflow-y-auto whitespace-pre-wrap font-mono leading-relaxed"></pre></details>
       <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
         <button id="btnClearQueue" type="button" class="h-9 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 font-bold">Kuyruğu Temizle</button>
         <button id="btnFlushQueueNow" type="button" class="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">Şimdi Eşitle</button>
@@ -1336,7 +1336,7 @@
             </button>
           </div>
           <p id="offlineCacheStatusText" class="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">Kontrol ediliyor...</p>
-          <details class="gonderim-gunlugu hidden mt-2 text-[11px] text-slate-600 dark:text-slate-300"><summary class="font-bold cursor-pointer">Gönderim günlüğü</summary><pre class="mt-1 whitespace-pre-wrap font-mono leading-relaxed"></pre></details>
+          <details class="gonderim-gunlugu hidden mt-2 text-[11px] text-slate-600 dark:text-slate-300"><summary class="font-bold cursor-pointer">Gönderim günlüğü</summary><pre class="mt-1 max-h-64 overflow-y-auto whitespace-pre-wrap font-mono leading-relaxed"></pre></details>
         </div>
 
         <div id="sNotifyBox" class="rounded-2xl bg-white dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 p-4 space-y-2">
@@ -2887,7 +2887,7 @@ function getCachedPhoto(item) {
       };
       offlineQueue.push(entry);
       saveOfflineQueue();
-      gunlukYaz("İnternetsiz işlem sıraya alındı");
+      gunlukYaz(`${gunlukIs(entry)} · internetsiz yapıldı, sırada`);
       if (offlineQueue.length === 1) kuyrukHatirlat();
       allItems = applyQueueOverlay(serverItems, activeDepotCode);
       updateSettingsCounts();
@@ -2940,7 +2940,7 @@ function getCachedPhoto(item) {
           const oncekiHata = op.error;
           op.error = "";
           const basla = Date.now();
-          gunlukYaz("Gönderiliyor");
+          gunlukYaz(`${gunlukIs(op)} · gönderiliyor`);
           let networkStopped = false;
           try {
             let applied = false;
@@ -3029,10 +3029,10 @@ break;
               await saveOfflineQueue();
               sent++;
               gidenler.push(op);
-              gunlukYaz(`Gönderildi (${Math.round((Date.now() - basla) / 1000)} sn)`);
+              gunlukYaz(`${gunlukIs(op)} · gönderildi (${Math.round((Date.now() - basla) / 1000)} sn)`);
             }
           } catch (err) {
-            gunlukYaz(`Gönderilemedi: ${isLikelyNetworkError(err) ? "bağlantı kurulamadı" : "sunucu hatası"} (${err?.name === "AbortError" ? "yanıt gelmedi" : err?.message || err?.name}, ${Math.round((Date.now() - basla) / 1000)} sn)`);
+            gunlukYaz(`${gunlukIs(op)} · gönderilemedi: ${isLikelyNetworkError(err) ? "bağlantı kurulamadı" : "sunucu hatası"} (${err?.name === "AbortError" ? "yanıt gelmedi" : err?.message || err?.name}, ${Math.round((Date.now() - basla) / 1000)} sn)`);
             if (isLikelyNetworkError(err)) {
               isOfflineMode = true;
               updateOfflineBanner();
@@ -3066,6 +3066,7 @@ break;
         }
       } finally {
         isFlushingQueue = false;
+        setTimeout(gunlukGonder, 500);
         updateQueueBadge();
         updateOfflineBanner();
         updateOfflineCacheStatusUI();
@@ -3073,24 +3074,98 @@ break;
       }
     }
 
-    // Gönderim günlüğü: bekleyen işlemin neden gitmediği telefonda sonradan görülebilsin (son 15 satır)
+    // Gönderim günlüğü: cihazda son 15 satır; sunucuya da gider, yöneticiler herkesinkini görür
     const GUNLUK_ANAHTARI = "sivas_depo_gonderim_gunlugu";
-    function gunlukOku() {
-      try { return JSON.parse(safeStorageGet("local", GUNLUK_ANAHTARI)) || []; } catch { return []; }
+    const GUNLUK_GIDEN = "sivas_depo_gunluk_giden";
+    const GUNLUK_TABLO = "gonderim_gunlugu";
+    let ortakGunluk = null;        // sunucudan alınan satırlar
+    let gunlukGonderiliyor = null;
+
+    function gunlukOku(anahtar = GUNLUK_ANAHTARI) {
+      try { return JSON.parse(safeStorageGet("local", anahtar)) || []; } catch { return []; }
+    }
+    const gunlukEposta = () => String(authSession?.user?.email || "").toLowerCase();
+    function gunlukCihaz() {
+      const u = navigator.userAgent;
+      return /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : /Android/.test(u) ? "Android" : /Windows|Macintosh|Linux/.test(u) ? "PC" : "Cihaz";
+    }
+    // Satırda hangi malzeme olduğu yazsın
+    function gunlukIs(op) {
+      const ad = String(op.sistem_adi || "Malzeme").slice(0, 40);
+      if (op.type === "mark_counted") return `${ad} sayım`;
+      const d = cleanNum(op.delta);
+      return `${ad} ${d > 0 ? "+" : "−"}${formatNum(Math.abs(d))}`;
     }
     function gunlukYaz(metin) {
       const liste = gunlukOku();
       const saat = new Date().toLocaleTimeString("tr-TR");
       const son = liste[liste.length - 1];
       if (son && son.m === metin) { son.n = (son.n || 1) + 1; son.son = saat; }
-      else liste.push({ s: saat, m: metin });
+      else {
+        liste.push({ s: saat, m: metin });
+        const email = gunlukEposta();
+        if (email) {
+          const giden = gunlukOku(GUNLUK_GIDEN);
+          giden.push({ kayit_id: `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`, olay_zamani: new Date().toISOString(), yapan_email: email, cihaz: gunlukCihaz(), mesaj: metin.slice(0, 300) });
+          safeStorageSet("local", GUNLUK_GIDEN, JSON.stringify(giden.slice(-100)));
+        }
+      }
       safeStorageSet("local", GUNLUK_ANAHTARI, JSON.stringify(liste.slice(-15)));
       gunlukGoster();
     }
+    // Birikmiş satırları sunucuya yolla (yalnız oturumdaki kullanıcınınkiler); internet yoksa sonraya kalır
+    function gunlukGonder() {
+      if (gunlukGonderiliyor) return gunlukGonderiliyor;
+      const email = gunlukEposta();
+      const paket = gunlukOku(GUNLUK_GIDEN).filter((x) => x.yapan_email === email);
+      if (!email || !navigator.onLine || !paket.length) return Promise.resolve();
+      gunlukGonderiliyor = (async () => {
+        if (!(await ensureValidSession())) return;
+        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${GUNLUK_TABLO}?on_conflict=kayit_id`, {
+          method: "POST",
+          headers: { ...buildHeaders(true), Prefer: "resolution=ignore-duplicates,return=minimal" },
+          body: JSON.stringify(paket),
+        }, 8000);
+        if (!resp.ok) return;
+        const giden = new Set(paket.map((x) => x.kayit_id));
+        safeStorageSet("local", GUNLUK_GIDEN, JSON.stringify(gunlukOku(GUNLUK_GIDEN).filter((x) => !giden.has(x.kayit_id))));
+      })().catch(() => {}).finally(() => { gunlukGonderiliyor = null; });
+      return gunlukGonderiliyor;
+    }
+    // Ortak günlük: veritabanı yöneticiye herkesinkini, diğerlerine yalnız kendisininkini verir
+    async function gunlukYukle() {
+      try {
+        await gunlukGonder();
+        const email = gunlukEposta();
+        if (!email || !navigator.onLine || !(await ensureValidSession())) return;
+        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${GUNLUK_TABLO}?select=kayit_id,olay_zamani,yapan_email,cihaz,mesaj&order=olay_zamani.desc&limit=80`, { headers: buildHeaders(false) }, 8000);
+        if (!resp.ok) return;
+        const satirlar = await resp.json();
+        if (email !== gunlukEposta() || !Array.isArray(satirlar)) return;
+        ortakGunluk = satirlar;
+        gunlukGoster();
+      } catch {}
+    }
+    function gunlukSatiri(x) {
+      const t = new Date(x.olay_zamani);
+      const gun = t.toDateString() === new Date().toDateString() ? "" : `${t.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit" })} `;
+      return `${gun}${t.toLocaleTimeString("tr-TR")}  ${shortUserLabel(x.yapan_email)} · ${x.cihaz}\n   ${x.mesaj}`;
+    }
     function gunlukGoster() {
-      const metin = gunlukOku().map((x) => `${x.s}  ${x.m}${x.n ? ` (${x.n} kez, sonuncu ${x.son})` : ""}`).join("\n");
+      let metin;
+      const sunucuda = new Set((ortakGunluk || []).map((x) => x.kayit_id));
+      const bekleyen = ortakGunluk ? gunlukOku(GUNLUK_GIDEN).filter((x) => x.yapan_email === gunlukEposta() && !sunucuda.has(x.kayit_id)) : [];
+      // sunucuda henüz hiç satır yoksa cihazın kendi satırları görünsün
+      if (ortakGunluk && ortakGunluk.length) {
+        metin = [...ortakGunluk, ...bekleyen].sort((a, b) => Date.parse(a.olay_zamani) - Date.parse(b.olay_zamani)).map(gunlukSatiri).join("\n");
+      } else {
+        metin = gunlukOku().map((x) => `${x.s}  ${x.m}${x.n ? ` (${x.n} kez, sonuncu ${x.son})` : ""}`).join("\n");
+      }
       document.querySelectorAll(".gonderim-gunlugu").forEach((el) => {
-        el.querySelector("pre").textContent = metin || "Henüz kayıt yok. İnternetsiz bir işlem yapınca burada görünür.";
+        const pre = el.querySelector("pre");
+        const altta = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 4;
+        pre.textContent = metin || "Henüz kayıt yok. İnternetsiz bir işlem yapınca burada görünür.";
+        if (altta) pre.scrollTop = pre.scrollHeight;
         el.classList.remove("hidden");
       });
     }
@@ -3137,7 +3212,7 @@ break;
     // Bekleyen işlemi kendiliğinden gönder. Zamanlayıcı, hata almış işlemi sürekli tekrar denemez.
     function kuyruguDene(olay = false) {
       if (!authSession || isFlushingQueue || !offlineQueue.length) return;
-      if (!navigator.onLine) { gunlukYaz("Telefon \"internet yok\" diyor, bekleniyor"); return; }
+      if (!navigator.onLine) { gunlukYaz("Cihaz \"internet yok\" diyor, bekleniyor"); return; }
       if (!olay && !offlineQueue.some((op) => !op.error)) return;
       const depoEkrani = !els.appShell.classList.contains("hidden");
       if (olay) hizliDeneme = 2;
@@ -9612,6 +9687,7 @@ async function updateOwnPassword(currentPassword, newPassword) {
       turKapat();
       stopLiveSync();
       zilHazir = false; zilRozetYaz(0); zilSeritKapat();
+      ortakGunluk = null; gunlukGoster();
       releaseSubscription(buildHeaders(true, false));
       saveSession(null, true);
       isAdmin = false; adminDepots = []; writeDepots = null; adminTableMissing = false; schemaProbed = false;
@@ -10039,7 +10115,7 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
       els.btnCancelPrintReport.addEventListener("click", () => els.printReportModal.classList.add("hidden"));
       els.btnDoPrintReport.addEventListener("click", executePrintReport);
 
-      els.btnOfflineQueue.addEventListener("click", () => { renderOfflineQueueModal(); els.offlineQueueModal.classList.remove("hidden"); });
+      els.btnOfflineQueue.addEventListener("click", () => { renderOfflineQueueModal(); els.offlineQueueModal.classList.remove("hidden"); gunlukYukle(); });
       els.btnCloseOfflineQueue.addEventListener("click", () => els.offlineQueueModal.classList.add("hidden"));
       els.btnFlushQueueNow.addEventListener("click", () => flushOfflineQueue(true));
       els.btnClearQueue.addEventListener("click", async () => {
@@ -10062,6 +10138,7 @@ updateOfflineCacheStatusUI();
         resetTrashView();
         document.getElementById("haftalikYedekBolum").open = false; // her açılışta güncel liste
         document.getElementById("surumDurumu").textContent = `Sizdeki sürüm: ${surumEtiketi()}`;
+        gunlukYukle();
         els.settingsModal.classList.remove("hidden");
       });
       els.btnCloseSettings.addEventListener("click", () => els.settingsModal.classList.add("hidden"));
@@ -10295,7 +10372,7 @@ updateOfflineCacheStatusUI();
   els.photoZoomModal.addEventListener("click", (e) => { if (e.target === els.photoZoomModal) els.photoZoomModal.classList.add("hidden"); });
 
       window.addEventListener("online", () => {
-        if (offlineQueue.length > 0) gunlukYaz("Telefon: internet geldi");
+        if (offlineQueue.length > 0) gunlukYaz("İnternet geldi");
         isOfflineMode = false;
         els.offlineBanner.classList.add("hidden");
         setConnectionStatus("live", "Canlı");
@@ -10329,6 +10406,14 @@ updateOfflineCacheStatusUI();
         if (!document.hidden) kuyruguDene(true);
       });
       gunlukGoster();
+      document.querySelectorAll(".gonderim-gunlugu").forEach((el) => el.addEventListener("toggle", () => {
+        if (!el.open) return;
+        const pre = el.querySelector("pre");
+        pre.scrollTop = pre.scrollHeight;
+        gunlukYukle().then(() => { pre.scrollTop = pre.scrollHeight; });
+      }));
+      setInterval(gunlukGonder, 15000);
+      window.addEventListener("online", () => setTimeout(gunlukGonder, 3000));
       window.addEventListener("pageshow", () => kuyruguDene(true));
       setInterval(() => kuyruguDene(false), 10000);
       window.addEventListener("offline", () => {
@@ -10561,6 +10646,7 @@ function turAdimlari(bolum) {
       { ayarda: true, hedef: "#btnExportExcel", sart: true, baslik: "Excel çıktısı", metin: "Bu deponun listesini renkli Excel (.xlsx) olarak telefonunuza indirir." },
       { ayarda: true, hedef: "#btnTheme", sart: true, baslik: "Tema", metin: "Açık ya da koyu görünümü buradan seçin." },
       { ayarda: true, hedef: "#offlineCacheStatusBox", sart: true, baslik: "İnternetsiz kullanım", metin: "“3 Depoyu Cihaza İndir” ile internet yokken de listeyi görürsünüz. − / + işlemleri telefonda bekler; internet gelince uygulama açıkken kendiliğinden gönderilir (kapalıysa açtığınız anda). Bildirimler açıksa beklerken hatırlatma, gönderilince haber gelir." },
+      { ayarda: true, hedef: "#offlineCacheStatusBox .gonderim-gunlugu", sart: true, baslik: "Gönderim günlüğü", metin: "İnternetsiz yapılan işlemin ne zaman gittiğini, kim ve hangi cihazdan yaptığını yazar. " + (adminDepots.length ? "Yöneticiler herkesinkini görür." : "Siz kendi kayıtlarınızı görürsünüz.") },
       { ayarda: true, hedef: "#adminToolsBox > div", sart: true, baslik: "Excel yükleme", metin: "Sistemden inen Excel'i bu depoya yükler. “Depoyu Temizle” bütün depoyu siler ve şifre ister." },
       { ayarda: true, hedef: "#btnExcelGeri", sart: true, baslik: "Yüklemeyi geri alma", metin: "Yanlış Excel yüklediyseniz buradan geri alırsınız. Sonradan elle değiştirdiklerinize dokunulmaz." },
       { ayarda: true, hedef: "#btnDownloadXlsxBackup", sonu: "#btnDownloadJsonBackup", sart: true, baslik: "Tam yedek", metin: "Üç deponun yedeği. Excel okumak için, .json sistemi geri kurmak içindir. İstediğiniz an alabilirsiniz." },
