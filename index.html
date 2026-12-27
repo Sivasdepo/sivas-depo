@@ -1285,6 +1285,10 @@
 
       <div class="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
         <button id="btnTurTekrar" type="button" class="w-full h-11 rounded-xl border border-sky-600 text-sky-700 dark:text-sky-300 text-xs font-bold transition">📖 Tanıtım Turunu Göster</button>
+        <div class="space-y-1.5">
+          <button id="btnSurumDenetle" type="button" class="w-full h-11 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-xs font-bold transition">🔄 Güncellemeyi Denetle</button>
+          <p id="surumDurumu" class="text-[11px] leading-relaxed text-center text-slate-600 dark:text-slate-300"></p>
+        </div>
         <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-4 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="font-bold text-slate-700 dark:text-slate-200">Aktif Oturum</span>
@@ -10043,6 +10047,7 @@ updateOfflineCacheStatusUI();
         renderNotifyState();
         resetTrashView();
         document.getElementById("haftalikYedekBolum").open = false; // her açılışta güncel liste
+        document.getElementById("surumDurumu").textContent = `Sizdeki sürüm: ${surumEtiketi()}`;
         els.settingsModal.classList.remove("hidden");
       });
       els.btnCloseSettings.addEventListener("click", () => els.settingsModal.classList.add("hidden"));
@@ -10347,8 +10352,8 @@ else if (document.getElementById("changePasswordModal")?.classList.contains("hid
       });
     }
 
-    function surumEtiketi() {
-return new Date(Date.parse(document.lastModified) || Date.now()).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    function surumEtiketi(zaman = Date.parse(document.lastModified) || Date.now()) {
+return new Date(zaman).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 function showUpdateModal(onLater) {
@@ -10372,23 +10377,57 @@ function registerOptionalServiceWorker() {
 const loaded = Date.parse(document.lastModified) || Date.now();
 document.getElementById("dsVersion").textContent = `Sürüm: ${surumEtiketi()}`;
 document.getElementById("headerVersion").textContent = `• Sürüm: ${surumEtiketi()}`;
+let skipped = 0;
+// Sitedeki sürümün zamanı; sunucuya ulaşılamazsa hata verir
+const sunucudakiSurum = async () => {
+const r = await fetchWithTimeout(`./index.html?v=${Date.now()}`, { method: "HEAD", cache: "no-store" }, 8000);
+const t = Date.parse(r.headers.get("last-modified"));
+if (!r.ok || !t) throw new Error(`HTTP ${r.status}`);
+return t;
+};
+const sor = (server) => {
+if (!document.getElementById("updateModal")) showUpdateModal(() => { skipped = server; });
+};
+
+document.getElementById("btnSurumDenetle")?.addEventListener("click", async () => {
+const yaz = (m) => { document.getElementById("surumDurumu").textContent = m; };
+const sizde = `Sizdeki sürüm: ${surumEtiketi()}`;
+if (!navigator.onLine) { yaz(`İnternet yok, denetlenemedi. ${sizde}`); return; }
+yaz("Denetleniyor...");
+try {
+const server = await sunucudakiSurum();
+if (server > loaded + 5000) { yaz(`Yeni sürüm var: ${surumEtiketi(server)}. ${sizde}`); sor(server); }
+else yaz(`Güncel ✓ ${sizde}`);
+} catch {
+yaz(`Siteye ulaşılamadı, birazdan yeniden deneyin. ${sizde}`);
+}
+});
+
 if (location.protocol !== "https:") return;
 const seen = Number(safeStorageGet("local", "sivas_depo_surum")) || 0;
 if (seen && loaded > seen) showToast(`Uygulama güncellendi ✓ Sürüm: ${surumEtiketi()}`);
 safeStorageSet("local", "sivas_depo_surum", String(Math.max(loaded, seen)));
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
-let skipped = 0;
+
+let deneme = 0, tekrar = null;
 const check = async () => {
+clearTimeout(tekrar);
 if (!navigator.onLine || document.hidden || document.getElementById("updateModal")) return;
 try {
-const r = await fetch(`./index.html?v=${Date.now()}`, { method: "HEAD", cache: "no-store" });
-const server = Date.parse(r.headers.get("last-modified"));
-if (r.ok && server > loaded + 5000 && server > skipped) showUpdateModal(() => { skipped = server; });
-} catch {}
+const server = await sunucudakiSurum();
+deneme = 0;
+if (server > loaded + 5000 && server > skipped) sor(server);
+} catch {
+// uygulama öne geldiği anda bağlantı hazır olmayabilir
+if (deneme < 3) tekrar = setTimeout(check, [3000, 8000, 20000][deneme++]);
+}
 };
+const bastan = () => { deneme = 0; check(); };
 setTimeout(check, 4000);
-setInterval(check, 5 * 60 * 1000);
-document.addEventListener("visibilitychange", check);
+setInterval(check, 60 * 1000);
+document.addEventListener("visibilitychange", bastan);
+window.addEventListener("online", bastan);
+window.addEventListener("pageshow", bastan);
 }
 
 // ---- İlk açılış tanıtım turu ----
@@ -10513,6 +10552,7 @@ function turAdimlari(bolum) {
       { ayarda: true, hedef: "#haftalikYedekBolum", sart: true, baslik: "Haftalık yedek", metin: "Her Pazar 23:59'da yedek kendiliğinden alınır. Klasörü açın, tarihe göre Excel ya da .json indirin." },
       { ayarda: true, hedef: "#btnShowTrash", sart: true, baslik: "Silinen malzemeler", metin: "Silinen kayıtları buradan geri getirirsiniz." },
       { ayarda: true, hedef: "#sNotifyBox", sart: true, baslik: "Bildirimler", metin: "“Bildirimleri Aç” deyin; stok giriş-çıkışı ve kritik seviye telefonunuza gelir. iPhone'da önce ana ekrana ekleyin." },
+      { ayarda: true, hedef: "#btnSurumDenetle", sart: true, baslik: "Güncelleme", metin: "Yeni sürüm çıkınca uygulama kendiliğinden sorar. Sormadıysa buradan denetleyin; telefonunuzdaki sürümü de gösterir." },
       { ayarda: true, hedef: "#btnTurTekrar", baslik: "Hepsi bu!", metin: "Bu turu istediğiniz zaman buradan tekrar açabilirsiniz." },
     ]),
   ];
