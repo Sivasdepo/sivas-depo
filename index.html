@@ -2887,7 +2887,7 @@ function getCachedPhoto(item) {
       };
       offlineQueue.push(entry);
       saveOfflineQueue();
-      gunlukYaz(`${gunlukIs(entry)} · internetsiz yapıldı, sırada`);
+      gunlukYaz(`${gunlukIs(entry)} · internetsiz yapıldı, sırada`, true);
       if (offlineQueue.length === 1) kuyrukHatirlat();
       allItems = applyQueueOverlay(serverItems, activeDepotCode);
       updateSettingsCounts();
@@ -2940,7 +2940,7 @@ function getCachedPhoto(item) {
           const oncekiHata = op.error;
           op.error = "";
           const basla = Date.now();
-          gunlukYaz(`${gunlukIs(op)} · gönderiliyor`);
+          gunlukYaz(`${gunlukIs(op)} · gönderiliyor`, true);
           let networkStopped = false;
           try {
             let applied = false;
@@ -2960,9 +2960,9 @@ function getCachedPhoto(item) {
               const cur = rows[0];
 // Bu işlem sunucuya daha önce yazılmışsa tekrar uygulama
 if (op.type === "fiziki_delta" && [cur.son_islem_zamani, cur.son_sayim_tarihi].some((t) => t && Date.parse(t) === Date.parse(op.createdAt))) {
-if (op.parcalar?.length) await cikisKayitlari({ depo_kodu: op.depo_kodu, malzeme_id: op.id, tasnif_no: op.tasnif_no, sistem_adi: op.sistem_adi, not_aciklama: "Çevrimdışı kuyruktan eşitlendi", created_at: op.createdAt }, op.parcalar,
+if (op.parcalar?.length) await cikisKayitlari({ depo_kodu: op.depo_kodu, malzeme_id: op.id, tasnif_no: op.tasnif_no, sistem_adi: op.sistem_adi, not_aciklama: "Çevrimdışı kuyruktan eşitlendi", created_at: op.createdAt, kuyruktan: true }, op.parcalar,
   { tur: "inline_eksi", eskiF: cleanNum(cleanNum(cur.fiziki_sayisi) - cleanNum(op.delta)), sonF: cleanNum(cur.fiziki_sayisi), eskiS: cleanNum(cur.sistem_sayisi), sonS: cleanNum(cur.sistem_sayisi), not: "" });
-else await logMovement({ ...kuyrukCikisi(op), depo_kodu: op.depo_kodu, malzeme_id: op.id, tasnif_no: op.tasnif_no, sistem_adi: op.sistem_adi, islem_turu: cleanNum(op.delta) < 0 ? "inline_eksi" : "inline_arti", eski_sistem: cleanNum(cur.sistem_sayisi), eski_fiziki: cleanNum(cur.fiziki_sayisi - cleanNum(op.delta)), yeni_fiziki: cleanNum(cur.fiziki_sayisi), fark_fiziki: cleanNum(op.delta), not_aciklama: "Gecikmeli bağlantıda kaydedildi" });
+else await logMovement({ ...kuyrukCikisi(op), kuyruktan: true, depo_kodu: op.depo_kodu, malzeme_id: op.id, tasnif_no: op.tasnif_no, sistem_adi: op.sistem_adi, islem_turu: cleanNum(op.delta) < 0 ? "inline_eksi" : "inline_arti", eski_sistem: cleanNum(cur.sistem_sayisi), eski_fiziki: cleanNum(cur.fiziki_sayisi - cleanNum(op.delta)), yeni_fiziki: cleanNum(cur.fiziki_sayisi), fark_fiziki: cleanNum(op.delta), not_aciklama: "Gecikmeli bağlantıda kaydedildi" });
 applied = true;
 break;
 }
@@ -2987,9 +2987,10 @@ break;
                     patch.makine_no = "";
                   }
                   await patchMaterialForDepot(op.depo_kodu, op.id, patch, { fiziki_sayisi: cur.fiziki_sayisi });
-                  if (op.parcalar?.length) await cikisKayitlari({ depo_kodu: op.depo_kodu, malzeme_id: op.id, tasnif_no: op.tasnif_no, sistem_adi: op.sistem_adi, not_aciklama: "Çevrimdışı kuyruktan eşitlendi", created_at: op.createdAt }, op.parcalar,
+                  if (op.parcalar?.length) await cikisKayitlari({ depo_kodu: op.depo_kodu, malzeme_id: op.id, tasnif_no: op.tasnif_no, sistem_adi: op.sistem_adi, not_aciklama: "Çevrimdışı kuyruktan eşitlendi", created_at: op.createdAt, kuyruktan: true }, op.parcalar,
                     { tur: "inline_eksi", eskiF: oldF, sonF: nextF, eskiS: cleanNum(cur.sistem_sayisi), sonS: cleanNum(cur.sistem_sayisi), not: cur.makine_no || "" });
                   else await logMovement({
+                    kuyruktan: true,
                     depo_kodu: op.depo_kodu,
                     malzeme_id: op.id,
                     tasnif_no: op.tasnif_no,
@@ -3007,6 +3008,7 @@ break;
                 } else if (op.type === "mark_counted") {
                   await patchMaterialForDepot(op.depo_kodu, op.id, patch);
                   await logMovement({
+                    kuyruktan: true,
                     depo_kodu: op.depo_kodu,
                     malzeme_id: op.id,
                     tasnif_no: op.tasnif_no,
@@ -3031,7 +3033,7 @@ break;
               await saveOfflineQueue();
               sent++;
               gidenler.push(op);
-              gunlukYaz(`${gunlukIs(op)} · gönderildi (${Math.round((Date.now() - basla) / 1000)} sn)`);
+              gunlukYaz(`${gunlukIs(op)} · gönderildi (${Math.round((Date.now() - basla) / 1000)} sn)`, true);
             }
           } catch (err) {
             gunlukYaz(`${gunlukIs(op)} · gönderilemedi: ${isLikelyNetworkError(err) ? "bağlantı kurulamadı" : "sunucu hatası"} (${err?.name === "AbortError" ? "yanıt gelmedi" : err?.message || err?.name}, ${Math.round((Date.now() - basla) / 1000)} sn)`);
@@ -3098,11 +3100,38 @@ break;
       const d = cleanNum(op.delta);
       return `${ad} ${d > 0 ? "+" : "−"}${formatNum(Math.abs(d))}`;
     }
-    function gunlukYaz(metin) {
+    // İnternet varken yapılan işlemin satırı (internetsiz gidenler gönderim sırasında ayrıca yazılır)
+    function gunlukIslem(e) {
+      const ad = String(e.sistem_adi || "").slice(0, 40), d = cleanNum(e.fark_fiziki);
+      const fark = d ? `${d > 0 ? "+" : "−"}${formatNum(Math.abs(d))}` : "";
+      if (!ad) return String(e.not_aciklama || "Toplu işlem");
+      switch (e.islem_turu) {
+        case "inline_eksi": case "inline_arti": return `${ad} ${fark}`;
+        case "geri_al": return fark ? `${ad} ${fark} (geri alma)` : `${ad} sayım geri alındı`;
+        case "sayim_dogrulama": return `${ad} sayım`;
+        case "yeni_kayit": return `${ad} yeni kayıt`;
+        case "silme": return `${ad} silindi`;
+        case "geri_getirme": return `${ad} geri getirildi`;
+        case "takip_temizle": return `${ad} makine notu temizlendi`;
+        default: return `${ad} düzenlendi${fark ? ` (${fark})` : ""}`;
+      }
+    }
+    let gunlukZamanlayici = null;
+    function gunlukKaydet(metin) {
+      gunlukYaz(`${metin} · kaydedildi`, true);
+      clearTimeout(gunlukZamanlayici);
+      gunlukZamanlayici = setTimeout(gunlukGonder, 1500);
+    }
+    // Günlük açık duruyorsa başka cihazlarda yapılanlar da kendiliğinden gelsin
+    function gunlukTazele() {
+      const acik = [...document.querySelectorAll(".gonderim-gunlugu")].some((el) => el.open && el.offsetParent !== null);
+      if (acik && !document.hidden) gunlukYukle(); else gunlukGonder();
+    }
+    function gunlukYaz(metin, ayri = false) {
       const liste = gunlukOku();
       const saat = new Date().toLocaleTimeString("tr-TR");
       const son = liste[liste.length - 1];
-      if (son && son.m === metin) { son.n = (son.n || 1) + 1; son.son = saat; }
+      if (!ayri && son && son.m === metin) { son.n = (son.n || 1) + 1; son.son = saat; }
       else {
         liste.push({ s: saat, m: metin });
         const email = gunlukEposta();
@@ -3112,7 +3141,7 @@ break;
           safeStorageSet("local", GUNLUK_GIDEN, JSON.stringify(giden.slice(-100)));
         }
       }
-      safeStorageSet("local", GUNLUK_ANAHTARI, JSON.stringify(liste.slice(-15)));
+      safeStorageSet("local", GUNLUK_ANAHTARI, JSON.stringify(liste.slice(-30)));
       gunlukGoster();
     }
     // Birikmiş satırları sunucuya yolla (yalnız oturumdaki kullanıcınınkiler); internet yoksa sonraya kalır
@@ -3140,7 +3169,7 @@ break;
         await gunlukGonder();
         const email = gunlukEposta();
         if (!email || !navigator.onLine || !(await ensureValidSession())) return;
-        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${GUNLUK_TABLO}?select=kayit_id,olay_zamani,yapan_email,cihaz,mesaj&order=olay_zamani.desc&limit=80`, { headers: buildHeaders(false) }, 8000);
+        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${GUNLUK_TABLO}?select=kayit_id,olay_zamani,yapan_email,cihaz,mesaj&order=olay_zamani.desc&limit=150`, { headers: buildHeaders(false) }, 8000);
         if (!resp.ok) return;
         const satirlar = await resp.json();
         if (email !== gunlukEposta() || !Array.isArray(satirlar)) return;
@@ -3166,7 +3195,7 @@ break;
       document.querySelectorAll(".gonderim-gunlugu").forEach((el) => {
         const pre = el.querySelector("pre");
         const altta = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 4;
-        pre.textContent = metin || "Henüz kayıt yok. İnternetsiz bir işlem yapınca burada görünür.";
+        pre.textContent = metin || "Henüz kayıt yok. Yapılan işlemler burada görünür.";
         if (altta) pre.scrollTop = pre.scrollHeight;
         el.classList.remove("hidden");
       });
@@ -3488,6 +3517,7 @@ break;
 
     async function logMovement(entry) {
       if (!hasMovementsTable || !authSession || !navigator.onLine) return;
+      if (!entry.kuyruktan) gunlukKaydet(gunlukIslem(entry));
       try {
         const payload = {
           depo_kodu: entry.depo_kodu || activeDepotCode,
@@ -6925,6 +6955,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         const sonuc = await resp.json();
         const yeni = new Set(sonuc.map(istisnaiAnahtar));
         istisnaiYaz([...istisnaiSatirlar.filter((r) => !yeni.has(istisnaiAnahtar(r))), ...sonuc].sort((a, b) => istisnaiAnahtar(a).localeCompare(istisnaiAnahtar(b), "tr")));
+        gunlukKaydet(`İstisnai liste: ${String(kayit.ad || kayit.tasnif_no).slice(0, 40)} eklendi`);
         showToast(`${kayit.tasnif_no} istisnai listeye eklendi.`);
       } catch (err) {
         showToast(err.message || "Eklenemedi.", true);
@@ -6942,6 +6973,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         if (!resp.ok) throw new Error(resp.status === 401 || resp.status === 403 ? "Yetkiniz yok." : "Silinemedi. İnterneti kontrol edin.");
         const silinen = new Set((await resp.json()).map(istisnaiAnahtar));
         istisnaiYaz(istisnaiSatirlar.filter((r) => !silinen.has(istisnaiAnahtar(r))));
+        gunlukKaydet(`İstisnai liste: ${String(kayit.ad || kayit.tasnif_no).slice(0, 40)} silindi`);
         showToast(`${kayit.tasnif_no} listeden silindi.`, false, { label: "Geri Al", onClick: () => istisnaiEkle(kayit) });
       } catch (err) {
         showToast(err.message || "Silinemedi.", true);
@@ -7208,6 +7240,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         });
         if (!resp.ok) throw new Error(resp.status === 401 || resp.status === 403 ? "Yetkiniz yok." : "Eklenemedi. Sayılar değişmiş olabilir, defteri yeniden açın.");
         // makine yazıldıysa karttaki nota da işlenir; "Düşüldü" deyince oradan silinir
+        gunlukKaydet(`Defter: ${String(kayit.it.sistem_adi || kayit.it.tasnif_no).slice(0, 40)} ${formatNum(adet)} adet eklendi`);
         await defterTakipNotu({ kaynak: "eksik", depo_kodu: "loko", malzeme_id: kayit.it.id, tasnif_no: kayit.it.tasnif_no, nereye, miktar: adet }, false);
         await loadDefter();
         loadMaterials(false, true);
@@ -7245,7 +7278,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
             method: "POST", headers: buildHeaders(true, false), body: JSON.stringify({ p_ids: [Number(r.id)], p_dusuldu: dusuldu }),
           });
           if (!resp.ok) throw new Error(resp.status === 401 || resp.status === 403 ? "Yetkiniz yok." : "İşaretlenemedi. İnterneti kontrol edin.");
-          if ((await resp.json().catch(() => 1)) !== 0) { sayi++; await defterTakipNotu(r, dusuldu); }
+          if ((await resp.json().catch(() => 1)) !== 0) { sayi++; gunlukKaydet(`Defter: ${String(r.ad || r.tasnif_no).slice(0, 40)} ${dusuldu ? "düşüldü" : "yeniden düşülmemiş"}`); await defterTakipNotu(r, dusuldu); }
         }
         await loadDefter();
         loadMaterials(false, true);
@@ -7319,6 +7352,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         if (!resp.ok) throw new Error(resp.status === 401 || resp.status === 403 ? "Yetkiniz yok." : "İşaretlenemedi. İnterneti kontrol edin.");
         const sonuc = await resp.json();
         const dusen = sonuc.map((x) => ({ ...satirlar.find((r) => Number(r.id) === Number(x.eski_id)), id: x.id, miktar: x.miktar }));
+        if (dusen.length) gunlukKaydet(`Defter: ${String(dusen[0].ad || satir.tasnif_no).slice(0, 40)} ${formatNum(adet)} adet düşüldü`);
         for (const r of dusen) await defterTakipNotu(r, true);
         await loadDefter();
         loadMaterials(false, true);
@@ -7342,6 +7376,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
           const resp = await fetch(`${supabaseUrl}/rest/v1/rpc/defter_sil`, { method: "POST", headers: buildHeaders(true, false), body: JSON.stringify({ p_id: Number(r.id) }) });
           if (!resp.ok) throw new Error("Silinemedi (yönetici yetkisi gerekir).");
         }
+        gunlukKaydet(`Defter: ${String(satir.ad || satir.tasnif_no).slice(0, 40)} satırı silindi`);
         await loadDefter();
         showToast("Satır defterden silindi.");
       } catch (err) {
@@ -8789,7 +8824,9 @@ async function excelRpc(ad, govde) {
         if (/ZATEN_GERI_ALINDI/.test(detay)) throw new Error("Bu yükleme daha önce geri alınmış.");
         throw new Error(`İşlem yapılamadı, hiçbir şey değişmedi (HTTP ${resp.status}).`);
       }
-      return resp.json();
+      const sonuc = await resp.json();
+      gunlukKaydet(ad === "excel_yukle" ? `Excel yüklendi: ${sonuc.guncellenen || 0} güncellendi, ${sonuc.eklenen || 0} eklendi` : "Excel yüklemesi geri alındı");
+      return sonuc;
     }
 
     let excelGeriListe = [];
@@ -10399,7 +10436,7 @@ updateOfflineCacheStatusUI();
         pre.scrollTop = pre.scrollHeight;
         gunlukYukle().then(() => { pre.scrollTop = pre.scrollHeight; });
       }));
-      setInterval(gunlukGonder, 15000);
+      setInterval(gunlukTazele, 15000);
       window.addEventListener("online", () => setTimeout(gunlukGonder, 3000));
       window.addEventListener("pageshow", () => kuyruguDene(true));
       setInterval(() => kuyruguDene(false), 10000);
@@ -10633,7 +10670,7 @@ function turAdimlari(bolum) {
       { ayarda: true, hedef: "#btnExportExcel", sart: true, baslik: "Excel çıktısı", metin: "Bu deponun listesini renkli Excel (.xlsx) olarak telefonunuza indirir." },
       { ayarda: true, hedef: "#btnTheme", sart: true, baslik: "Tema", metin: "Açık ya da koyu görünümü buradan seçin." },
       { ayarda: true, hedef: "#offlineCacheStatusBox", sart: true, baslik: "İnternetsiz kullanım", metin: "“3 Depoyu Cihaza İndir” ile internet yokken de listeyi görürsünüz. − / + işlemleri telefonda bekler; internet gelince uygulama açıkken kendiliğinden gönderilir (kapalıysa açtığınız anda). Bildirimler açıksa beklerken hatırlatma, gönderilince haber gelir." },
-      { ayarda: true, hedef: "#offlineCacheStatusBox .gonderim-gunlugu", sart: true, baslik: "Gönderim günlüğü", metin: "İnternetsiz yapılan işlemin ne zaman gittiğini, kim ve hangi cihazdan yaptığını yazar. " + (adminDepots.length ? "Yöneticiler herkesinkini görür." : "Siz kendi kayıtlarınızı görürsünüz.") },
+      { ayarda: true, hedef: "#offlineCacheStatusBox .gonderim-gunlugu", sart: true, baslik: "Gönderim günlüğü", metin: "Yapılan işlemleri saat, kullanıcı ve cihazla yazar. İnternetsiz yapılan işlemin ne zaman gittiği de burada görünür. " + (adminDepots.length ? "Yöneticiler herkesinkini görür." : "Siz kendi kayıtlarınızı görürsünüz.") },
       { ayarda: true, hedef: "#adminToolsBox > div", sart: true, baslik: "Excel yükleme", metin: "Sistemden inen Excel'i bu depoya yükler. “Depoyu Temizle” bütün depoyu siler ve şifre ister." },
       { ayarda: true, hedef: "#btnExcelGeri", sart: true, baslik: "Yüklemeyi geri alma", metin: "Yanlış Excel yüklediyseniz buradan geri alırsınız. Sonradan elle değiştirdiklerinize dokunulmaz." },
       { ayarda: true, hedef: "#btnDownloadXlsxBackup", sonu: "#btnDownloadJsonBackup", sart: true, baslik: "Tam yedek", metin: "Üç deponun yedeği. Excel okumak için, .json sistemi geri kurmak içindir. İstediğiniz an alabilirsiniz." },
