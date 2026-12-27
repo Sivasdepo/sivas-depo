@@ -3073,8 +3073,8 @@ break;
     function gunlukGoster() {
       const metin = gunlukOku().map((x) => `${x.s}  ${x.m}${x.n ? ` (${x.n} kez, sonuncu ${x.son})` : ""}`).join("\n");
       document.querySelectorAll(".gonderim-gunlugu").forEach((el) => {
-        el.querySelector("pre").textContent = metin;
-        el.classList.toggle("hidden", !metin);
+        el.querySelector("pre").textContent = metin || "Henüz kayıt yok. İnternetsiz bir işlem yapınca burada görünür.";
+        el.classList.remove("hidden");
       });
     }
 
