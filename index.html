@@ -1770,6 +1770,7 @@ ALTER TABLE public.malzemeler ADD COLUMN IF NOT EXISTS makine_no text DEFAULT ''
 ALTER TABLE public.malzemeler ADD COLUMN IF NOT EXISTS min_stok numeric DEFAULT 0;
 ALTER TABLE public.malzemeler ADD COLUMN IF NOT EXISTS son_sayim_tarihi timestamptz;
 ALTER TABLE public.malzemeler ADD COLUMN IF NOT EXISTS son_sayim_yapan text DEFAULT '';
+ALTER TABLE public.malzemeler ADD COLUMN IF NOT EXISTS son_islem_zamani timestamptz;
 ALTER TABLE public.malzemeler ADD COLUMN IF NOT EXISTS skt_tarihi date;
 UPDATE public.malzemeler SET depo_kodu='loko' WHERE depo_kodu IS NULL OR btrim(depo_kodu)='';
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='malzemeler' AND column_name='foto_var') THEN
@@ -2868,7 +2869,6 @@ function getCachedPhoto(item) {
           } else if (op.machineMode === "clear") {
             target.makine_no = "";
           }
-          target.son_sayim_tarihi = op.createdAt;
         } else if (op.type === "mark_counted") {
           target.son_sayim_tarihi = op.createdAt;
           target.son_sayim_yapan = op.userEmail || "";
@@ -2946,7 +2946,7 @@ function getCachedPhoto(item) {
             let applied = false;
             for (let attempt = 0; attempt < 2; attempt++) {
               const filterPart = depoColumnMissing ? "" : `&depo_kodu=eq.${encodeURIComponent(op.depo_kodu)}`;
-              const selCols = "id,sistem_sayisi,fiziki_sayisi" + (detectedColumns.has("makine_no") ? ",makine_no" : "") + (detectedColumns.has("son_sayim_tarihi") ? ",son_sayim_tarihi" : "");
+              const selCols = "id,sistem_sayisi,fiziki_sayisi" + (detectedColumns.has("makine_no") ? ",makine_no" : "") + (detectedColumns.has("son_islem_zamani") ? ",son_islem_zamani" : "") + (detectedColumns.has("son_sayim_tarihi") ? ",son_sayim_tarihi" : "");
               const getResp = await fetchWithTimeout(
                 `${supabaseUrl}/rest/v1/${TABLE_NAME}?select=${selCols}&id=eq.${encodeURIComponent(op.id)}${filterPart}`,
                 { headers: buildHeaders(false) },
@@ -2959,7 +2959,7 @@ function getCachedPhoto(item) {
               }
               const cur = rows[0];
 // Bu işlem sunucuya daha önce yazılmışsa tekrar uygulama
-if (op.type === "fiziki_delta" && cur.son_sayim_tarihi && Date.parse(cur.son_sayim_tarihi) === Date.parse(op.createdAt)) {
+if (op.type === "fiziki_delta" && [cur.son_islem_zamani, cur.son_sayim_tarihi].some((t) => t && Date.parse(t) === Date.parse(op.createdAt))) {
 if (op.parcalar?.length) await cikisKayitlari({ depo_kodu: op.depo_kodu, malzeme_id: op.id, tasnif_no: op.tasnif_no, sistem_adi: op.sistem_adi, not_aciklama: "Çevrimdışı kuyruktan eşitlendi", created_at: op.createdAt }, op.parcalar,
   { tur: "inline_eksi", eskiF: cleanNum(cleanNum(cur.fiziki_sayisi) - cleanNum(op.delta)), sonF: cleanNum(cur.fiziki_sayisi), eskiS: cleanNum(cur.sistem_sayisi), sonS: cleanNum(cur.sistem_sayisi), not: "" });
 else await logMovement({ ...kuyrukCikisi(op), depo_kodu: op.depo_kodu, malzeme_id: op.id, tasnif_no: op.tasnif_no, sistem_adi: op.sistem_adi, islem_turu: cleanNum(op.delta) < 0 ? "inline_eksi" : "inline_arti", eski_sistem: cleanNum(cur.sistem_sayisi), eski_fiziki: cleanNum(cur.fiziki_sayisi - cleanNum(op.delta)), yeni_fiziki: cleanNum(cur.fiziki_sayisi), fark_fiziki: cleanNum(op.delta), not_aciklama: "Gecikmeli bağlantıda kaydedildi" });
@@ -2968,8 +2968,10 @@ break;
 }
               const nowIso = op.createdAt || new Date().toISOString();
               const patch = {};
-              if (detectedColumns.has("son_sayim_tarihi")) patch.son_sayim_tarihi = nowIso;
-              if (detectedColumns.has("son_sayim_yapan")) patch.son_sayim_yapan = op.userEmail || authSession?.user?.email || "";
+              if (op.type === "mark_counted") {
+                if (detectedColumns.has("son_sayim_tarihi")) patch.son_sayim_tarihi = nowIso;
+                if (detectedColumns.has("son_sayim_yapan")) patch.son_sayim_yapan = op.userEmail || authSession?.user?.email || "";
+              } else if (detectedColumns.has("son_islem_zamani")) patch.son_islem_zamani = nowIso;
 
               try {
                 if (op.type === "fiziki_delta") {
@@ -3405,7 +3407,7 @@ break;
           depoColumnMissing = !detectedColumns.has("depo_kodu");
           schemaProbed = true;
         } else {
-          const allOptional = "id,depo_kodu,isci_adi,birim,foto_data,foto_var,makine_no,min_stok,son_sayim_tarihi,son_sayim_yapan,skt_tarihi";
+          const allOptional = "id,depo_kodu,isci_adi,birim,foto_data,foto_var,makine_no,min_stok,son_sayim_tarihi,son_sayim_yapan,son_islem_zamani,skt_tarihi";
           const p = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${TABLE_NAME}?select=${allOptional}&limit=1`, { headers: buildHeaders(false) }, 6000);
           if (p.ok) {
             detectedColumns = new Set(allOptional.split(","));
@@ -5670,10 +5672,8 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
       const prevMachine = String(item.makine_no || "");
       const wasZeroed = isZeroedItem(item);
       const delta = cleanNum(parsed - prevVal);
-      const nowIso = restoreCount ? restoreCount.t : new Date().toISOString();
-      const userEm = restoreCount ? restoreCount.by : (authSession?.user?.email || "");
+      const nowIso = new Date().toISOString();
       const rawPrev = item.fiziki_sayisi;
-      const before = { t: item.son_sayim_tarihi || null, by: item.son_sayim_yapan || "" };
 
       if (!navigator.onLine || isOfflineMode) {
         if (isUndo) { showToast("Çevrimdışı modda geri alma için kuyruk bildirimindeki Geri Al butonunu kullanın.", true); return; }
@@ -5699,18 +5699,13 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
 
       item.fiziki_sayisi = parsed;
       if (nextMachine !== null) item.makine_no = nextMachine;
-      if (detectedColumns.has("son_sayim_tarihi")) {
-        item.son_sayim_tarihi = nowIso;
-        item.son_sayim_yapan = userEm;
-      }
       const nowZeroed = isZeroedItem(item);
       applyFiltersAndRender();
       duzenleyiTazele(idStr);
 
       const patch = { fiziki_sayisi: parsed };
       if (nextMachine !== null && detectedColumns.has("makine_no")) patch.makine_no = nextMachine;
-      if (detectedColumns.has("son_sayim_tarihi")) patch.son_sayim_tarihi = nowIso;
-      if (detectedColumns.has("son_sayim_yapan")) patch.son_sayim_yapan = userEm;
+      if (detectedColumns.has("son_islem_zamani")) patch.son_islem_zamani = nowIso;
 
       inlineTimers.set(idStr, true);
       setConnectionStatus("sync", "Kaydediliyor...");
@@ -5726,10 +5721,6 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
         if (srv) {
           srv.fiziki_sayisi = parsed;
           if (nextMachine !== null) srv.makine_no = nextMachine;
-          if (detectedColumns.has("son_sayim_tarihi")) {
-            srv.son_sayim_tarihi = nowIso;
-            srv.son_sayim_yapan = userEm;
-          }
         }
         saveDepotCache(activeDepotCode, serverItems);
         updateSettingsCounts();
@@ -5767,7 +5758,7 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
         if (!isUndo) {
           showToast(msg, false, {
             label: "Geri Al",
-            onClick: () => applyInlineFizikiImmediate(idStr, prevVal, prevMachine, null, true, { ...before, parcalar: machineMeta?.parcalar }),
+            onClick: () => applyInlineFizikiImmediate(idStr, prevVal, prevMachine, null, true, { parcalar: machineMeta?.parcalar }),
           });
         } else {
           showToast(`Geri alındı: ${item.tasnif_no} (${formatNum(parsed)}).`);
@@ -6266,10 +6257,6 @@ function stepPhotoZoom(delta) {
       if (detectedColumns.has("makine_no")) payload.makine_no = makineVal;
       if (detectedColumns.has("min_stok")) payload.min_stok = minStockVal;
       if (detectedColumns.has("skt_tarihi") && sktVal !== undefined) payload.skt_tarihi = sktVal;
-      if (detectedColumns.has("son_sayim_tarihi") && (!id || prevFiz !== fizQty)) {
-        payload.son_sayim_tarihi = new Date().toISOString();
-        if (detectedColumns.has("son_sayim_yapan")) payload.son_sayim_yapan = authSession?.user?.email || "";
-      }
     let newlyUploadedUrls = [];
   let removedOldUrls = [];
   let serializedPhotoPayload = null;
@@ -10615,7 +10602,7 @@ function turAdimlari(bolum) {
       { hedef: "#cardsGrid [data-inline-step='-1'], #tableBody [data-inline-step='-1']", sonu: "[data-inline-step='1']", sart: true, baslik: "Giriş ve çıkış", metin: yazabilir
         ? `Gelince +, verirken − basın (kutuya sayı da yazabilirsiniz). − basınca adedi seçin (5+ ile elle yazılır)${nereyeZorunlu() ? ` ve ${defterVar() ? "nereye verdiğinizi" : "vagon numarasını ya da birimi"} yazın; bu zorunlu.` : "; isterseniz bölümü de yazın."} Birden çok yere verdiyseniz “+ Başka ${activeDepotCode === "vagon" ? "vagona" : activeDepotCode === "sat4" ? "bölüme" : "makineye"} de ver” deyin.${nereyeZorunlu() ? ` Yalnız sayım yanlışını düzeltiyorsanız “Sayım düzeltmesi”ni işaretleyin${defterVar() ? "; o, deftere yazılmaz" : ""}.` : ""} Düzenle içindeki “Çıkış yap” düğmesi de aynısını yapar.`
         : "Bu depoda yalnız bakabilirsiniz; bu düğmeler “Yetkiniz yok” uyarısı verir." },
-      { hedef: "#cardsGrid [data-mark-counted]", sart: true, atlaEger: !yazabilir, baslik: "Sayım işareti", metin: "Rafta sayıp doğruladığınız malzemede “✓ Say”a basın." },
+      { hedef: "#cardsGrid [data-mark-counted]", sart: true, atlaEger: !yazabilir, baslik: "Sayım işareti", metin: "Rafta sayıp doğruladığınız malzemede “✓ Say”a basın. Sayım tarihi yalnız bununla yazılır; − / + ya da Düzenle yazmaz." },
       { hedef: "#cardsGrid [data-edit-item], #tableBody [data-edit-item]", sart: true, baslik: yazabilir ? "Düzenle" : "İncele", metin: yazabilir
         ? `Fotoğraf, raf adresi, not, “İstisnai listeye ekle”, “${takip}”${activeDepotCode === "sat4" ? ", son kullanma tarihi" : ""} ve kritik seviye buradan girilir. “${takip}” kutusuna elle yazmak (ör. ${notOrnek}) stoku değiştirmez.`
         : "Fotoğrafı ve bilgileri buradan görürsünüz." },
