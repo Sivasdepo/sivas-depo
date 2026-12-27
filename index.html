@@ -756,23 +756,8 @@
           </div>
         </div>
 
-        <div id="quickIssueWrap" class="hidden rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 p-3 space-y-2.5">
-          <div>
-            <p class="text-xs font-bold text-amber-900 dark:text-amber-300">Hızlı Malzeme Çıkışı</p>
-            <p id="quickIssueHint" class="text-[11px] text-amber-800/80 dark:text-amber-400/80">Yalnız Fiziki sayıdan düşer (0 altına inmez). Tahditsiz, defterde “Düşüldü” deyince azalır.</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <input id="quickIssueMachine" type="text" placeholder="Makine No (ör. 24255)"
-              class="flex-1 min-w-[140px] h-9 px-3 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 text-xs font-semibold placeholder:font-normal focus:ring-2 focus:ring-amber-400 focus:outline-none" />
-            <div class="flex items-center gap-1.5 ml-auto">
-              <input id="quickIssueQty" type="number" step="any" min="0.001" value="1"
-                class="w-16 h-9 px-2 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 text-center text-sm font-bold tabular-nums focus:outline-none" />
-              <button id="btnQuickIssue" type="button"
-                class="h-9 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition whitespace-nowrap">
-                Çıkış Düş
-              </button>
-            </div>
-          </div>
+        <div id="quickIssueWrap" class="hidden">
+          <button id="btnQuickIssue" type="button" class="w-full h-11 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-extrabold transition">➖ Çıkış yap</button>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1836,7 +1821,6 @@ let photosLocked = false;
 let modalGuard = null;
 let zoomPhotos = [];
 let zoomIndex = 0;
-    let confirmedModalQty = null;
     let duplicateCandidate = null;
     let failedLoginAttempts = 0;
     let loginCooldownTimer = null;
@@ -1880,7 +1864,7 @@ let zoomIndex = 0;
         "fDuplicateWarn", "fDuplicateWarnText", "btnOpenDuplicate",
         "fTasnif", "fSystemName", "fUnit", "fSystemQty", "fPhysicalQty",
         "fDiffPreview", "fMinStock", "fSktWrap", "fSktDate",
-        "quickIssueWrap", "quickIssueMachine", "quickIssueQty", "btnQuickIssue",
+        "quickIssueWrap", "btnQuickIssue",
         "fRegion", "fRegionCustom", "fShelf", "fNote", "fMakineNoLabel", "fMakineNo", "btnClearMakineNo", "fMakineDbHint",
         "fPhotoInput", "fPhotoAddLabel", "fPhotoCountLabel", "fPhotoPreviewWrap", "fPhotoDbHint",
         "btnDeleteItem", "btnCancelItemModal", "btnSaveItem",
@@ -3334,7 +3318,7 @@ break;
     // önceden fazla olan adet kurum sisteminden düşülmez (veritabanı da aynı kuralı uygular)
     // Çıkış defteri yalnız Loko Ambar'da tutulur
     function defterVar() { return activeDepotCode === "loko"; }
-    // "Nereye verildi" zorunluluğu ve yalnız fizikiden düşen Hızlı Çıkış: Loko ve Vagon
+    // "Nereye verildi" zorunluluğu: Loko ve Vagon
     function nereyeZorunlu() { return activeDepotCode === "loko" || activeDepotCode === "vagon"; }
 
     function defterFazlaNotu(sistem, fiziki, adet) {
@@ -3536,12 +3520,7 @@ if (needsSktWarning(row)) {
       els.historyTitle.textContent = `${dep.ad} — Hareket Geçmişi`;
       els.fMakineNoLabel.textContent = `${dep.takipEtiketi} (Çıkış Bekleyen)`;
       els.fMakineNo.placeholder = dep.takipListePlaceholder;
-      els.quickIssueMachine.placeholder = dep.takipHizliPlaceholder;
       document.getElementById("btnOpenDefter")?.classList.toggle("hidden", !defterVar());
-      const hizliNot = document.getElementById("quickIssueHint");
-      if (hizliNot) hizliNot.textContent = !nereyeZorunlu()
-        ? "Hem Tahditsiz hem Fiziki sayıdan birlikte düşer (0 altına inmez)."
-        : "Yalnız Fiziki sayıdan düşer (0 altına inmez)." + (defterVar() ? " Tahditsiz, defterde “Düşüldü” deyince azalır." : "");
       els.fSktWrap.classList.toggle("hidden", dep.kod !== "sat4");
       els.itemModalDepotBadge.textContent = `${dep.takipIcon} ${dep.ad}`;
       els.sActiveDepot.textContent = `${dep.takipIcon} ${dep.ad}`;
@@ -4163,6 +4142,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${badgeCls}">${escapeHtml(diffText)}</span>
                   ${critical ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-red-700 text-white">⚠ Kritik (Min ${formatNum(it.min_stok)})</span>` : ""}
                   ${sktBadge}
+                  ${istisnaiListede(activeDepotCode, it.tasnif_no) ? `<span title="İstisnai listede" class="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-400/25 border border-amber-500/60">📋</span>` : ""}
                   ${canVerify && !zeroed
                     ? (countedNow
                       ? `<button type="button" data-mark-counted="${idStr}" title="Son sayım: ${escapeHtml(formatDateTimeTr(it.son_sayim_tarihi))} (${escapeHtml(shortUserLabel(it.son_sayim_yapan))})" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">✓ ${escapeHtml(formatDayMonthTr(it.son_sayim_tarihi))}</button>`
@@ -5160,7 +5140,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
           <tr style="${rowStyle}" class="text-xs font-semibold">
             <td class="px-2 py-2 border-r border-black/15 font-mono whitespace-nowrap"><button type="button" data-barcode="${idStr}" title="Barkodu göster" class="inline-flex items-center gap-1.5 px-1 py-1 rounded hover:bg-white/60"><svg viewBox="0 0 16 12" class="w-3.5 h-3 shrink-0" fill="currentColor" aria-hidden="true"><path d="M0 0h2v12H0zM3 0h1v12H3zM5 0h3v12H5zM9 0h1v12H9zM11 0h2v12h-2zM14 0h2v12h-2z"/></svg><span class="underline decoration-dotted underline-offset-2">${escapeHtml(it.tasnif_no || "-")}</span></button></td>
             <td class="px-3 py-2 border-r border-black/15">
-              <div>${escapeHtml(it.sistem_adi || "-")} ${!zeroed && isCriticalItem(it) ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-black/80 text-white text-[9px]">KRİTİK</span>` : ""}</div>
+              <div>${escapeHtml(it.sistem_adi || "-")} ${!zeroed && isCriticalItem(it) ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-black/80 text-white text-[9px]">KRİTİK</span>` : ""}${istisnaiListede(activeDepotCode, it.tasnif_no) ? ` <span title="İstisnai listede">📋</span>` : ""}</div>
             </td>
             <td class="px-3 py-2 border-r border-black/15 text-center tabular-nums font-bold whitespace-nowrap">${formatNum(sys)}</td>
             <td class="px-2 py-1.5 border-r border-black/15 text-center whitespace-nowrap">
@@ -5459,6 +5439,17 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
       }
     }
 
+    // Düzenle açıkken aynı malzeme anında kaydedilirse (Çıkış yap / Geri Al) kutular güncellenir
+    function duzenleyiTazele(idStr) {
+      if (els.itemModal.classList.contains("hidden") || els.fItemId.value !== String(idStr)) return;
+      const it = allItems.find((x) => String(x.id) === String(idStr));
+      if (!it) return;
+      els.fPhysicalQty.value = cleanNum(it.fiziki_sayisi);
+      els.fMakineNo.value = String(it.makine_no || "");
+      modalGuard = { fiziki_sayisi: it.fiziki_sayisi, sistem_sayisi: it.sistem_sayisi };
+      updateModalDiffPreview();
+    }
+
     async function applyInlineFizikiImmediate(idStr, parsed, nextMachine = null, machineMeta = null, isUndo = false, restoreCount = null) {
       const dep = getActiveDepot();
       const item = allItems.find((x) => String(x.id) === String(idStr));
@@ -5487,6 +5478,7 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
           machineQty: machineMeta?.qty || Math.abs(delta),
           parcalar: machineMeta?.parcalar || null,
         });
+        duzenleyiTazele(idStr);
         showToast(`Çevrimdışı kuyruğa alındı (${item.tasnif_no}: ${formatNum(prevVal)} → ${formatNum(parsed)}).`, false, {
           label: "Geri Al",
           onClick: () => removeOfflineOp(opEntry.opId),
@@ -5502,6 +5494,7 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
       }
       const nowZeroed = isZeroedItem(item);
       applyFiltersAndRender();
+      duzenleyiTazele(idStr);
 
       const patch = { fiziki_sayisi: parsed };
       if (nextMachine !== null && detectedColumns.has("makine_no")) patch.makine_no = nextMachine;
@@ -5573,6 +5566,7 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
           isOfflineMode = true;
           item.fiziki_sayisi = prevVal;
           item.makine_no = prevMachine;
+duzenleyiTazele(idStr);
 if (isUndo) {
 showToast("Bağlantı koptu: geri alma doğrulanamadı, sayıyı kontrol edin.", true);
 loadMaterials(false, true);
@@ -5742,11 +5736,9 @@ if (toNum(newVal) < 0) showToast("Fiziki sayı 0'ın altına düşemez.");
 photosLocked = false;
 modalGuard = item ? { fiziki_sayisi: item.fiziki_sayisi, sistem_sayisi: item.sistem_sayisi } : null;
 renderModalPhotoPreviews();
-confirmedModalQty = null;
       duplicateCandidate = null;
       els.fDuplicateWarn.classList.add("hidden");
       els.fPhotoInput.value = "";
-      els.quickIssueMachine.value = "";
       els.fSktWrap.classList.toggle("hidden", dep.kod !== "sat4");
       els.itemModalDepotBadge.textContent = `${dep.takipIcon} ${dep.ad}`;
       updateRegionsDropdown();
@@ -5794,7 +5786,6 @@ renderModalPhotoPreviews();
 }
 }
 els.quickIssueWrap.classList.remove("hidden");
-        els.quickIssueQty.value = "1";
         els.btnDeleteItem.classList.toggle("hidden", !isAdmin);
       } else {
         els.itemModalTitle.textContent = "Yeni Malzeme Ekle";
@@ -6001,7 +5992,6 @@ function stepPhotoZoom(delta) {
       let makineVal = els.fMakineNo.value.trim();
       let clearedMachineByConfirm = false;
       let prevSys = null, prevFiz = null, rawGuard = null, prevMakine = "";
-      let wasQuickIssue = false;
       let modalCikis = null;
 
       if (id) {
@@ -6013,9 +6003,8 @@ function stepPhotoZoom(delta) {
           prevMakine = String(existing.makine_no || "");
           const sChanged = Math.abs(sysQty - prevSys) >= 1e-9;
           const fChanged = Math.abs(fizQty - prevFiz) >= 1e-9;
-          wasQuickIssue = Boolean(confirmedModalQty && confirmedModalQty.id === id && Math.abs(confirmedModalQty.s - sysQty) < 1e-9 && Math.abs(confirmedModalQty.f - fizQty) < 1e-9);
 
-          if ((sChanged || fChanged) && !wasQuickIssue) {
+          if (sChanged || fChanged) {
             const unitTxt = formatUnitWord(unitVal || existing.birim);
             const changes = [];
             if (sChanged) {
@@ -6138,25 +6127,20 @@ function stepPhotoZoom(delta) {
         saveDepotCache(activeDepotCode, serverItems);
         allItems = applyQueueOverlay(serverItems, activeDepotCode);
 
-        if (id && wasQuickIssue && confirmedModalQty?.parcalar?.length) {
-          cikisKayitlari({ depo_kodu: activeDepotCode, malzeme_id: saved.id, tasnif_no: tasnif, sistem_adi: name, not_aciklama: els.fNote.value.trim() }, confirmedModalQty.parcalar,
-            { tur: "hizli_cikis", eskiF: prevFiz, sonF: fizQty, eskiS: prevSys, sonS: sysQty, not: prevMakine });
-        } else {
-          logMovement({
-            malzeme_id: saved.id,
-            tasnif_no: tasnif,
-            sistem_adi: name,
-            islem_turu: !id ? "yeni_kayit" : (wasQuickIssue ? "hizli_cikis" : "duzenleme"),
-            eski_sistem: prevSys,
-            yeni_sistem: sysQty,
-            eski_fiziki: prevFiz,
-            yeni_fiziki: fizQty,
-            fark_fiziki: prevFiz !== null ? cleanNum(fizQty - prevFiz) : fizQty,
-            takip_no: makineVal,
-            not_aciklama: els.fNote.value.trim(),
-            ...(modalCikis ? { nereye: modalCikis.nereye, cikis_miktari: modalCikis.miktar } : {}),
-          });
-        }
+        logMovement({
+          malzeme_id: saved.id,
+          tasnif_no: tasnif,
+          sistem_adi: name,
+          islem_turu: !id ? "yeni_kayit" : "duzenleme",
+          eski_sistem: prevSys,
+          yeni_sistem: sysQty,
+          eski_fiziki: prevFiz,
+          yeni_fiziki: fizQty,
+          fark_fiziki: prevFiz !== null ? cleanNum(fizQty - prevFiz) : fizQty,
+          takip_no: makineVal,
+          not_aciklama: els.fNote.value.trim(),
+          ...(modalCikis ? { nereye: modalCikis.nereye, cikis_miktari: modalCikis.miktar } : {}),
+        });
 
         updateRegionsDropdown();
         updateSettingsCounts();
@@ -6715,6 +6699,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       istisnaiDugmesi();
       if (imza === istisnaiImza) return;
       istisnaiImza = imza;
+      applyFiltersAndRender();
       document.getElementById("istisnaiBtnText").textContent = rows.length ? `İstisnai Liste (${rows.length})` : "İstisnai Liste";
       if (!document.getElementById("istisnaiModal").classList.contains("hidden")) renderIstisnai();
     }
@@ -8681,7 +8666,7 @@ async function excelRpc(ad, govde) {
           continue;
         }
         let miktar = cleanNum(m.cikis_miktari);
-        // Sat4'te "nereye" isteğe bağlı: eksi düğmesi ve Hızlı Çıkış her zaman çıkıştır
+        // Sat4'te "nereye" isteğe bağlı: eksi düğmesi (ve eski Hızlı Çıkış kayıtları) her zaman çıkıştır
         if (!(miktar > 0) && depo === "sat4" && (m.islem_turu === "inline_eksi" || m.islem_turu === "hizli_cikis")) miktar = -cleanNum(m.fark_fiziki);
         if (miktar > 0) liste.push({ malzeme_id: m.malzeme_id, tasnif: m.tasnif_no, ad: m.sistem_adi, miktar, t, kim: m.yapan_email, nereye: m.nereye });
       }
@@ -9906,36 +9891,12 @@ updateOfflineCacheStatusUI();
       });
 
       els.btnQuickIssue.addEventListener("click", async () => {
-        const dep = getActiveDepot();
-        const qty = cleanNum(els.quickIssueQty.value);
-        if (qty <= 0) return;
-        const curS = cleanNum(els.fSystemQty.value), curF = cleanNum(els.fPhysicalQty.value);
-        const fizikiOnly = nereyeZorunlu();
-        const nextS = fizikiOnly ? curS : Math.max(0, cleanNum(curS - qty));
-        const nextF = Math.max(0, cleanNum(curF - qty));
-        const actualDec = fizikiOnly ? cleanNum(curF - nextF) : Math.max(cleanNum(curS - nextS), cleanNum(curF - nextF));
-        if (actualDec <= 0) { showToast(fizikiOnly ? "Fiziki stok zaten 0." : "Stok zaten 0.", true); return; }
-        const mesaj = (t) => `${els.fTasnif.value.trim() || "-"} için ${fizikiOnly ? "" : `Tahditsiz (${formatNum(curS)} → ${formatNum(Math.max(0, cleanNum(curS - t)))}) ve `}Fiziki (${formatNum(curF)} → ${formatNum(Math.max(0, cleanNum(curF - t)))}) düşecek.${defterFazlaNotu(curS, curF, t)} Emin misiniz?`;
-        const res = await openConfirm(
-          "Hızlı Malzeme Çıkışı Onayı",
-          mesaj(actualDec),
-          "Evet", "Hayır", "warning",
-          { askMachine: true, zorunlu: true, initialMachine: els.quickIssueMachine.value.trim(), existingMachine: els.fMakineNo.value.trim(), decreaseQty: actualDec,
-            adet: { ilk: actualDec, enFazla: fizikiOnly ? curF : Math.max(curS, curF), mesaj } }
-        );
-        if (!res.ok) return;
-        const verilen = res.adet, sonS = fizikiOnly ? curS : Math.max(0, cleanNum(curS - verilen)), sonF = Math.max(0, cleanNum(curF - verilen));
-        if (!fizikiOnly) els.fSystemQty.value = sonS;
-        els.fPhysicalQty.value = sonF;
-        if (res.parcalar.some((p) => p.nereye)) {
-          els.fMakineNo.value = parcaNotu(els.fMakineNo.value, res.parcalar);
-          els.quickIssueMachine.value = "";
-        }
-        els.quickIssueQty.value = 1;
-        const onceki = confirmedModalQty && confirmedModalQty.id === els.fItemId.value.trim() ? confirmedModalQty : null;
-        confirmedModalQty = { id: els.fItemId.value.trim(), s: sonS, f: sonF, parcalar: [...(onceki?.parcalar || []), ...res.parcalar] };
-        updateModalDiffPreview();
-        showToast(`Çıkış uygulandı${res.machineNo ? ` (${dep.takipEtiketi}: ${els.fMakineNo.value})` : ""}. Kaydet'e basın.`);
+        const id = els.fItemId.value.trim();
+        const item = allItems.find((x) => String(x.id) === id);
+        if (!item) return;
+        const eldeki = cleanNum(item.fiziki_sayisi);
+        if (eldeki <= 0) { showToast("Fiziki stok zaten 0.", true); return; }
+        await confirmAndApplyInlineFiziki(id, Math.max(0, cleanNum(eldeki - 1)));
       });
 
      els.fPhotoInput.addEventListener("change", async (e) => {
@@ -10120,7 +10081,7 @@ function turAdimlari(bolum) {
       { hedef: "#btnOpenLabels", sart: true, baslik: "Toplu etiket", metin: "Birden çok malzemenin etiketini birlikte hazırlayıp basar. İçini az sonra göstereceğiz." },
       { hedef: "#btnOpenTakipSummary", sart: true, baslik: takipDugmesi, metin: `“${takip}” yazılmış, düşülmeyi bekleyen malzemeleri toplu gösterir. Excel'e de aktarılır.` },
       { hedef: "#btnOpenTuketim", sart: true, baslik: "Tüketim raporu", metin: "Hangi malzemeden ay ay ne kadar verildiğini gösterir ve kritik seviye önerir. İçini az sonra göstereceğiz." },
-      { hedef: "#btnOpenIstisnai", sart: true, baslik: "İstisnai liste", metin: "Düzenle’den eklediğiniz malzemeler burada. WhatsApp metni ya da Excel gönderin; malzemeyi çıkınca 🗑 ile silin." },
+      { hedef: "#btnOpenIstisnai", sart: true, baslik: "İstisnai liste", metin: "Düzenle’den eklediğiniz malzemeler burada. WhatsApp metni ya da Excel gönderin; malzemeyi çıkınca 🗑 ile silin. Listedekilerin kartında 📋 görünür." },
       { hedef: "#btnOpenHistory", sart: true, baslik: "Geçmiş", metin: "Kim, ne zaman, neyi değiştirdi. Excel'e de aktarılır." },
       { hedef: "#btnOpenPrintReport", sart: true, baslik: "Fark Tutanağı", metin: "Eksik-fazla tutanağı, eksik listesi ya da kritik (sipariş) listesi hazırlayıp yazdırır." },
       { hedef: "#countProgressWrap", sart: true, baslik: "Bu ayki sayım", metin: "Bu ay rafta sayılıp işaretlenen malzeme oranını gösterir." },
@@ -10137,7 +10098,7 @@ function turAdimlari(bolum) {
       { hedef: "#cardsGrid article", sart: true, baslik: "Renkler", metin: `Yeşil: sayı tutuyor. Sarı: fazla. Kırmızı: eksik. “Tahditsiz” sistemdeki sayı, kutudaki raftaki sayıdır. Kartta “${notOrnek}” gibi bir yazı varsa o malzemeden ${kime} kaç verildiğini gösterir.` },
       { hedef: "#cardsGrid [data-barcode], #tableBody [data-barcode]", sart: true, baslik: "Barkod ve etiket", metin: "Tasnif numarasına dokununca barkod açılır. “Etiket Bas” ile yazıcıdan etiket çıkar." },
       { hedef: "#cardsGrid [data-inline-step='-1'], #tableBody [data-inline-step='-1']", sonu: "[data-inline-step='1']", sart: true, baslik: "Giriş ve çıkış", metin: yazabilir
-        ? `Gelince +, verirken − basın (kutuya sayı da yazabilirsiniz). − basınca adedi seçin (5+ ile elle yazılır)${nereyeZorunlu() ? ` ve ${defterVar() ? "nereye verdiğinizi" : "vagon numarasını ya da birimi"} yazın; bu zorunlu.` : "; isterseniz bölümü de yazın."} Birden çok yere verdiyseniz “+ Başka ${activeDepotCode === "vagon" ? "vagona" : activeDepotCode === "sat4" ? "bölüme" : "makineye"} de ver” deyin.${nereyeZorunlu() ? ` Yalnız sayım yanlışını düzeltiyorsanız “Sayım düzeltmesi”ni işaretleyin${defterVar() ? "; o, deftere yazılmaz" : ""}. Düzenle içindeki Hızlı Çıkış da aynıdır.` : ""}`
+        ? `Gelince +, verirken − basın (kutuya sayı da yazabilirsiniz). − basınca adedi seçin (5+ ile elle yazılır)${nereyeZorunlu() ? ` ve ${defterVar() ? "nereye verdiğinizi" : "vagon numarasını ya da birimi"} yazın; bu zorunlu.` : "; isterseniz bölümü de yazın."} Birden çok yere verdiyseniz “+ Başka ${activeDepotCode === "vagon" ? "vagona" : activeDepotCode === "sat4" ? "bölüme" : "makineye"} de ver” deyin.${nereyeZorunlu() ? ` Yalnız sayım yanlışını düzeltiyorsanız “Sayım düzeltmesi”ni işaretleyin${defterVar() ? "; o, deftere yazılmaz" : ""}.` : ""} Düzenle içindeki “Çıkış yap” düğmesi de aynısını yapar.`
         : "Bu depoda yalnız bakabilirsiniz; bu düğmeler “Yetkiniz yok” uyarısı verir." },
       { hedef: "#cardsGrid [data-mark-counted]", sart: true, atlaEger: !yazabilir, baslik: "Sayım işareti", metin: "Rafta sayıp doğruladığınız malzemede “✓ Say”a basın." },
       { hedef: "#cardsGrid [data-edit-item], #tableBody [data-edit-item]", sart: true, baslik: yazabilir ? "Düzenle" : "İncele", metin: yazabilir
