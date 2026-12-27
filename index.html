@@ -357,11 +357,11 @@
           </div>
         </button>
 
-        <div class="w-full md:w-auto flex items-center justify-between md:justify-end gap-1.5 sm:gap-2 shrink-0">
+        <div class="w-full md:w-auto flex flex-wrap items-center justify-between md:justify-end gap-1 sm:gap-2 shrink-0">
 
           <button id="btnOfflineQueue" type="button" title="Çevrimdışı bekleyen işlemler"
-            class="hidden h-9 px-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold flex items-center gap-1 shadow-sm transition animate-pulse">
-            <span>Bekleyen:</span>
+            class="hidden h-9 px-2 sm:px-2.5 shrink-0 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold flex items-center gap-1 shadow-sm transition animate-pulse">
+            <span class="sm:hidden" aria-label="Bekleyen">⏳</span><span class="hidden sm:inline">Bekleyen:</span>
             <span id="offlineQueueCount">0</span>
           </button>
 <button id="btnExportExcelPc" type="button" title="Renkli Excel (.xlsx) indir"
@@ -629,7 +629,10 @@
 
       <div id="zilSerit" class="hidden rounded-2xl px-4 py-3 flex items-start justify-between gap-2 text-xs border bg-sky-100 border-sky-400 text-sky-950 dark:bg-sky-950/60 dark:border-sky-700 dark:text-sky-100">
         <p id="zilSeritMetin" class="leading-relaxed font-semibold"></p>
-        <button id="btnZilSerit" type="button" class="shrink-0 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 text-white dark:bg-white dark:text-slate-950 text-xs font-bold shadow-sm transition">Tümünü göster</button>
+        <div class="shrink-0 flex flex-col sm:flex-row gap-1.5">
+          <button id="btnZilSerit" type="button" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 text-white dark:bg-white dark:text-slate-950 text-xs font-bold shadow-sm transition">Tüm listeye dön</button>
+          <button id="btnZilSeritListe" type="button" class="px-3.5 py-2 rounded-xl border border-sky-600 text-sky-800 dark:text-sky-200 text-xs font-bold transition">Bildirimler</button>
+        </div>
       </div>
 
       <div id="sktBar" class="hidden rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs border">
@@ -2911,7 +2914,10 @@ function getCachedPhoto(item) {
       return err?.name === "TypeError" || err?.name === "AbortError" || /failed to fetch|networkerror|load failed|offline|timeout|abort/.test(msg);
     }
 
-    async function flushOfflineQueue(showFeedback = false, reloadAfter = true) {
+    // İnternet yeni geldiğinde iPhone'un bağlantısı hemen hazır olmayabilir: birkaç hızlı deneme hakkı
+    let hizliDeneme = 0;
+
+    async function flushOfflineQueue(showFeedback = false, reloadAfter = true, okumaSuresi = 10000) {
       if (isFlushingQueue || offlineQueue.length === 0) return;
       if (!navigator.onLine || !authSession) {
         if (showFeedback) showToast("İnternet bağlantısı yok, işlemler kuyrukta bekliyor.", true);
@@ -2922,6 +2928,7 @@ function getCachedPhoto(item) {
       let failed = 0;
       const gidenler = [];
       let yeniHata = 0;
+      let agKoptu = false;
 
       try {
         const valid = await ensureValidSession();
@@ -2943,7 +2950,7 @@ function getCachedPhoto(item) {
               const getResp = await fetchWithTimeout(
                 `${supabaseUrl}/rest/v1/${TABLE_NAME}?select=${selCols}&id=eq.${encodeURIComponent(op.id)}${filterPart}`,
                 { headers: buildHeaders(false) },
-                10000
+                okumaSuresi
               );
               if (!getResp.ok) throw new Error(`HTTP ${getResp.status}`);
               const rows = await getResp.json().catch(() => []);
@@ -3031,6 +3038,7 @@ break;
               updateOfflineBanner();
               failed++;
               networkStopped = true;
+              agKoptu = true;
             } else {
               const target = offlineQueue.find((item) => item.opId === op.opId);
               if (target) target.error = err.message || "Gönderim hatası";
@@ -3049,7 +3057,12 @@ break;
           showToast(`${sent} çevrimdışı işlem sunucuya eşitlendi.`);
           if (reloadAfter) await loadMaterials(false, true);
         } else if (showFeedback && failed > 0) {
-          showToast(`${failed} işlem gönderilemedi, lütfen kuyruğu kontrol edin.`, true);
+          if (agKoptu) showToast("Bağlantı hazırlanıyor, işlem yeniden denenecek.");
+          else showToast(`${failed} işlem gönderilemedi, lütfen kuyruğu kontrol edin.`, true);
+        }
+        if (agKoptu && hizliDeneme > 0) {
+          hizliDeneme--;
+          setTimeout(() => kuyruguDene(false), 2000);
         }
       } finally {
         isFlushingQueue = false;
@@ -3127,7 +3140,8 @@ break;
       if (!navigator.onLine) { gunlukYaz("Telefon \"internet yok\" diyor, bekleniyor"); return; }
       if (!olay && !offlineQueue.some((op) => !op.error)) return;
       const depoEkrani = !els.appShell.classList.contains("hidden");
-      flushOfflineQueue(false, depoEkrani).then(() => {
+      if (olay) hizliDeneme = 2;
+      flushOfflineQueue(false, depoEkrani, olay ? 4000 : 10000).then(() => {
         if (!els.depotSelectScreen.classList.contains("hidden")) fetchDepotSummaryStats();
       });
     }
@@ -10285,7 +10299,7 @@ updateOfflineCacheStatusUI();
         isOfflineMode = false;
         els.offlineBanner.classList.add("hidden");
         setConnectionStatus("live", "Canlı");
-        if (offlineQueue.length > 0) flushOfflineQueue(true);
+        if (offlineQueue.length > 0) { hizliDeneme = 2; flushOfflineQueue(true, true, 4000); }
         else if (authSession && !els.appShell.classList.contains("hidden")) loadMaterials(false, true);
       });
       // Zil
@@ -10299,6 +10313,7 @@ updateOfflineCacheStatusUI();
         else zilMalzemeyeGit(b.dataset.zilGit, b.dataset.zilKayit);
       });
       document.getElementById("btnZilSerit").addEventListener("click", () => { zilSeritKapat(); els.btnClearSearch.click(); });
+      document.getElementById("btnZilSeritListe").addEventListener("click", zilAc);
       els.searchInput.addEventListener("input", zilSeritKapat);
       els.btnClearSearch.addEventListener("click", zilSeritKapat);
       setInterval(() => { if (!document.hidden) zilRozet(); }, 60000);
