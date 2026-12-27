@@ -274,6 +274,11 @@
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <span id="dsRoleBadge" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-500/20 text-sky-200 border border-sky-400/30">Ekip</span>
+          <button id="btnDsZil" type="button" aria-label="Bildirimler" title="Bildirimler"
+            class="relative w-9 h-9 shrink-0 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 11-6 0m6 0H9"/></svg>
+            <span class="zil-rozet hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center"></span>
+          </button>
           <button id="btnDsTheme" type="button" aria-label="Temayı değiştir"
             class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
             <svg class="w-4 h-4 dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -393,6 +398,11 @@
 </button>
           
 
+          <button id="btnZil" type="button" aria-label="Bildirimler" title="Bildirimler"
+            class="relative w-9 h-9 shrink-0 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 11-6 0m6 0H9"/></svg>
+            <span class="zil-rozet hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center"></span>
+          </button>
           <button id="btnOpenSettings" type="button" aria-label="Ayarlar ve güvenlik" title="Ayarlar"
             class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -616,6 +626,11 @@
       </div>
 
       <div id="roBar" class="hidden rounded-2xl px-4 py-3 text-xs font-semibold border bg-slate-200 border-slate-400 text-slate-900 dark:bg-slate-800 dark:border-slate-600 dark:text-slate-100">🔒 Bu depoda giriş, çıkış ve düzenleme yetkiniz yok. Yalnız bakabilirsiniz.</div>
+
+      <div id="zilSerit" class="hidden rounded-2xl px-4 py-3 flex items-start justify-between gap-2 text-xs border bg-sky-100 border-sky-400 text-sky-950 dark:bg-sky-950/60 dark:border-sky-700 dark:text-sky-100">
+        <p id="zilSeritMetin" class="leading-relaxed font-semibold"></p>
+        <button id="btnZilSerit" type="button" class="shrink-0 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 text-white dark:bg-white dark:text-slate-950 text-xs font-bold shadow-sm transition">Tümünü göster</button>
+      </div>
 
       <div id="sktBar" class="hidden rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs border">
         <p id="sktBarText" class="leading-relaxed font-semibold"></p>
@@ -856,6 +871,19 @@
   </div>
 
   <!-- ===================== HAREKET GEÇMİŞİ (AUDIT LOG) MODALI ===================== -->
+  <div id="zilModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full sm:max-w-lg max-h-[90vh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden text-slate-900 dark:text-slate-100">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h2 class="text-base font-extrabold">🔔 Bildirimler</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Stok değişiklikleri. Satıra dokununca o malzemeye gider.</p>
+        </div>
+        <button id="btnCloseZil" type="button" aria-label="Kapat" class="w-8 h-8 shrink-0 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl font-bold">×</button>
+      </div>
+      <div id="zilBody" class="overflow-y-auto text-xs"></div>
+    </div>
+  </div>
+
   <div id="historyModal" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="w-full sm:max-w-3xl max-h-[90vh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
@@ -1107,6 +1135,7 @@
         <button id="btnCloseOfflineQueue" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none">×</button>
       </div>
       <div id="offlineQueueBody" class="flex-1 overflow-y-auto p-5 space-y-2"></div>
+      <details class="gonderim-gunlugu hidden px-5 pb-3 text-[11px] text-slate-600 dark:text-slate-300"><summary class="font-bold cursor-pointer">Gönderim günlüğü</summary><pre class="mt-1 whitespace-pre-wrap font-mono leading-relaxed"></pre></details>
       <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
         <button id="btnClearQueue" type="button" class="h-9 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 font-bold">Kuyruğu Temizle</button>
         <button id="btnFlushQueueNow" type="button" class="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">Şimdi Eşitle</button>
@@ -1300,6 +1329,7 @@
             </button>
           </div>
           <p id="offlineCacheStatusText" class="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">Kontrol ediliyor...</p>
+          <details class="gonderim-gunlugu hidden mt-2 text-[11px] text-slate-600 dark:text-slate-300"><summary class="font-bold cursor-pointer">Gönderim günlüğü</summary><pre class="mt-1 whitespace-pre-wrap font-mono leading-relaxed"></pre></details>
         </div>
 
         <div id="sNotifyBox" class="rounded-2xl bg-white dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 p-4 space-y-2">
@@ -2850,6 +2880,7 @@ function getCachedPhoto(item) {
       };
       offlineQueue.push(entry);
       saveOfflineQueue();
+      gunlukYaz("İnternetsiz işlem sıraya alındı");
       if (offlineQueue.length === 1) kuyrukHatirlat();
       allItems = applyQueueOverlay(serverItems, activeDepotCode);
       updateSettingsCounts();
@@ -2897,6 +2928,8 @@ function getCachedPhoto(item) {
         for (const op of snapshot) {
           const oncekiHata = op.error;
           op.error = "";
+          const basla = Date.now();
+          gunlukYaz("Gönderiliyor");
           let networkStopped = false;
           try {
             let applied = false;
@@ -2985,8 +3018,10 @@ break;
               await saveOfflineQueue();
               sent++;
               gidenler.push(op);
+              gunlukYaz(`Gönderildi (${Math.round((Date.now() - basla) / 1000)} sn)`);
             }
           } catch (err) {
+            gunlukYaz(`Gönderilemedi: ${isLikelyNetworkError(err) ? "bağlantı kurulamadı" : "sunucu hatası"} (${err?.name === "AbortError" ? "yanıt gelmedi" : err?.message || err?.name}, ${Math.round((Date.now() - basla) / 1000)} sn)`);
             if (isLikelyNetworkError(err)) {
               isOfflineMode = true;
               updateOfflineBanner();
@@ -3021,6 +3056,28 @@ break;
       }
     }
 
+    // Gönderim günlüğü: bekleyen işlemin neden gitmediği telefonda sonradan görülebilsin (son 15 satır)
+    const GUNLUK_ANAHTARI = "sivas_depo_gonderim_gunlugu";
+    function gunlukOku() {
+      try { return JSON.parse(safeStorageGet("local", GUNLUK_ANAHTARI)) || []; } catch { return []; }
+    }
+    function gunlukYaz(metin) {
+      const liste = gunlukOku();
+      const saat = new Date().toLocaleTimeString("tr-TR");
+      const son = liste[liste.length - 1];
+      if (son && son.m === metin) { son.n = (son.n || 1) + 1; son.son = saat; }
+      else liste.push({ s: saat, m: metin });
+      safeStorageSet("local", GUNLUK_ANAHTARI, JSON.stringify(liste.slice(-15)));
+      gunlukGoster();
+    }
+    function gunlukGoster() {
+      const metin = gunlukOku().map((x) => `${x.s}  ${x.m}${x.n ? ` (${x.n} kez, sonuncu ${x.son})` : ""}`).join("\n");
+      document.querySelectorAll(".gonderim-gunlugu").forEach((el) => {
+        el.querySelector("pre").textContent = metin;
+        el.classList.toggle("hidden", !metin);
+      });
+    }
+
     // Çevrimdışı bildirimleri yalnız bildirimi açık cihazda gösterilir
     async function kuyrukSw() {
       if (safeStorageGet("local", PUSH_FLAG) !== "1" || !("Notification" in window) || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return null;
@@ -3034,12 +3091,12 @@ break;
       } catch {}
     }
 
-    async function kuyrukGoster(metin) {
+    async function kuyrukGoster(metin, hedef) {
       try {
         const reg = await kuyrukSw();
         if (!reg) return;
         await kuyrukBildirimiSil();
-        await reg.showNotification("Sivas Depo", { body: metin, tag: "cevrimdisi", renotify: true, icon: "./icon-192.png" });
+        await reg.showNotification("Sivas Depo", { body: metin, tag: "cevrimdisi", renotify: true, icon: "./icon-192.png", data: { hedef: hedef || "" } });
       } catch {}
     }
 
@@ -3057,12 +3114,13 @@ break;
         gidenler.length ? `İnternet geldi: ${gidenler.length} işlem sisteme işlendi (${ozet}).` : "",
         hatali ? `${hatali} çevrimdışı işlem gönderilemedi, uygulamadan kontrol edin.` : "",
       ].filter(Boolean).join(" ");
-      kuyrukGoster(metin);
+      kuyrukGoster(metin, gidenler.length === 1 ? `stok-${gidenler[0].id}` : "zil");
     }
 
     // Bekleyen işlemi kendiliğinden gönder. Zamanlayıcı, hata almış işlemi sürekli tekrar denemez.
     function kuyruguDene(olay = false) {
-      if (!authSession || isFlushingQueue || !offlineQueue.length || !navigator.onLine) return;
+      if (!authSession || isFlushingQueue || !offlineQueue.length) return;
+      if (!navigator.onLine) { gunlukYaz("Telefon \"internet yok\" diyor, bekleniyor"); return; }
       if (!olay && !offlineQueue.some((op) => !op.error)) return;
       const depoEkrani = !els.appShell.classList.contains("hidden");
       flushOfflineQueue(false, depoEkrani).then(() => {
@@ -5403,6 +5461,7 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
 
       els.depotSelectScreen.classList.add("hidden");
       els.appShell.classList.remove("hidden");
+      zilSeritKapat();
       document.getElementById("sktBar")?.classList.add("hidden");
       const sktChip = document.getElementById("btnSktFilter");
       if (sktChip) { sktChip.dataset.show = ""; sktChip.classList.add("hidden"); }
@@ -9460,6 +9519,7 @@ for (const it of allItems) { delete localMetaMap[String(it.id)]; photoCache.dele
       applyRoleUI();
       await showDepotSelectScreen();
       resumeNotifications();
+      zilHazirla();
       if (offlineQueue.length > 0 && navigator.onLine) flushOfflineQueue(false);
       if (navigator.onLine) prefetchAllDepotsCache(false);
     }
@@ -9533,6 +9593,7 @@ async function updateOwnPassword(currentPassword, newPassword) {
    async function handleLogout(silent = false) {
       turKapat();
       stopLiveSync();
+      zilHazir = false; zilRozetYaz(0); zilSeritKapat();
       releaseSubscription(buildHeaders(true, false));
       saveSession(null, true);
       isAdmin = false; adminDepots = []; writeDepots = null; adminTableMissing = false; schemaProbed = false;
@@ -9550,6 +9611,7 @@ async function updateOwnPassword(currentPassword, newPassword) {
         "takipSummaryModal",
         "historyModal",
         "dashboardModal",
+        "zilModal",
       ].forEach((id) => document.getElementById(id)?.classList.add("hidden"));
       els.settingsModal.classList.add("hidden");
       els.itemModal.classList.add("hidden");
@@ -9558,6 +9620,204 @@ async function updateOwnPassword(currentPassword, newPassword) {
       els.loginScreen.classList.remove("hidden");
       document.title = "Sivas Depo Mobil";
       if (!silent) showToast("Oturum kapatıldı.");
+    }
+
+    // ---- Zil: önceki bildirimler ve bildirimden malzemeye gitme ----
+    const ZIL_TURLER = "inline_arti,inline_eksi,hizli_cikis,duzenleme,geri_al";
+    let zilHazir = false;
+    const zilAnahtar = () => `sivas_depo_zil_${String(authSession?.user?.email || "").toLowerCase()}`;
+
+    async function zilOku(yol) {
+      await ensureValidSession();
+      const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${yol}`, { headers: buildHeaders(false) }, 10000);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      return resp.json();
+    }
+
+    // Son görülen kaydın numarası; ilk açılışta eskiler "yeni" sayılmaz
+    async function zilGorulen() {
+      const v = Number(safeStorageGet("local", zilAnahtar()));
+      if (v) return v;
+      const son = Number((await zilOku(`${MOVEMENTS_TABLE}?select=id&order=id.desc&limit=1`))[0]?.id || 0);
+      safeStorageSet("local", zilAnahtar(), String(son));
+      return son;
+    }
+
+    function zilRozetYaz(n) {
+      document.querySelectorAll(".zil-rozet").forEach((el) => {
+        el.textContent = n > 9 ? "9+" : String(n);
+        el.classList.toggle("hidden", !n);
+      });
+    }
+
+    // Kırmızı sayı: başkasının yaptığı, henüz bakılmamış değişiklikler
+    async function zilRozet() {
+      if (!zilHazir || !navigator.onLine) return;
+      try {
+        const me = encodeURIComponent(authSession?.user?.email || "");
+        const rows = await zilOku(`${MOVEMENTS_TABLE}?select=id&fark_fiziki=neq.0&islem_turu=in.(${ZIL_TURLER},excel_esitleme)&id=gt.${await zilGorulen()}&yapan_email=neq.${me}&limit=10`);
+        zilRozetYaz(rows.length);
+      } catch {}
+    }
+
+    function zilZaman(val) {
+      const t = new Date(val);
+      const dk = Math.floor((Date.now() - t.getTime()) / 60000);
+      if (dk < 1) return "şimdi";
+      if (dk < 60) return `${dk} dk önce`;
+      const gunBasi = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      const gun = Math.round((gunBasi(new Date()) - gunBasi(t)) / 86400000);
+      if (gun === 0) return `${Math.floor(dk / 60)} saat önce`;
+      const saat = t.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+      return gun === 1 ? `dün ${saat}` : `${t.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit" })} ${saat}`;
+    }
+
+    function zilKim(email) {
+      return String(email || "").toLowerCase() === String(authSession?.user?.email || "").toLowerCase() ? "Siz" : shortUserLabel(email);
+    }
+
+    function zilBaslik(h) {
+      const kim = zilKim(h.yapan_email);
+      const fark = cleanNum(h.fark_fiziki);
+      const tur = h.islem_turu === "geri_al" ? "geri alma" : fark > 0 ? "stok girişi" : "stok çıkışı";
+      return `${kim} · ${tur} ${fark > 0 ? "+" : "−"}${formatNum(Math.abs(fark))}`;
+    }
+
+    // Excel eşitlemesi çok satır yazar: aynı kişinin 10 dakika içindekiler tek satır
+    function zilExcelTopla(rows) {
+      const gruplar = [];
+      for (const r of rows) {
+        const g = gruplar[gruplar.length - 1];
+        if (g && g.yapan_email === r.yapan_email && g.depo_kodu === r.depo_kodu && Date.parse(g.enEski) - Date.parse(r.created_at) <= 600000) {
+          g.adet++; g.enEski = r.created_at;
+        } else gruplar.push({ excel: true, id: Number(r.id), created_at: r.created_at, enEski: r.created_at, yapan_email: r.yapan_email, depo_kodu: r.depo_kodu, adet: 1 });
+      }
+      return gruplar;
+    }
+
+    function zilKapat() { document.getElementById("zilModal").classList.add("hidden"); }
+
+    async function zilAc() {
+      const modal = document.getElementById("zilModal");
+      const govde = document.getElementById("zilBody");
+      modal.classList.remove("hidden");
+      if (!navigator.onLine) { govde.innerHTML = `<p class="py-10 text-center text-slate-500">Bildirimler için internet gerekli.</p>`; return; }
+      govde.innerHTML = `<p class="py-10 text-center text-slate-500">Yükleniyor...</p>`;
+      try {
+        const gorulen = await zilGorulen();
+        const skt = new Date(Date.now() + SKT_UYARI_GUN * 86400000).toISOString().slice(0, 10);
+        const [normal, excel, tarihli] = await Promise.all([
+          zilOku(`${MOVEMENTS_TABLE}?select=id,created_at,depo_kodu,malzeme_id,tasnif_no,sistem_adi,islem_turu,eski_fiziki,yeni_fiziki,fark_fiziki,nereye,yapan_email&fark_fiziki=neq.0&islem_turu=in.(${ZIL_TURLER})&order=created_at.desc&limit=60`),
+          zilOku(`${MOVEMENTS_TABLE}?select=id,created_at,depo_kodu,yapan_email&fark_fiziki=neq.0&islem_turu=eq.excel_esitleme&order=created_at.desc&limit=500`),
+          zilOku(`${TABLE_NAME}?select=id&depo_kodu=eq.sat4&fiziki_sayisi=gt.0&skt_tarihi=lte.${skt}`).catch(() => []),
+        ]);
+        const ids = [...new Set(normal.map((h) => h.malzeme_id).filter((x) => x != null))];
+        const malzemeler = ids.length ? await zilOku(`${TABLE_NAME}?select=id,sistem_adi,birim,min_stok&id=in.(${ids.join(",")})`) : [];
+        const bul = new Map(malzemeler.map((m) => [String(m.id), m]));
+        const hepsi = normal.concat(zilExcelTopla(excel)).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 60);
+        const me = String(authSession?.user?.email || "").toLowerCase();
+        const satir = (ek, git, baslik, zaman, ad, alt) => `<button type="button" ${git} class="w-full text-left px-5 py-3 border-b border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 ${ek}">
+            <span class="flex justify-between gap-3"><span class="font-extrabold">${escapeHtml(baslik)}</span><span class="shrink-0 text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(zaman)}</span></span>
+            ${ad ? `<span class="block mt-0.5 font-semibold">${escapeHtml(ad)}</span>` : ""}
+            <span class="block mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(alt)}</span>
+          </button>`;
+        let html = tarihli.length ? satir("bg-amber-50 dark:bg-amber-950/40", `data-zil-skt="1"`, "⚠️ Son kullanma tarihi", "", `${tarihli.length} malzemenin tarihi yaklaşıyor ya da geçti`, "Sat4 Temizlik Ambar") : "";
+        html += hepsi.map((h) => {
+          const depoAdi = getDepotByCode(h.depo_kodu).ad;
+          const yeni = Number(h.id) > gorulen && String(h.yapan_email || "").toLowerCase() !== me ? "bg-sky-50 dark:bg-sky-950/40" : "";
+          if (h.excel) return satir(yeni, "disabled", `${zilKim(h.yapan_email)} · Excel eşitlemesi`, zilZaman(h.created_at), `${h.adet} malzemenin sayısı değişti`, depoAdi);
+          const m = bul.get(String(h.malzeme_id));
+          const min = cleanNum(m?.min_stok || 0);
+          const kritik = min > 0 && h.eski_fiziki != null && h.yeni_fiziki != null && cleanNum(h.eski_fiziki) > min && cleanNum(h.yeni_fiziki) <= min;
+          const alt = [h.yeni_fiziki == null ? "" : `Kalan: ${formatNum(h.yeni_fiziki)} ${formatUnitWord(m?.birim)}`, depoAdi, h.nereye ? `Nereye: ${h.nereye}` : ""].filter(Boolean).join(" · ");
+          return satir(yeni, h.malzeme_id == null ? "disabled" : `data-zil-git="${Number(h.malzeme_id)}" data-zil-kayit="${Number(h.id)}"`, `${kritik ? "⚠️ KRİTİK · " : ""}${zilBaslik(h)}`, zilZaman(h.created_at), m?.sistem_adi || h.sistem_adi || h.tasnif_no || "Malzeme", alt);
+        }).join("");
+        govde.innerHTML = html || `<p class="py-10 text-center text-slate-500">Henüz bildirim yok.</p>`;
+        const son = Math.max(gorulen, ...normal.map((h) => Number(h.id)), ...excel.map((h) => Number(h.id)));
+        safeStorageSet("local", zilAnahtar(), String(son));
+        zilRozetYaz(0);
+      } catch {
+        govde.innerHTML = `<p class="py-10 text-center text-rose-600">Bildirimler alınamadı. İnterneti kontrol edip tekrar deneyin.</p>`;
+      }
+    }
+
+    function zilSeritKapat() { document.getElementById("zilSerit").classList.add("hidden"); }
+
+    // Bildirimin söylediği malzemeye git: depoyu aç, yalnız onu göster, ne olduğunu üstte yaz
+    async function zilMalzemeyeGit(malzemeId, kayitId) {
+      const id = Number(malzemeId);
+      if (!els.itemModal.classList.contains("hidden") || !els.confirmModal.classList.contains("hidden")) {
+        showToast("Açık pencereyi kapatıp 🔔 düğmesinden tekrar dokunun.");
+        return;
+      }
+      try {
+        const sutun = "select=id,created_at,islem_turu,eski_fiziki,yeni_fiziki,fark_fiziki,nereye,yapan_email";
+        const [mal, kayit] = await Promise.all([
+          zilOku(`${TABLE_NAME}?select=id,depo_kodu,tasnif_no&id=eq.${id}`),
+          zilOku(`${MOVEMENTS_TABLE}?${sutun}&malzeme_id=eq.${id}&fark_fiziki=neq.0&${kayitId ? `id=eq.${Number(kayitId)}` : "order=id.desc&limit=1"}`),
+        ]);
+        if (!mal.length) { showToast("Bu malzeme artık listede yok."); return; }
+        zilKapat();
+        ["historyModal", "dashboardModal", "offlineQueueModal", "settingsModal"].forEach((x) => document.getElementById(x)?.classList.add("hidden"));
+        if (mal[0].depo_kodu === activeDepotCode && !els.appShell.classList.contains("hidden")) await loadMaterials(false, true);
+        else await openDepot(mal[0].depo_kodu);
+        if (activeDepotCode !== mal[0].depo_kodu) return;
+        const item = allItems.find((x) => Number(x.id) === id);
+        searchQuery = String(mal[0].tasnif_no || "");
+        els.searchInput.value = searchQuery;
+        els.btnClearSearch.classList.toggle("hidden", !searchQuery);
+        statusFilter = item && isZeroedItem(item) ? "zero" : "all";
+        regionFilter = "all"; tasnifFilter = "all";
+        els.regionFilter.value = "all"; els.tasnifFilter.value = "all";
+        visibleCount = PAGE_SIZE;
+        applyFiltersAndRender();
+        const h = kayit[0];
+        if (h) {
+          document.getElementById("zilSeritMetin").textContent = [
+            `🔔 ${zilBaslik(h)}`,
+            h.eski_fiziki != null && h.yeni_fiziki != null ? `${formatNum(h.eski_fiziki)} → ${formatNum(h.yeni_fiziki)}` : "",
+            h.nereye ? `Nereye: ${h.nereye}` : "",
+            zilZaman(h.created_at),
+          ].filter(Boolean).join(" · ");
+          document.getElementById("zilSerit").classList.remove("hidden");
+        }
+        const hedef = document.querySelector(`[data-edit-item="${id}"]`)?.closest("article, tr");
+        if (hedef) { hedef.classList.add("ring-2", "ring-sky-500"); document.getElementById("zilSerit").scrollIntoView({ block: "start" }); }
+      } catch {
+        showToast("Malzemeye gidilemedi, internet bağlantısını kontrol edin.", true);
+      }
+    }
+
+    // Telefondaki bildirime dokunulunca service worker hedefi buraya bırakır
+    async function zilHedefUygula() {
+      if (!zilHazir || !("caches" in window)) return;
+      let h = null;
+      try {
+        const c = await caches.open("depo-hedef");
+        const r = await c.match("./hedef");
+        if (!r) return;
+        h = await r.json();
+        await c.delete("./hedef");
+      } catch { return; }
+      if (!h || Date.now() - h.zaman > 300000) return;
+      const m = /^stok-(\d+)$/.exec(h.hedef || "");
+      if (m) await zilMalzemeyeGit(m[1]);
+      else if (h.hedef === "skt") await zilSktGit();
+      else if (/^(zil|toplu|excel-)/.test(h.hedef || "")) await zilAc();
+    }
+
+    async function zilSktGit() {
+      if (!els.itemModal.classList.contains("hidden") || !els.confirmModal.classList.contains("hidden")) return;
+      zilKapat();
+      await switchDepot("sat4");
+      statusFilter = "skt"; visibleCount = PAGE_SIZE;
+      applyFiltersAndRender();
+    }
+
+    function zilHazirla() {
+      zilHazir = true;
+      zilRozet();
+      zilHedefUygula();
     }
 
     function bindEvents() {
@@ -10016,14 +10276,39 @@ updateOfflineCacheStatusUI();
   els.photoZoomModal.addEventListener("click", (e) => { if (e.target === els.photoZoomModal) els.photoZoomModal.classList.add("hidden"); });
 
       window.addEventListener("online", () => {
+        if (offlineQueue.length > 0) gunlukYaz("Telefon: internet geldi");
         isOfflineMode = false;
         els.offlineBanner.classList.add("hidden");
         setConnectionStatus("live", "Canlı");
         if (offlineQueue.length > 0) flushOfflineQueue(true);
         else if (authSession && !els.appShell.classList.contains("hidden")) loadMaterials(false, true);
       });
+      // Zil
+      ["btnZil", "btnDsZil"].forEach((x) => document.getElementById(x).addEventListener("click", zilAc));
+      document.getElementById("btnCloseZil").addEventListener("click", zilKapat);
+      document.getElementById("zilModal").addEventListener("click", (e) => { if (e.target.id === "zilModal") zilKapat(); });
+      document.getElementById("zilBody").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-zil-git], [data-zil-skt]");
+        if (!b) return;
+        if (b.dataset.zilSkt) zilSktGit();
+        else zilMalzemeyeGit(b.dataset.zilGit, b.dataset.zilKayit);
+      });
+      document.getElementById("btnZilSerit").addEventListener("click", () => { zilSeritKapat(); els.btnClearSearch.click(); });
+      els.searchInput.addEventListener("input", zilSeritKapat);
+      els.btnClearSearch.addEventListener("click", zilSeritKapat);
+      setInterval(() => { if (!document.hidden) zilRozet(); }, 60000);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) { zilRozet(); zilHedefUygula(); } });
+      navigator.serviceWorker?.addEventListener("message", (e) => {
+        if (e.data?.tip === "bildirim-hedef") zilHedefUygula();
+        if (e.data?.tip === "zil-yenile") zilRozet();
+      });
+
       // Uygulama öne gelince hemen, internet zayıfsa 10 saniyede bir yeniden dene
-      document.addEventListener("visibilitychange", () => { if (!document.hidden) kuyruguDene(true); });
+      document.addEventListener("visibilitychange", () => {
+        if (offlineQueue.length > 0) gunlukYaz(document.hidden ? "Uygulama arkaya alındı" : "Uygulama öne geldi");
+        if (!document.hidden) kuyruguDene(true);
+      });
+      gunlukGoster();
       window.addEventListener("pageshow", () => kuyruguDene(true));
       setInterval(() => kuyruguDene(false), 10000);
       window.addEventListener("offline", () => {
@@ -10133,6 +10418,7 @@ function turAdimlari(bolum) {
       { baslik: "Hoş geldiniz 👋", metin: "Uygulamayı düğme düğme tanıtalım. İstemezseniz “Atla” deyin." },
       { hedef: "#depotCardsGrid > *", baslik: "Depo seçin", metin: "Çalışacağınız depoya dokununca malzemeleri açılır. Kartta kalem, fazla ve eksik sayıları yazar." },
       { hedef: "#btnDsRefreshStats", sart: true, baslik: "Özetleri yenile", metin: "Depo kartlarındaki sayıları günceller." },
+      { hedef: "#btnDsZil", sart: true, baslik: "Bildirimler", metin: "Zile dokununca son stok değişikliklerini “10 dk önce” diye görürsünüz. Kırmızı sayı, başkasının yaptığı yeni değişiklikleri gösterir." },
       { hedef: "#btnDsTheme", sart: true, baslik: "Tema", metin: "Açık ve koyu görünüm arasında geçiş yapar." },
       { hedef: "#btnDsLogout", sart: true, baslik: "Çıkış", metin: "Ortak bir cihazda işiniz bitince buradan çıkın." },
     ];
@@ -10158,6 +10444,7 @@ function turAdimlari(bolum) {
       { hedef: "#depotTabsBar", baslik: "Depo sekmeleri", metin: "Loko, Vagon ve Sat4 arasında tek dokunuşla geçin." },
       { hedef: "#btnOpenDepotMenu", sart: true, baslik: "Depo ekranı", metin: "Depo seçme ekranına döner." },
       { hedef: "#btnNewItem", sart: true, atlaEger: !yazabilir, baslik: "Yeni malzeme", metin: "Listede olmayan bir malzemeyi buradan ekleyin." },
+      { hedef: "#btnZil", sart: true, baslik: "Bildirimler", metin: "Kim, neyi, ne zaman değiştirdi. Listedeki satıra ya da telefona gelen bildirime dokununca o malzemeye gider." },
       { hedef: "#btnRefresh", sart: true, baslik: "Yenile", metin: "Listeyi yeniden çeker. Başkasının yaptığı değişiklikler çoğunlukla kendiliğinden de gelir." },
       { hedef: "#btnExportExcelPc", sart: true, baslik: "Excel çıktısı", metin: "Bu deponun listesini renkli Excel (.xlsx) dosyası olarak indirir." },
       { hedef: "#btnThemePc", sart: true, baslik: "Tema", metin: "Açık ve koyu görünüm arasında geçiş yapar." },

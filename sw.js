@@ -75,20 +75,35 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   let m = {};
   try { m = event.data ? event.data.json() : {}; } catch {}
-  event.waitUntil(self.registration.showNotification(m.title || "Sivas Depo", {
-    body: m.body || "",
-    tag: m.tag || undefined,
-    renotify: Boolean(m.tag),
-    icon: "./icon-192.png",
-  }));
+  event.waitUntil((async () => {
+    await self.registration.showNotification(m.title || "Sivas Depo", {
+      body: m.body || "",
+      tag: m.tag || undefined,
+      renotify: Boolean(m.tag),
+      icon: "./icon-192.png",
+      data: { hedef: m.tag || "" },
+    });
+    // Açık uygulamada zildeki sayı hemen güncellensin
+    const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    list.forEach((c) => c.postMessage({ tip: "zil-yenile" }));
+  })());
 });
 
 self.addEventListener("notificationclick", (event) => {
+  const hedef = event.notification.data?.hedef || event.notification.tag || "";
   event.notification.close();
   event.waitUntil((async () => {
+    // Uygulama açılınca bildirimin söylediği yere gitsin (iPhone açılış adresini yok sayabiliyor)
+    try {
+      const c = await caches.open("depo-hedef");
+      await c.put("./hedef", new Response(JSON.stringify({ hedef, zaman: Date.now() })));
+    } catch {}
     const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const open = list.find((c) => c.url.startsWith(self.registration.scope));
-    if (open) return open.focus();
+    if (open) {
+      open.postMessage({ tip: "bildirim-hedef" });
+      return open.focus();
+    }
     return self.clients.openWindow("./");
   })());
 });
