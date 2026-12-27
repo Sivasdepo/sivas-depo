@@ -9502,6 +9502,16 @@ async function updateOwnPassword(currentPassword, newPassword) {
     }
 
     function bindEvents() {
+      // Kutunun içinde basıp (ör. yazı seçerken) dışarıda bırakınca pencere kapanmasın
+      let basilan = null, birakilan = null;
+      document.addEventListener("pointerdown", (e) => { basilan = e.target; birakilan = null; }, true);
+      document.addEventListener("pointerup", (e) => { birakilan = e.target; }, true);
+      document.addEventListener("click", (e) => {
+        const t = e.target;
+        if (basilan && t.matches?.(".fixed.inset-0") && (basilan !== t || birakilan !== t)) e.stopPropagation();
+        basilan = birakilan = null;
+      }, true);
+
 const cpModal = document.getElementById("changePasswordModal");
   cpModal?.addEventListener("click", (e) => {
     if (e.target === cpModal) cpModal.classList.add("hidden");
