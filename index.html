@@ -2850,6 +2850,7 @@ function getCachedPhoto(item) {
       };
       offlineQueue.push(entry);
       saveOfflineQueue();
+      if (offlineQueue.length === 1) kuyrukHatirlat();
       allItems = applyQueueOverlay(serverItems, activeDepotCode);
       updateSettingsCounts();
       applyFiltersAndRender();
@@ -2861,6 +2862,7 @@ function getCachedPhoto(item) {
       offlineQueue = offlineQueue.filter((op) => op.opId !== opId);
       if (offlineQueue.length === before) return;
       await saveOfflineQueue();
+      if (!offlineQueue.length) kuyrukBildirimiSil();
       allItems = applyQueueOverlay(serverItems, activeDepotCode);
       updateSettingsCounts();
       applyFiltersAndRender();
@@ -3019,9 +3021,35 @@ break;
       }
     }
 
-    // Çevrimdışı bekleyenler gönderilince bu telefona haber ver (bildirimi açık cihazda)
-    async function kuyrukBildir(gidenler, hatali) {
-      if (safeStorageGet("local", PUSH_FLAG) !== "1" || !("Notification" in window) || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return;
+    // Çevrimdışı bildirimleri yalnız bildirimi açık cihazda gösterilir
+    async function kuyrukSw() {
+      if (safeStorageGet("local", PUSH_FLAG) !== "1" || !("Notification" in window) || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return null;
+      return navigator.serviceWorker.ready;
+    }
+
+    async function kuyrukBildirimiSil() {
+      try {
+        const reg = await kuyrukSw();
+        if (reg) (await reg.getNotifications({ tag: "cevrimdisi" })).forEach((n) => n.close());
+      } catch {}
+    }
+
+    async function kuyrukGoster(metin) {
+      try {
+        const reg = await kuyrukSw();
+        if (!reg) return;
+        await kuyrukBildirimiSil();
+        await reg.showNotification("Sivas Depo", { body: metin, tag: "cevrimdisi", renotify: true, icon: "./icon-192.png" });
+      } catch {}
+    }
+
+    // Telefon web uygulaması kapalıyken gönderemez: internetsiz işlem yapılınca hatırlat
+    function kuyrukHatirlat() {
+      kuyrukGoster("İnternetsiz yaptığınız işlem telefonda bekliyor. İnternet gelince uygulamayı açın.");
+    }
+
+    // Çevrimdışı bekleyenler gönderilince bu telefona haber ver
+    function kuyrukBildir(gidenler, hatali) {
       const ozet = gidenler.slice(0, 3).map((op) =>
         `${op.sistem_adi || op.tasnif_no} ${op.type === "mark_counted" ? "sayıldı" : (cleanNum(op.delta) > 0 ? "+" : "") + formatNum(op.delta)}`
       ).join(", ") + (gidenler.length > 3 ? ` ve ${gidenler.length - 3} işlem daha` : "");
@@ -3029,10 +3057,7 @@ break;
         gidenler.length ? `İnternet geldi: ${gidenler.length} işlem sisteme işlendi (${ozet}).` : "",
         hatali ? `${hatali} çevrimdışı işlem gönderilemedi, uygulamadan kontrol edin.` : "",
       ].filter(Boolean).join(" ");
-      try {
-        const reg = await navigator.serviceWorker.ready;
-        await reg.showNotification("Sivas Depo", { body: metin, tag: "cevrimdisi", renotify: true, icon: "./icon-192.png" });
-      } catch {}
+      kuyrukGoster(metin);
     }
 
     // Bekleyen işlemi kendiliğinden gönder. Zamanlayıcı, hata almış işlemi sürekli tekrar denemez.
@@ -10194,7 +10219,7 @@ function turAdimlari(bolum) {
       { hedef: "#btnOpenSettings", baslik: "Ayarlar", metin: "Şimdi Ayarlar'ın içine bakalım." },
       { ayarda: true, hedef: "#btnExportExcel", sart: true, baslik: "Excel çıktısı", metin: "Bu deponun listesini renkli Excel (.xlsx) olarak telefonunuza indirir." },
       { ayarda: true, hedef: "#btnTheme", sart: true, baslik: "Tema", metin: "Açık ya da koyu görünümü buradan seçin." },
-      { ayarda: true, hedef: "#offlineCacheStatusBox", sart: true, baslik: "İnternetsiz kullanım", metin: "“3 Depoyu Cihaza İndir” ile internet yokken de listeyi görürsünüz. − / + işlemleri telefonda bekler; internet gelince uygulama açıkken kendiliğinden gönderilir (kapalıysa açtığınız anda). Bildirimler açıksa haber de gelir." },
+      { ayarda: true, hedef: "#offlineCacheStatusBox", sart: true, baslik: "İnternetsiz kullanım", metin: "“3 Depoyu Cihaza İndir” ile internet yokken de listeyi görürsünüz. − / + işlemleri telefonda bekler; internet gelince uygulama açıkken kendiliğinden gönderilir (kapalıysa açtığınız anda). Bildirimler açıksa beklerken hatırlatma, gönderilince haber gelir." },
       { ayarda: true, hedef: "#adminToolsBox > div", sart: true, baslik: "Excel yükleme", metin: "Sistemden inen Excel'i bu depoya yükler. “Depoyu Temizle” bütün depoyu siler ve şifre ister." },
       { ayarda: true, hedef: "#btnExcelGeri", sart: true, baslik: "Yüklemeyi geri alma", metin: "Yanlış Excel yüklediyseniz buradan geri alırsınız. Sonradan elle değiştirdiklerinize dokunulmaz." },
       { ayarda: true, hedef: "#btnDownloadXlsxBackup", sonu: "#btnDownloadJsonBackup", sart: true, baslik: "Tam yedek", metin: "Üç deponun yedeği. Excel okumak için, .json sistemi geri kurmak içindir. İstediğiniz an alabilirsiniz." },
