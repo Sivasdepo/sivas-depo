@@ -324,7 +324,7 @@
         </button>
         <button id="btnDsDashboard" type="button"
           class="px-3 py-1.5 rounded-xl bg-depot-800/10 dark:bg-sky-500/15 border border-depot-800/15 dark:border-sky-400/25 hover:bg-depot-800/20 dark:hover:bg-sky-500/25 font-bold text-depot-800 dark:text-sky-300 transition">
-          📊 Genel Karşılaştırma
+          📊 3 Depo Genel Özeti
         </button>
         <span id="dsLastUpdated" class="tabular-nums"></span>
       </div>
@@ -1038,8 +1038,8 @@
     <div class="w-full sm:max-w-3xl max-h-[90vh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
         <div>
-          <h2 class="text-base font-extrabold text-slate-900 dark:text-white">3 Depo Genel Karşılaştırma Özeti</h2>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">Canlı stok, kritik ürün, sayım oranı ve son 30 gün hareket özeti</p>
+          <h2 class="text-base font-extrabold text-slate-900 dark:text-white">3 Depo Genel Özeti</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Depoya dokunun; son 30 günün çıkışları sıralanır</p>
         </div>
         <button id="btnCloseDashboard" type="button" aria-label="Kapat"
           class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none flex items-center justify-center">×</button>
@@ -7340,53 +7340,28 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
     }
 
     // ---- 3 DEPO GENEL ÖZET (DASHBOARD) ----
+    // ---------------- 3 Depo Genel Özeti: depo kartına dokununca yalnız o deponun çıkışları ----------------
+    let ozetIstek = 0;
+
     async function openDashboardModal() {
+      const no = ++ozetIstek;
       els.dashboardModal.classList.remove("hidden");
       els.dashboardBody.innerHTML = `<div class="py-10 text-center text-slate-500">Genel özet hazırlanıyor...</div>`;
       await fetchDepotSummaryStats();
+      if (no === ozetIstek) ozetCiz("");
+    }
 
-      let topIssuedHtml = `<p class="text-slate-500">Henüz çıkış hareketi kaydedilmemiş.</p>`;
-      if (hasMovementsTable && navigator.onLine) {
-        try {
-          const since = new Date(Date.now() - 30 * 86400000).toISOString();
-          const resp = await fetch(`${supabaseUrl}/rest/v1/${MOVEMENTS_TABLE}?select=depo_kodu,tasnif_no,sistem_adi,fark_fiziki,islem_turu&created_at=gte.${encodeURIComponent(since)}&islem_turu=in.(inline_eksi,hizli_cikis,geri_al)&order=created_at.desc&limit=1000`, {
-            headers: buildHeaders(false),
-          });
-          if (resp.ok) {
-            const rows = await resp.json();
-            const map = new Map();
-            for (const r of rows) {
-              const key = `${r.depo_kodu}||${r.tasnif_no}`;
-              const prev = map.get(key) || { depo: r.depo_kodu, tasnif: r.tasnif_no, ad: r.sistem_adi, qty: 0 };
-              const f = cleanNum(r.fark_fiziki);
-if (r.islem_turu === "geri_al" ? f <= 0 : f >= 0) continue;
-prev.qty -= f;
-              map.set(key, prev);
-            }
-            const top = Array.from(map.values()).filter((t) => t.qty > 0).sort((a, b) => b.qty - a.qty).slice(0, 8);
-            if (top.length > 0) {
-              topIssuedHtml = top.map((t) => `
-                <div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-200 dark:border-slate-800 last:border-0">
-                  <div class="min-w-0">
-                    <span class="font-mono font-bold text-[11px]">${escapeHtml(t.tasnif)}</span>
-                    <span class="ml-1.5 text-slate-700 dark:text-slate-300">${escapeHtml(t.ad)}</span>
-                    <span class="ml-1 text-[10px] text-slate-400">(${escapeHtml(getDepotByCode(t.depo).kisaAd)})</span>
-                  </div>
-                  <span class="shrink-0 font-extrabold text-rose-700 dark:text-rose-400 tabular-nums">−${formatNum(t.qty)}</span>
-                </div>
-              `).join("");
-            }
-          }
-        } catch {}
-      }
-
+    // telefonda liste dokunulan kartın hemen altında, bilgisayarda üç kartın altında durur
+    function ozetCiz(secili) {
+      const sira = ["order-1", "order-3", "order-5"], alti = ["order-2", "order-4", "order-6"];
+      const n = depots.findIndex((d) => d.kod === secili);
       els.dashboardBody.innerHTML = `
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-          ${depots.map((d) => {
+          ${depots.map((d, i) => {
             const st = depotStats[d.kod] || { active: 0, equal: 0, surplus: 0, deficit: 0, critical: 0, counted: 0, takip: 0 };
             const pct = st.active > 0 ? Math.round((st.counted / st.active) * 100) : 0;
             return `
-              <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-4 space-y-2">
+              <button type="button" data-ozet-depo="${escapeHtml(d.kod)}" aria-pressed="${i === n}" class="${sira[i] || ""} block w-full text-left rounded-2xl border-2 ${i === n ? "border-sky-500 bg-sky-50 dark:bg-sky-950/40" : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-sky-400"} p-4 space-y-2 transition">
                 <div class="font-extrabold text-sm text-slate-900 dark:text-white">${d.takipIcon} ${escapeHtml(d.ad)}</div>
                 <div class="grid grid-cols-2 gap-1.5 text-[11px]">
                   <div>Aktif: <strong>${formatNum(st.active)}</strong></div>
@@ -7400,15 +7375,52 @@ prev.qty -= f;
                   <div class="flex justify-between text-[10px] font-bold text-slate-500"><span>Bu Ay Sayım</span><span>%${pct}</span></div>
                   <div class="mt-0.5 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pct}%"></div></div>
                 </div>
-              </div>
-            `;
+              </button>`;
           }).join("")}
-        </div>
-        <div class="rounded-2xl border border-slate-200 dark:border-slate-700 p-4 space-y-2">
-          <h3 class="font-extrabold text-sm text-slate-900 dark:text-white">Son 30 Günde En Çok Çıkış Yapılan Malzemeler</h3>
-          ${topIssuedHtml}
-        </div>
-      `;
+          ${n < 0
+            ? `<p class="order-last md:col-span-3 text-center text-slate-500 py-3">Çıkış listesini görmek için bir depoya dokunun.</p>`
+            : `<div class="${alti[n] || ""} md:order-last md:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 space-y-2">
+                <h3 class="font-extrabold text-sm text-slate-900 dark:text-white">${escapeHtml(depots[n].ad)} — Son 30 Günde En Çok Çıkanlar</h3>
+                <div id="dashTop"><p class="text-slate-500">Hesaplanıyor...</p></div>
+              </div>`}
+        </div>`;
+    }
+
+    async function ozetDepo(kod) {
+      const no = ++ozetIstek;
+      ozetCiz(kod);
+      if (window.innerWidth < 768) els.dashboardBody.querySelector(`[data-ozet-depo="${kod}"]`)?.scrollIntoView({ block: "start" });
+      let html;
+      try {
+        if (!hasMovementsTable || !navigator.onLine) throw new Error("baglanti");
+        await ensureValidSession();
+        // sayım yöntemi Tüketim raporuyla aynı: sayım düzeltmesi ve rapordan silinenler sayılmaz
+        const bas = new Date(Date.now() - 30 * 86400000), enc = encodeURIComponent(kod);
+        const secim = "id,created_at,malzeme_id,tasnif_no,sistem_adi,islem_turu,fark_fiziki,yapan_email,cikis_miktari,nereye";
+        const hareketler = await tuketimTumu(`${MOVEMENTS_TABLE}?select=${secim}&depo_kodu=eq.${enc}&created_at=gte.${bas.toISOString()}&islem_turu=in.(inline_eksi,hizli_cikis,duzenleme,geri_al,rapor_sil,rapor_geri)&order=created_at.asc,id.asc`);
+        const gun = `${bas.getFullYear()}-${String(bas.getMonth() + 1).padStart(2, "0")}-${String(bas.getDate()).padStart(2, "0")}`;
+        const defter = kod === "loko" ? await tuketimTumu(`${DEFTER_TABLE}?select=id,tarih,malzeme_id,tasnif_no,ad,miktar,nereye&depo_kodu=eq.loko&kaynak=eq.defter&tarih=gte.${gun}&order=id.asc`) : [];
+        const silme = tuketimSilmeleri(hareketler), grup = new Map();
+        for (const c of tuketimCikislar(hareketler, defter, kod)) {
+          const k = tuketimAnahtar(c), sil = silme.get(k);
+          if (sil && (c.sira ?? c.t) <= sil.t) continue;
+          const g = grup.get(k) || { tasnif: c.tasnif, ad: c.ad, toplam: 0 };
+          g.toplam = cleanNum(g.toplam + c.miktar);
+          grup.set(k, g);
+        }
+        const top = Array.from(grup.values()).sort((a, b) => b.toplam - a.toplam || String(a.ad).localeCompare(String(b.ad), "tr")).slice(0, 10);
+        html = top.map((t) => `
+          <div data-ozet-satir class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-200 dark:border-slate-800 last:border-0">
+            <div class="min-w-0">
+              <span class="font-mono font-bold text-[11px]">${escapeHtml(t.tasnif)}</span>
+              <span class="ml-1.5 text-slate-700 dark:text-slate-300">${escapeHtml(t.ad)}</span>
+            </div>
+            <span class="shrink-0 font-extrabold text-rose-700 dark:text-rose-400 tabular-nums">−${formatNum(t.toplam)}</span>
+          </div>`).join("") || `<p class="text-slate-500">Bu depoda son 30 günde çıkış kaydı yok.</p>`;
+      } catch {
+        html = `<p class="text-slate-500">Çıkış listesi alınamadı. İnternet bağlantısını kontrol edin.</p>`;
+      }
+      if (no === ozetIstek) document.getElementById("dashTop").innerHTML = html;
     }
 
     // ---- İMZA ALANLI FARK TUTANAĞI / YAZDIR ----
@@ -9603,6 +9615,10 @@ document.getElementById("btnExportExcelPc")?.addEventListener("click", exportCol
 document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
       els.btnOpenDashboard.addEventListener("click", openDashboardModal);
       els.btnCloseDashboard.addEventListener("click", () => els.dashboardModal.classList.add("hidden"));
+      els.dashboardBody.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-ozet-depo]");
+        if (b) ozetDepo(b.dataset.ozetDepo);
+      });
       els.dashboardModal.addEventListener("click", (e) => { if (e.target === els.dashboardModal) els.dashboardModal.classList.add("hidden"); });
 
       els.btnOpenTakipSummary.addEventListener("click", () => {
@@ -10077,7 +10093,7 @@ function turAdimlari(bolum) {
     ]),
     ...bolumle("Özet ve araçlar", [
       { hedef: "[data-kpi-filter='all']", sonu: "[data-kpi-filter='deficit']", sart: true, baslik: "Sayaçlar", metin: "Toplam, eşit, fazla ve eksik kalem sayıları. Birine dokununca o liste süzülür." },
-      { hedef: "#btnOpenDashboard", sart: true, baslik: "Özet", metin: "Üç depoyu yan yana karşılaştırır." },
+      { hedef: "#btnOpenDashboard", sart: true, baslik: "Özet", metin: "Üç deponun sayıları. Bir depoya dokununca yalnız onun son 30 günde en çok çıkanları sıralanır." },
       { hedef: "#btnOpenLabels", sart: true, baslik: "Toplu etiket", metin: "Birden çok malzemenin etiketini birlikte hazırlayıp basar. İçini az sonra göstereceğiz." },
       { hedef: "#btnOpenTakipSummary", sart: true, baslik: takipDugmesi, metin: `“${takip}” yazılmış, düşülmeyi bekleyen malzemeleri toplu gösterir. Excel'e de aktarılır.` },
       { hedef: "#btnOpenTuketim", sart: true, baslik: "Tüketim raporu", metin: "Hangi malzemeden ay ay ne kadar verildiğini gösterir ve kritik seviye önerir. İçini az sonra göstereceğiz." },
