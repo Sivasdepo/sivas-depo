@@ -696,6 +696,8 @@
       <form id="itemForm" class="flex-1 overflow-y-auto p-5 space-y-4">
         <input id="fItemId" type="hidden" />
 
+        <button id="btnItemIstisnai" type="button" class="hidden w-full h-11 rounded-2xl border text-xs font-extrabold"></button>
+
         <div id="fDuplicateWarn" class="hidden rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200">
           <span id="fDuplicateWarnText" class="font-semibold"></span>
           <button id="btnOpenDuplicate" type="button" class="shrink-0 h-8 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-extrabold transition">Mevcut Kaydı Aç</button>
@@ -964,7 +966,7 @@
       <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
         <div class="min-w-0">
           <h2 class="text-base font-extrabold truncate">İstisnai Liste</h2>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">Masraf yerine tüketimde (201) hata veren malzemeler • üç depo</p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Ankara’ya bildirilecek malzemeler • üç depo</p>
         </div>
         <button id="btnCloseIstisnai" type="button" aria-label="Kapat" class="w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none flex items-center justify-center">×</button>
       </div>
@@ -974,19 +976,6 @@
           <button id="btnIstisnaiPaylas" type="button" class="h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold disabled:opacity-40">📤 WhatsApp metni</button>
           <button id="btnIstisnaiExcel" type="button" class="h-11 rounded-xl bg-slate-800 dark:bg-slate-700 text-white text-xs font-extrabold disabled:opacity-40">⬇ Excel indir</button>
         </div>
-      </div>
-    </div>
-  </div>
-
-  <div id="istisnaiSecModal" class="hidden fixed inset-0 z-[70] bg-slate-950/70 flex items-center justify-center p-4">
-    <div class="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4 space-y-2 text-slate-800 dark:text-slate-100">
-      <p class="text-sm font-extrabold">Masraf yerine tüketim (201)</p>
-      <p id="istisnaiSecBaslik" class="text-[11px] font-bold line-clamp-3"></p>
-      <button type="button" data-istisnai-durum="cikilir" class="w-full h-12 px-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 text-left text-xs font-extrabold">✅ Masraf yerine çıkılabilir</button>
-      <button type="button" data-istisnai-durum="eklenecek" class="w-full h-12 px-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 text-left text-xs font-extrabold">⚠️ Hata veriyor: istisnai listeye ekle</button>
-      <div class="flex gap-2 pt-1">
-        <button type="button" id="istisnaiSecKaldir" data-istisnai-durum="" class="flex-1 h-10 rounded-xl text-xs font-bold text-rose-600">İşareti kaldır</button>
-        <button type="button" id="istisnaiSecVazgec" class="flex-1 h-10 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-bold">Vazgeç</button>
       </div>
     </div>
   </div>
@@ -4174,7 +4163,6 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${badgeCls}">${escapeHtml(diffText)}</span>
                   ${critical ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-red-700 text-white">⚠ Kritik (Min ${formatNum(it.min_stok)})</span>` : ""}
                   ${sktBadge}
-                  ${istisnaiCip(activeDepotCode, it.tasnif_no, it.sistem_adi)}
                   ${canVerify && !zeroed
                     ? (countedNow
                       ? `<button type="button" data-mark-counted="${idStr}" title="Son sayım: ${escapeHtml(formatDateTimeTr(it.son_sayim_tarihi))} (${escapeHtml(shortUserLabel(it.son_sayim_yapan))})" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">✓ ${escapeHtml(formatDayMonthTr(it.son_sayim_tarihi))}</button>`
@@ -5172,7 +5160,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
           <tr style="${rowStyle}" class="text-xs font-semibold">
             <td class="px-2 py-2 border-r border-black/15 font-mono whitespace-nowrap"><button type="button" data-barcode="${idStr}" title="Barkodu göster" class="inline-flex items-center gap-1.5 px-1 py-1 rounded hover:bg-white/60"><svg viewBox="0 0 16 12" class="w-3.5 h-3 shrink-0" fill="currentColor" aria-hidden="true"><path d="M0 0h2v12H0zM3 0h1v12H3zM5 0h3v12H5zM9 0h1v12H9zM11 0h2v12h-2zM14 0h2v12h-2z"/></svg><span class="underline decoration-dotted underline-offset-2">${escapeHtml(it.tasnif_no || "-")}</span></button></td>
             <td class="px-3 py-2 border-r border-black/15">
-              <div>${escapeHtml(it.sistem_adi || "-")} ${!zeroed && isCriticalItem(it) ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-black/80 text-white text-[9px]">KRİTİK</span>` : ""} ${istisnaiCip(activeDepotCode, it.tasnif_no, it.sistem_adi)}</div>
+              <div>${escapeHtml(it.sistem_adi || "-")} ${!zeroed && isCriticalItem(it) ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-black/80 text-white text-[9px]">KRİTİK</span>` : ""}</div>
             </td>
             <td class="px-3 py-2 border-r border-black/15 text-center tabular-nums font-bold whitespace-nowrap">${formatNum(sys)}</td>
             <td class="px-2 py-1.5 border-r border-black/15 text-center whitespace-nowrap">
@@ -5841,6 +5829,9 @@ els.quickIssueWrap.classList.remove("hidden");
         els.quickIssueWrap.classList.add("hidden");
         els.btnDeleteItem.classList.add("hidden");
       }
+      istisnaiModalKayit = item && writable && String(item.tasnif_no || "").trim()
+        ? { depo_kodu: dep.kod, tasnif_no: String(item.tasnif_no).trim(), ad: String(item.sistem_adi || "") } : null;
+      istisnaiDugmesi();
       updateModalDiffPreview();
       updateSchemaStatusUI();
       // yalnız burada kapatılan alanlar geri açılır (ör. fotoğraf sınırı dolu olan alan kapalı kalır)
@@ -6699,91 +6690,82 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
 
     // ---- HAREKET GEÇMİŞİ (AUDIT LOG) ----
     // ---------------- Çıkış Defteri ----------------
-    // ---------------- Masraf yerine tüketim (201) ve istisnai liste ----------------
+    // ---------------- İstisnai liste (masraf yerine tüketimde hata verenler) ----------------
     const ISTISNAI_TABLE = "istisnai_liste";
     const DEPO_YERI = { loko: "2004/051F", vagon: "2004/001F", sat4: "2004/SAT4" };
-    const ISTISNAI_DURUM = {
-      cikilir: { kisa: "201 ✓", ad: "Masraf yerine çıkılabilir", cip: "bg-emerald-600 text-white" },
-      eklenecek: { kisa: "201 ⚠", ad: "İstisnai listeye eklenecek", cip: "bg-amber-400 text-slate-950" },
-    };
     let istisnaiSatirlar = [];
-    let istisnaiSecili = null;
     let istisnaiImza = "[]";
+    let istisnaiModalKayit = null; // Düzenle penceresinde açık olan malzeme
 
-    const istisnaiDurumu = (depo, tasnif) => istisnaiSatirlar.find((r) => r.depo_kodu === depo && r.tasnif_no === String(tasnif || "").trim())?.durum || "";
-
-    function istisnaiCip(depo, tasnif, ad) {
-      const no = String(tasnif || "").trim();
-      if (!no) return "";
-      const t = ISTISNAI_DURUM[istisnaiDurumu(depo, no)];
-      return `<button type="button" data-istisnai="${escapeHtml(no)}" data-istisnai-depo="${escapeHtml(depo)}" data-istisnai-ad="${escapeHtml(ad || "")}" title="${t ? t.ad : "Masraf yerine tüketim (201)"}" class="shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${t ? t.cip : "bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400"}">${t ? t.kisa : "201"}</button>`;
-    }
-    const istisnaiCiptenSor = (dugme) => istisnaiSor(dugme.dataset.istisnaiDepo, dugme.dataset.istisnai, dugme.dataset.istisnaiAd);
+    const istisnaiAnahtar = (r) => `${r.depo_kodu}|${r.tasnif_no}`;
+    const istisnaiListede = (depo, tasnif) => istisnaiSatirlar.some((r) => r.depo_kodu === depo && r.tasnif_no === String(tasnif || "").trim());
 
     async function loadIstisnai() {
       try {
-        const resp = await fetch(`${supabaseUrl}/rest/v1/${ISTISNAI_TABLE}?select=*&order=depo_kodu.asc,tasnif_no.asc&limit=1000`, { headers: buildHeaders(false) });
+        const resp = await fetch(`${supabaseUrl}/rest/v1/${ISTISNAI_TABLE}?select=*&durum=eq.eklenecek&order=depo_kodu.asc,tasnif_no.asc&limit=1000`, { headers: buildHeaders(false) });
         if (!resp.ok) return;
         const rows = await resp.json();
         if (Array.isArray(rows)) istisnaiYaz(rows);
-      } catch { /* bağlantı yoksa eldeki işaretler kalır */ }
+      } catch { /* bağlantı yoksa eldeki liste kalır */ }
     }
 
-    // değişiklik varsa ekrandaki her yeri yeniler
     function istisnaiYaz(rows) {
-      const imza = JSON.stringify(rows.map((r) => [r.depo_kodu, r.tasnif_no, r.durum]));
+      const imza = JSON.stringify(rows.map((r) => [r.depo_kodu, r.tasnif_no]));
       istisnaiSatirlar = rows;
+      istisnaiDugmesi();
       if (imza === istisnaiImza) return;
       istisnaiImza = imza;
-      const n = rows.filter((r) => r.durum === "eklenecek").length;
-      document.getElementById("istisnaiBtnText").textContent = n ? `İstisnai Liste (${n})` : "İstisnai Liste";
-      applyFiltersAndRender();
+      document.getElementById("istisnaiBtnText").textContent = rows.length ? `İstisnai Liste (${rows.length})` : "İstisnai Liste";
       if (!document.getElementById("istisnaiModal").classList.contains("hidden")) renderIstisnai();
-      if (!els.defterModal.classList.contains("hidden")) renderDefter();
     }
 
-    function istisnaiSor(depo, tasnif, ad) {
-      if (!canWrite(depo)) { warnNoWrite(depo); return; }
-      istisnaiSecili = { depo_kodu: depo, tasnif_no: tasnif, ad };
-      const durum = istisnaiDurumu(depo, tasnif);
-      document.getElementById("istisnaiSecBaslik").textContent = `${DEPO_YERI[depo] || ""} ${tasnif} ${ad}`;
-      for (const b of document.querySelectorAll("#istisnaiSecModal [data-istisnai-durum]")) {
-        const secili = Boolean(durum) && b.dataset.istisnaiDurum === durum;
-        b.classList.toggle("!border-sky-500", secili);
-        b.classList.toggle("bg-sky-50", secili);
-        b.classList.toggle("dark:bg-sky-950/40", secili);
-      }
-      document.getElementById("istisnaiSecKaldir").classList.toggle("invisible", !durum);
-      document.getElementById("istisnaiSecModal").classList.remove("hidden");
+    // Düzenle penceresindeki düğme
+    function istisnaiDugmesi() {
+      const b = document.getElementById("btnItemIstisnai");
+      const k = istisnaiModalKayit;
+      b.classList.toggle("hidden", !k);
+      if (!k) return;
+      const var_ = istisnaiListede(k.depo_kodu, k.tasnif_no);
+      b.textContent = var_ ? "✓ İstisnai listede — listeden sil" : "📋 İstisnai listeye ekle";
+      b.className = `w-full h-11 rounded-2xl border text-xs font-extrabold ${var_ ? "bg-amber-400 border-amber-500 text-slate-950" : "bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200"}`;
     }
-    const istisnaiSecKapat = () => { istisnaiSecili = null; document.getElementById("istisnaiSecModal").classList.add("hidden"); };
 
-    async function istisnaiKaydet(kayitlar, durum) {
+    async function istisnaiEkle(kayit) {
+      if (!canWrite(kayit.depo_kodu)) { warnNoWrite(kayit.depo_kodu); return; }
       try {
         await ensureValidSession();
-        const url = `${supabaseUrl}/rest/v1/${ISTISNAI_TABLE}`;
-        const resp = durum
-          ? await fetch(`${url}?on_conflict=depo_kodu,tasnif_no`, {
-              method: "POST", headers: { ...buildHeaders(true, false), Prefer: "resolution=merge-duplicates,return=representation" },
-              body: JSON.stringify(kayitlar.map((k) => ({ depo_kodu: k.depo_kodu, tasnif_no: k.tasnif_no, ad: k.ad || "", durum }))),
-            })
-          : await fetch(`${url}?depo_kodu=eq.${encodeURIComponent(kayitlar[0].depo_kodu)}&tasnif_no=eq.${encodeURIComponent(kayitlar[0].tasnif_no)}`, {
-              method: "DELETE", headers: buildHeaders(true, true),
-            });
-        if (!resp.ok) throw new Error(resp.status === 401 || resp.status === 403 ? "Yetkiniz yok." : "Kaydedilemedi. İnterneti kontrol edin.");
+        const resp = await fetch(`${supabaseUrl}/rest/v1/${ISTISNAI_TABLE}?on_conflict=depo_kodu,tasnif_no`, {
+          method: "POST", headers: { ...buildHeaders(true, false), Prefer: "resolution=merge-duplicates,return=representation" },
+          body: JSON.stringify([{ depo_kodu: kayit.depo_kodu, tasnif_no: kayit.tasnif_no, ad: kayit.ad || "", durum: "eklenecek" }]),
+        });
+        if (!resp.ok) throw new Error(resp.status === 401 || resp.status === 403 ? "Yetkiniz yok." : "Eklenemedi. İnterneti kontrol edin.");
         const sonuc = await resp.json();
-        const anahtar = (r) => `${r.depo_kodu}|${r.tasnif_no}`;
-        const degisen = new Set(sonuc.map(anahtar));
-        const kalan = istisnaiSatirlar.filter((r) => !degisen.has(anahtar(r)));
-        istisnaiYaz((durum ? [...kalan, ...sonuc] : kalan).sort((a, b) => anahtar(a).localeCompare(anahtar(b), "tr")));
-        showToast(durum ? (kayitlar.length > 1 ? `${kayitlar.length} malzeme: ${ISTISNAI_DURUM[durum].ad}` : `${kayitlar[0].tasnif_no}: ${ISTISNAI_DURUM[durum].ad}`) : `${kayitlar[0].tasnif_no}: işaret kaldırıldı.`);
+        const yeni = new Set(sonuc.map(istisnaiAnahtar));
+        istisnaiYaz([...istisnaiSatirlar.filter((r) => !yeni.has(istisnaiAnahtar(r))), ...sonuc].sort((a, b) => istisnaiAnahtar(a).localeCompare(istisnaiAnahtar(b), "tr")));
+        showToast(`${kayit.tasnif_no} istisnai listeye eklendi.`);
       } catch (err) {
-        showToast(err.message || "Kaydedilemedi.", true);
+        showToast(err.message || "Eklenemedi.", true);
         loadIstisnai();
       }
     }
 
-    const istisnaiBekleyen = () => istisnaiSatirlar.filter((r) => r.durum === "eklenecek");
+    async function istisnaiSil(kayit) {
+      if (!canWrite(kayit.depo_kodu)) { warnNoWrite(kayit.depo_kodu); return; }
+      try {
+        await ensureValidSession();
+        const resp = await fetch(`${supabaseUrl}/rest/v1/${ISTISNAI_TABLE}?depo_kodu=eq.${encodeURIComponent(kayit.depo_kodu)}&tasnif_no=eq.${encodeURIComponent(kayit.tasnif_no)}`, {
+          method: "DELETE", headers: buildHeaders(true, true),
+        });
+        if (!resp.ok) throw new Error(resp.status === 401 || resp.status === 403 ? "Yetkiniz yok." : "Silinemedi. İnterneti kontrol edin.");
+        const silinen = new Set((await resp.json()).map(istisnaiAnahtar));
+        istisnaiYaz(istisnaiSatirlar.filter((r) => !silinen.has(istisnaiAnahtar(r))));
+        showToast(`${kayit.tasnif_no} listeden silindi.`, false, { label: "Geri Al", onClick: () => istisnaiEkle(kayit) });
+      } catch (err) {
+        showToast(err.message || "Silinemedi.", true);
+        loadIstisnai();
+      }
+    }
+
     const istisnaiMetni = (liste) => liste.map((r) => `${DEPO_YERI[r.depo_kodu] || ""} ${r.tasnif_no} ${r.ad}`.trim()).join("\n");
 
     function openIstisnai() {
@@ -6793,23 +6775,20 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
     }
 
     function renderIstisnai() {
-      const bolum = (baslik, liste, ek = () => "") => !liste.length ? "" : `<p class="pt-1 text-[11px] font-extrabold text-slate-500 dark:text-slate-400">${baslik} (${liste.length})</p>` + liste.map((r) => `
+      const html = istisnaiSatirlar.map((r) => `
         <div class="flex items-center gap-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-2.5">
           <div class="min-w-0 flex-1">
             <p class="text-xs font-extrabold font-mono">${escapeHtml(DEPO_YERI[r.depo_kodu] || r.depo_kodu)} ${escapeHtml(r.tasnif_no)}</p>
             <p class="text-[11px] text-slate-700 dark:text-slate-300 line-clamp-2">${escapeHtml(r.ad)}</p>
           </div>
-          ${ek(r)}${istisnaiCip(r.depo_kodu, r.tasnif_no, r.ad)}
+          <button type="button" data-istisnai-sil="${escapeHtml(istisnaiAnahtar(r))}" class="shrink-0 h-9 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-extrabold">🗑 Sil</button>
         </div>`).join("");
-      const bekleyen = istisnaiBekleyen(), olan = istisnaiSatirlar.filter((r) => r.durum === "cikilir");
-      const html = bolum("İstisnai listeye eklenecek", bekleyen, (r) => `<button type="button" data-istisnai-eklendi="${escapeHtml(r.depo_kodu)}|${escapeHtml(r.tasnif_no)}" class="shrink-0 h-9 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold">✓ Eklendi</button>`)
-        + bolum("Masraf yerine çıkılabilir", olan);
-      document.getElementById("istisnaiBody").innerHTML = html || `<div class="py-10 px-4 text-center text-slate-500">Henüz işaretlenen malzeme yok. Malzeme kartındaki “201” düğmesine basın.</div>`;
-      for (const id of ["btnIstisnaiPaylas", "btnIstisnaiExcel"]) document.getElementById(id).disabled = !bekleyen.length;
+      document.getElementById("istisnaiBody").innerHTML = html || `<div class="py-10 px-4 text-center text-slate-500">Listede malzeme yok. Malzemenin “Düzenle” penceresinde “İstisnai listeye ekle”ye basın.</div>`;
+      for (const id of ["btnIstisnaiPaylas", "btnIstisnaiExcel"]) document.getElementById(id).disabled = !istisnaiSatirlar.length;
     }
 
     async function istisnaiPaylas() {
-      const metin = istisnaiMetni(istisnaiBekleyen());
+      const metin = istisnaiMetni(istisnaiSatirlar);
       if (!metin) return;
       try {
         if (navigator.share) { await navigator.share({ text: metin }); return; }
@@ -6821,7 +6800,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
     }
 
     async function istisnaiExcel() {
-      const liste = istisnaiBekleyen();
+      const liste = istisnaiSatirlar;
       if (!liste.length) return;
       if (typeof window.ExcelJS === "undefined") { showToast("ExcelJS yüklenmedi.", true); return; }
       const wb = new window.ExcelJS.Workbook();
@@ -6834,27 +6813,21 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
     }
 
     function initIstisnaiOlaylari() {
-      const modal = document.getElementById("istisnaiModal"), sec = document.getElementById("istisnaiSecModal");
+      const modal = document.getElementById("istisnaiModal");
       document.getElementById("btnOpenIstisnai").addEventListener("click", openIstisnai);
       document.getElementById("btnCloseIstisnai").addEventListener("click", () => modal.classList.add("hidden"));
       modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.add("hidden"); });
-      sec.addEventListener("click", (e) => {
-        if (e.target === sec || e.target.closest("#istisnaiSecVazgec")) { istisnaiSecKapat(); return; }
-        const b = e.target.closest("[data-istisnai-durum]");
-        if (!b || !istisnaiSecili) return;
-        const kayit = istisnaiSecili;
-        istisnaiSecKapat();
-        istisnaiKaydet([kayit], b.dataset.istisnaiDurum);
-      });
       document.getElementById("istisnaiBody").addEventListener("click", (e) => {
-        const cip = e.target.closest("[data-istisnai]"), eklendi = e.target.closest("[data-istisnai-eklendi]");
-        if (cip) { istisnaiCiptenSor(cip); return; }
-        if (!eklendi) return;
-        const [depo, tasnif] = eklendi.dataset.istisnaiEklendi.split("|");
-        const kayit = istisnaiSatirlar.find((r) => r.depo_kodu === depo && r.tasnif_no === tasnif);
-        if (!kayit) return;
-        if (!canWrite(depo)) { warnNoWrite(depo); return; }
-        istisnaiKaydet([kayit], "cikilir");
+        const sil = e.target.closest("[data-istisnai-sil]");
+        if (!sil) return;
+        const kayit = istisnaiSatirlar.find((r) => istisnaiAnahtar(r) === sil.dataset.istisnaiSil);
+        if (kayit) istisnaiSil(kayit);
+      });
+      document.getElementById("btnItemIstisnai").addEventListener("click", () => {
+        const k = istisnaiModalKayit;
+        if (!k) return;
+        if (istisnaiListede(k.depo_kodu, k.tasnif_no)) istisnaiSil(k);
+        else istisnaiEkle(k);
       });
       document.getElementById("btnIstisnaiPaylas").addEventListener("click", istisnaiPaylas);
       document.getElementById("btnIstisnaiExcel").addEventListener("click", istisnaiExcel);
@@ -6972,7 +6945,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
               <p class="flex flex-wrap items-baseline gap-x-2"><span class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(r.nereye || "—")}</span>
                 <span class="text-sm font-extrabold text-rose-700 dark:text-rose-400 tabular-nums">${formatNum(r.miktar)} ${escapeHtml(formatUnitWord(r.birim))}</span></p>
               <p class="text-[11px] text-slate-700 dark:text-slate-300 line-clamp-2"><span class="font-mono font-bold">${escapeHtml(r.tasnif_no)}</span> ${escapeHtml(r.ad)}</p>
-              <p class="text-[10px] text-slate-400">${bekleyen ? `${istisnaiCip(r.depo_kodu, r.tasnif_no, r.ad)} ` : ""}${escapeHtml(alt)}</p>
+              <p class="text-[10px] text-slate-400">${escapeHtml(alt)}</p>
             </div>
             ${isAdmin ? `<button type="button" data-defter-sil="${Number(r.id)}" aria-label="Satırı sil" class="shrink-0 w-8 h-10 rounded-xl text-slate-400 hover:text-rose-600">🗑</button>` : ""}
             <button type="button" data-defter-isaret="${Number(r.id)}" class="shrink-0 h-10 px-3 rounded-xl text-xs font-extrabold ${bekleyen ? "bg-emerald-600 hover:bg-emerald-500 text-white" : "bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100"}">${bekleyen ? "✓ Düşüldü" : "↩ Geri al"}</button>
@@ -7004,7 +6977,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
             <div class="min-w-0 flex-1">
               <p class="text-sm font-extrabold text-rose-700 dark:text-rose-400 tabular-nums">${formatNum(acik)} ${escapeHtml(formatUnitWord(it.birim))} eksik</p>
               <p class="text-[11px] text-slate-700 dark:text-slate-300 line-clamp-2"><span class="font-mono font-bold">${escapeHtml(it.tasnif_no)}</span> ${escapeHtml(it.sistem_adi)}</p>
-              <p class="text-[10px] text-slate-400">${istisnaiCip("loko", it.tasnif_no, it.sistem_adi)} Tahditsiz ${formatNum(it.sistem_sayisi)} · Fiziki ${formatNum(it.fiziki_sayisi)}</p>
+              <p class="text-[10px] text-slate-400">Tahditsiz ${formatNum(it.sistem_sayisi)} · Fiziki ${formatNum(it.fiziki_sayisi)}</p>
             </div>
             <button type="button" data-defter-ekle="${Number(it.id)}" class="shrink-0 h-10 px-3 rounded-xl text-xs font-extrabold bg-amber-600 hover:bg-amber-500 text-white">+ Deftere ekle</button>
           </div>`).join("") + `</div>`;
@@ -8343,8 +8316,8 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
         ], data.defter.map((d) => [formatShortDateTr(d.tarih), depotName(d.depo_kodu), d.tasnif_no || "", d.ad || "", num(d.miktar), d.birim || "", d.nereye || "", userName(d.yapan_email), formatDateTimeTr(d.dusuldu_zamani)]));
 
         if (data.istisnai?.length) addBackupSheet(wb, "İstisnai Liste", [
-          ["Depo", 18], ["Tasnif No", 22], ["Malzeme adı", 55], ["Durum", 30], ["Değiştiren", 14],
-        ], data.istisnai.map((x) => [depotName(x.depo_kodu), x.tasnif_no, x.ad, ISTISNAI_DURUM[x.durum]?.ad || x.durum, userName(x.guncelleyen)]));
+          ["Depo", 18], ["Tasnif No", 22], ["Malzeme adı", 55], ["Ekleyen", 14],
+        ], data.istisnai.map((x) => [depotName(x.depo_kodu), x.tasnif_no, x.ad, userName(x.guncelleyen)]));
 
         if (data.photos.length) await addPhotoSheet(wb, data.photos, depotName);
 
@@ -9689,8 +9662,6 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
         const isaret = e.target.closest("[data-defter-isaret]");
         const sil = e.target.closest("[data-defter-sil]");
         const ekle = e.target.closest("[data-defter-ekle]");
-        const cip = e.target.closest("[data-istisnai]");
-        if (cip) { istisnaiCiptenSor(cip); return; }
         if (ekle) { defterEkleSor(Number(ekle.dataset.defterEkle)); return; }
         const id = Number(isaret?.dataset.defterIsaret || sil?.dataset.defterSil || 0);
         const satir = defterGrupla(defterGorunen()).find((r) => Number(r.id) === id);
@@ -9877,8 +9848,6 @@ updateOfflineCacheStatusUI();
       const handleGridOrTableClick = async (e) => {
         const barcodeBtn = e.target.closest("[data-barcode]");
         if (barcodeBtn) { openBarcode(barcodeBtn.dataset.barcode); return; }
-        const istisnaiBtn = e.target.closest("[data-istisnai]");
-        if (istisnaiBtn) { istisnaiCiptenSor(istisnaiBtn); return; }
 
         if (!canWrite() && e.target.closest("[data-inline-step], [data-inline-fiziki], [data-mark-counted]")) { warnNoWrite(); return; }
         const markBtn = e.target.closest("[data-mark-counted]");
@@ -10151,7 +10120,7 @@ function turAdimlari(bolum) {
       { hedef: "#btnOpenLabels", sart: true, baslik: "Toplu etiket", metin: "Birden çok malzemenin etiketini birlikte hazırlayıp basar. İçini az sonra göstereceğiz." },
       { hedef: "#btnOpenTakipSummary", sart: true, baslik: takipDugmesi, metin: `“${takip}” yazılmış, düşülmeyi bekleyen malzemeleri toplu gösterir. Excel'e de aktarılır.` },
       { hedef: "#btnOpenTuketim", sart: true, baslik: "Tüketim raporu", metin: "Hangi malzemeden ay ay ne kadar verildiğini gösterir ve kritik seviye önerir. İçini az sonra göstereceğiz." },
-      { hedef: "#btnOpenIstisnai", sart: true, baslik: "İstisnai liste", metin: "Masraf yerine çıkılamayanları toplar. WhatsApp metni paylaşır ya da Excel indirirsiniz. Sisteme eklenince “✓ Eklendi” deyin." },
+      { hedef: "#btnOpenIstisnai", sart: true, baslik: "İstisnai liste", metin: "Düzenle’den eklediğiniz malzemeler burada. WhatsApp metni ya da Excel gönderin; malzemeyi çıkınca 🗑 ile silin." },
       { hedef: "#btnOpenHistory", sart: true, baslik: "Geçmiş", metin: "Kim, ne zaman, neyi değiştirdi. Excel'e de aktarılır." },
       { hedef: "#btnOpenPrintReport", sart: true, baslik: "Fark Tutanağı", metin: "Eksik-fazla tutanağı, eksik listesi ya da kritik (sipariş) listesi hazırlayıp yazdırır." },
       { hedef: "#countProgressWrap", sart: true, baslik: "Bu ayki sayım", metin: "Bu ay rafta sayılıp işaretlenen malzeme oranını gösterir." },
@@ -10171,9 +10140,8 @@ function turAdimlari(bolum) {
         ? `Gelince +, verirken − basın (kutuya sayı da yazabilirsiniz). − basınca adedi seçin (5+ ile elle yazılır)${nereyeZorunlu() ? ` ve ${defterVar() ? "nereye verdiğinizi" : "vagon numarasını ya da birimi"} yazın; bu zorunlu.` : "; isterseniz bölümü de yazın."} Birden çok yere verdiyseniz “+ Başka ${activeDepotCode === "vagon" ? "vagona" : activeDepotCode === "sat4" ? "bölüme" : "makineye"} de ver” deyin.${nereyeZorunlu() ? ` Yalnız sayım yanlışını düzeltiyorsanız “Sayım düzeltmesi”ni işaretleyin${defterVar() ? "; o, deftere yazılmaz" : ""}. Düzenle içindeki Hızlı Çıkış da aynıdır.` : ""}`
         : "Bu depoda yalnız bakabilirsiniz; bu düğmeler “Yetkiniz yok” uyarısı verir." },
       { hedef: "#cardsGrid [data-mark-counted]", sart: true, atlaEger: !yazabilir, baslik: "Sayım işareti", metin: "Rafta sayıp doğruladığınız malzemede “✓ Say”a basın." },
-      { hedef: "#cardsGrid [data-istisnai], #tableBody [data-istisnai]", sart: true, baslik: "201 işareti", metin: "Masraf yerine tüketim durumu. Basıp seçin: çıkılabilir ya da istisnai listeye eklenecek." },
       { hedef: "#cardsGrid [data-edit-item], #tableBody [data-edit-item]", sart: true, baslik: yazabilir ? "Düzenle" : "İncele", metin: yazabilir
-        ? `Fotoğraf, raf adresi, not, “${takip}”${activeDepotCode === "sat4" ? ", son kullanma tarihi" : ""} ve kritik seviye buradan girilir. “${takip}” kutusuna elle yazmak (ör. ${notOrnek}) stoku değiştirmez.`
+        ? `Fotoğraf, raf adresi, not, “İstisnai listeye ekle”, “${takip}”${activeDepotCode === "sat4" ? ", son kullanma tarihi" : ""} ve kritik seviye buradan girilir. “${takip}” kutusuna elle yazmak (ör. ${notOrnek}) stoku değiştirmez.`
         : "Fotoğrafı ve bilgileri buradan görürsünüz." },
     ]),
     ...bolumle("Çıkış Defteri", !defterVar() ? [] : [
