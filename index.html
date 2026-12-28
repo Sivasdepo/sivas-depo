@@ -110,6 +110,26 @@
     #labelPrintArea {
       display: none;
     }
+    /* teslim tutanağı: telefonda kart, bilgisayarda tek satır */
+    .ts-ust { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ts-baslik { display: none; }
+    .ts-satir { display: grid; gap: 6px; align-items: center; grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr) 32px; grid-template-areas: "no tasnif tasnif tasnif sil" "ad ad ad ad ad" "miktar miktar birim siparis siparis" "stok stok stok stok stok"; }
+    .ts-satir > [data-alan="no"] { grid-area: no; }
+    .ts-satir > [data-alan="tasnif"] { grid-area: tasnif; }
+    .ts-satir > [data-alan="ad"] { grid-area: ad; }
+    .ts-satir > [data-alan="miktar"] { grid-area: miktar; }
+    .ts-satir > [data-alan="birim"] { grid-area: birim; }
+    .ts-satir > [data-alan="siparis"] { grid-area: siparis; }
+    .ts-satir > [data-alan="sil"] { grid-area: sil; }
+    .ts-satir > [data-alan="stok"] { grid-area: stok; }
+    .ts-satir > [data-alan="stok"]:empty { display: none; }
+    @media (min-width: 640px) {
+      .ts-ust { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .ts-baslik, .ts-satir { grid-template-columns: 20px 130px minmax(0, 1fr) 64px 52px 112px 32px; }
+      .ts-baslik { display: grid; gap: 6px; padding: 0 9px; }
+      .ts-satir { grid-template-areas: "no tasnif ad miktar birim siparis sil" ". . stok stok stok stok ."; }
+    }
+    #tsSecModal > div { height: 92vh; }
     @media print {
       @page {
         size: A4 portrait;
@@ -118,6 +138,7 @@
       body {
         background: #ffffff !important;
         color: #000000 !important;
+        min-height: 0 !important;
       }
       body > *:not(#printArea) {
         display: none !important;
@@ -147,6 +168,22 @@
       #printArea tr {
         page-break-inside: avoid;
       }
+      #printArea .tutanak { font-family: "Times New Roman", Tinos, "Liberation Serif", serif; }
+      #printArea .tutanak h1 { margin: 2mm 0 6mm; text-align: center; font-size: 15pt; text-decoration: underline; }
+      #printArea .tutanak .metin { margin: 0 0 6mm; text-indent: 9mm; font-size: 12pt; font-weight: bold; line-height: 1.9; }
+      #printArea .tutanak .duz { font-weight: normal; }
+      #printArea .tutanak .arac { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7mm; font-size: 10pt; }
+      #printArea .tutanak .plaka { font: 13pt Calibri, Carlito, Arial, sans-serif; }
+      #printArea .tutanak .kisiler { display: flex; justify-content: space-between; min-height: 19mm; padding: 0 6mm; font-size: 12pt; }
+      #printArea .tutanak .kisiler > div { min-width: 45mm; }
+      #printArea .tutanak .baslik { font-weight: bold; text-decoration: underline; }
+      #printArea .tutanak .isim { margin-top: 2mm; }
+      #printArea .tutanak table { font-family: Calibri, Carlito, Arial, sans-serif; font-size: 10.5pt; table-layout: fixed; }
+      #printArea .tutanak th { background: #ffffff !important; text-align: center; line-height: 1.2; }
+      #printArea .tutanak td { height: 6.4mm; padding: 1px 3px; line-height: 1.15; overflow-wrap: anywhere; }
+      #printArea .tutanak td.ad { font-size: 9.5pt; }
+      #printArea .tutanak td.sag { text-align: right; }
+      #printArea .tutanak td.orta { text-align: center; }
     }
 
     /* İlk açılış tanıtım turu */
@@ -508,7 +545,7 @@
           </button>
           <button id="btnOpenPrintReport" type="button"
             class="shrink-0 h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-400 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 shadow-sm transition">
-            <span>🖨️</span><span>Fark Tutanağı</span>
+            <span>🖨️</span><span>Tutanaklar</span>
           </button>
         </div>
 
@@ -1089,10 +1126,10 @@
 
   <!-- ===================== FARK TUTANAĞI / YAZDIRMA MODALI ===================== -->
   <div id="printReportModal" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4 text-xs">
+    <div class="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4 text-xs">
       <div class="flex items-start justify-between gap-2">
         <div>
-          <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Sayım Fark Tutanağı / Yazdır</h2>
+          <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Tutanaklar</h2>
           <p id="printReportDepotLabel" class="text-[11px] text-slate-500 dark:text-slate-400">-</p>
         </div>
         <button id="btnClosePrintReport" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none">×</button>
@@ -1100,15 +1137,52 @@
 
       <div class="space-y-2.5">
         <div>
-          <label for="prScope" class="block font-semibold mb-1">Rapor Kapsamı</label>
+          <label for="prScope" class="block font-semibold mb-1">Tutanak / Liste</label>
           <select id="prScope" class="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-medium focus:outline-none">
+            <option value="teslim">Malzeme Teslim Tutanağı</option>
             <option value="diff">Eksik + Fazla (Sayım Fark Tutanağı)</option>
             <option value="deficit">Yalnızca Eksik Olanlar</option>
             <option value="critical">Kritik Stok / Sipariş Listesi</option>
             <option value="takip">Takip Özeti (Düşüm Listesi)</option>
           </select>
         </div>
-        <div class="grid grid-cols-3 gap-2">
+        <div id="prTeslim" class="hidden space-y-2.5">
+          <div class="ts-ust">
+            <div>
+              <label for="tsPlaka" class="block font-semibold text-[11px] mb-1">Araç plaka / Vagon no</label>
+              <input id="tsPlaka" type="text" autocomplete="off" class="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px]" />
+            </div>
+            <div>
+              <label for="tsTarih" class="block font-semibold text-[11px] mb-1">Tarih</label>
+              <input id="tsTarih" type="date" class="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px]" />
+            </div>
+            <div>
+              <label for="tsEden" class="block font-semibold text-[11px] mb-1">Teslim eden</label>
+              <input id="tsEden" type="text" placeholder="Boş kalabilir" class="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px]" />
+            </div>
+            <div>
+              <label for="tsAlan" class="block font-semibold text-[11px] mb-1">Teslim alan</label>
+              <input id="tsAlan" type="text" placeholder="Boş kalabilir" class="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px]" />
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <label for="tsAra" class="font-semibold text-[11px]">Malzeme ekle <span id="tsSayi" class="text-slate-500">0 / 20</span></label>
+              <button id="btnTsSec" type="button" class="h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold">☑ Listeden Seç</button>
+            </div>
+            <input id="tsAra" type="search" autocomplete="off" placeholder="Tasnif no ya da ad yazın" class="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px]" />
+            <div id="tsOneri" class="hidden mt-1 rounded-lg border border-slate-300 dark:border-slate-700 divide-y divide-slate-200 dark:divide-slate-700 overflow-hidden"></div>
+          </div>
+          <div class="ts-baslik font-bold text-[11px] text-slate-500"><span>#</span><span>Tasnifi</span><span>Malzemenin adı</span><span>Miktarı</span><span>Birim</span><span>Nakil sipariş no</span><span></span></div>
+          <div id="tsSatirlar" class="space-y-2"></div>
+          <div class="flex items-center justify-between gap-2">
+            <button id="btnTsElle" type="button" class="h-8 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold">+ Boş satır (elle)</button>
+            <button id="btnTsTemizle" type="button" class="h-8 px-3 rounded-lg text-rose-600 dark:text-rose-400 text-[11px] font-bold">Temizle</button>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Tutanak stok sayılarını değiştirmez. İki nüsha için yazdırırken kopya sayısını 2 yapın.</p>
+        </div>
+
+        <div id="prImzalar" class="grid grid-cols-3 gap-2">
           <div>
             <label for="prSig1" class="block font-semibold text-[11px] mb-1">1. İmza</label>
             <input id="prSig1" type="text" value="Ambar Sorumlusu"
@@ -1557,6 +1631,30 @@
         <div id="progressBar" class="h-full bg-depot-700 dark:bg-sky-400 rounded-full transition-all duration-200" style="width: 15%"></div>
       </div>
       <p id="progressSub" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
+    </div>
+  </div>
+
+  <div id="tsSecModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full sm:max-w-3xl bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden text-xs">
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Tutanağa malzeme seç</h2>
+        <button id="btnTsSecKapat" type="button" aria-label="Kapat" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none">×</button>
+      </div>
+      <div class="px-4 py-2 border-b border-slate-200 dark:border-slate-800 space-y-2">
+        <div id="tsKaynak" class="grid grid-cols-2 gap-2">
+          <button type="button" data-ts-kaynak="depo" class="h-9 rounded-lg border text-[11px] font-bold">Depo listesi</button>
+          <button type="button" data-ts-kaynak="defter" class="h-9 rounded-lg border text-[11px] font-bold">Çıkış defterinden (adetli)</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="tsSecAra" type="search" autocomplete="off" placeholder="Tasnif no, ad ya da yer ara..." class="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px]" />
+          <button id="btnTsSecHepsi" type="button" class="h-9 px-3 shrink-0 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold">Hepsini seç</button>
+        </div>
+      </div>
+      <div id="tsSecListe" class="flex-1 overflow-y-auto p-3 space-y-1.5"></div>
+      <div class="px-4 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        <span id="tsSecSayi" class="font-semibold text-slate-600 dark:text-slate-300"></span>
+        <button id="btnTsSecEkle" type="button" class="h-11 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold disabled:opacity-40">Tutanağa Ekle</button>
+      </div>
     </div>
   </div>
 
@@ -7911,11 +8009,260 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
           els.prSig3.value = saved.s3 || "Onaylayan";
         }
       } catch {}
+      teslimYukle();
+      tutanakGorunumu();
       els.printReportModal.classList.remove("hidden");
+    }
+
+    // ---- MALZEME TESLİM TUTANAĞI ----
+    const TESLIM_KEY = "sivas_depo_teslim";
+    const TESLIM_SATIR = 20;
+    const TESLIM_BOSLUK = "………………………………";  // birim ve gönderilecek yer elle yazılır
+    const TESLIM_ALANLAR = { tsPlaka: "plaka", tsTarih: "tarih", tsEden: "eden", tsAlan: "alan" };
+    let teslim = null;
+
+    function bugunIso() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+    function teslimBos() { return { plaka: "", tarih: bugunIso(), eden: "", alan: "", satirlar: [] }; }
+    function teslimSakla() { safeStorageSet("local", TESLIM_KEY, JSON.stringify(teslim)); }
+
+    function teslimYukle() {
+      if (!teslim) {
+        let eski = null;
+        try { eski = JSON.parse(safeStorageGet("local", TESLIM_KEY) || "null"); } catch {}
+        teslim = { ...teslimBos(), ...(eski || {}) };
+        if (!Array.isArray(teslim.satirlar)) teslim.satirlar = [];
+        if (!teslim.satirlar.length) teslim.tarih = bugunIso();
+      }
+      for (const [id, alan] of Object.entries(TESLIM_ALANLAR)) document.getElementById(id).value = teslim[alan] || "";
+      document.getElementById("tsAra").value = "";
+      teslimOner();
+      teslimCiz();
+    }
+
+    function tutanakGorunumu() {
+      const t = els.prScope.value === "teslim";
+      document.getElementById("prTeslim").classList.toggle("hidden", !t);
+      document.getElementById("prImzalar").classList.toggle("hidden", t);
+      els.printReportModal.firstElementChild.classList.toggle("sm:max-w-3xl", t);
+    }
+
+    function teslimMalzeme(r) {
+      const tn = String(r.tasnif || "").trim();
+      if (!tn) return null;
+      return allItems.find((x) => String(x.tasnif_no).trim() === tn && x.sistem_adi === r.ad) || allItems.find((x) => String(x.tasnif_no).trim() === tn) || null;
+    }
+    const teslimStokYazi = (it) => it ? `Tahditsiz ${formatNum(it.sistem_sayisi)} • Fiziki ${formatNum(it.fiziki_sayisi)}` : "";
+
+    function teslimCiz() {
+      const sinif = "w-full h-8 px-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px]";
+      const alan = (i, ad, yazi, ek = "") => `<input data-alan="${ad}" data-ts="${ad}" data-i="${i}" value="${escapeHtml(teslim.satirlar[i][ad] || "")}" placeholder="${yazi}" aria-label="${yazi}" autocomplete="off" class="${sinif}" ${ek} />`;
+      document.getElementById("tsSatirlar").innerHTML = teslim.satirlar.map((r, i) => `
+        <div class="ts-satir rounded-xl border border-slate-200 dark:border-slate-700 p-2">
+          <span data-alan="no" class="text-center font-bold text-slate-500">${i + 1}</span>
+          ${alan(i, "tasnif", "Tasnifi")}
+          ${alan(i, "ad", "Malzemenin adı")}
+          ${alan(i, "miktar", "Miktarı", 'inputmode="decimal"')}
+          ${alan(i, "birim", "Birim")}
+          ${alan(i, "siparis", "Nakil sipariş no", 'inputmode="numeric"')}
+          <button data-alan="sil" type="button" data-ts-sil="${i}" aria-label="Satırı kaldır" class="w-8 h-8 rounded-lg text-rose-600 text-lg leading-none">×</button>
+          <span data-alan="stok" data-i="${i}" class="text-[10px] text-slate-500 dark:text-slate-400">${teslimStokYazi(teslimMalzeme(r)) && "Stokta: " + teslimStokYazi(teslimMalzeme(r))}</span>
+        </div>`).join("");
+      document.getElementById("tsSayi").textContent = `${teslim.satirlar.length} / ${TESLIM_SATIR}`;
+    }
+
+    // tasnif elle yazılınca adı ve birimi sistemden gelir
+    function teslimTasnifYazildi(i) {
+      const r = teslim.satirlar[i];
+      const it = allItems.find((x) => String(x.tasnif_no).trim() === String(r.tasnif).trim() && r.tasnif.trim());
+      if (it && (!r.ad || r.oto)) { r.ad = it.sistem_adi || ""; r.birim = String(it.birim || "ADT").toUpperCase(); r.oto = true; }
+      else if (!it && r.oto) { r.ad = ""; r.oto = false; }
+      const kutu = document.getElementById("tsSatirlar");
+      for (const a of ["ad", "birim"]) kutu.querySelector(`input[data-ts="${a}"][data-i="${i}"]`).value = r[a] || "";
+      const yazi = teslimStokYazi(teslimMalzeme(r));
+      kutu.querySelector(`[data-alan="stok"][data-i="${i}"]`).textContent = yazi && "Stokta: " + yazi;
+    }
+
+    // ---- listeden çoklu seçim ----
+    let tsSecim = new Map(), tsKaynak = "depo", tsDefter = [], tsDefterNo = 0;
+    const tsAnahtar = (r) => `${r.tasnif}|${r.ad}`;
+
+    function tsSecAc() {
+      tsSecim = new Map(); tsKaynak = "depo"; tsDefter = [];
+      document.getElementById("tsSecAra").value = "";
+      document.getElementById("tsKaynak").classList.toggle("hidden", !defterliDepo(activeDepotCode));
+      document.getElementById("tsSecModal").classList.remove("hidden");
+      tsSecCiz();
+    }
+    const tsSecKapat = () => document.getElementById("tsSecModal").classList.add("hidden");
+
+    function tsAdaylar() {
+      const q = normTr(document.getElementById("tsSecAra").value);
+      if (tsKaynak === "defter") {
+        return tsDefter.map((r) => {
+          const gun = String(r.tarih || "").split("-");
+          return { key: "f" + r.id, tasnif: r.tasnif_no || "", ad: r.ad || "", birim: String(r.birim || "ADT").toUpperCase(), miktar: String(cleanNum(r.miktar)),
+            bilgi: [gun.length === 3 ? `${gun[2]}.${gun[1]}` : "", r.nereye, `${formatNum(r.miktar)} ${String(r.birim || "ADT").toUpperCase()}`].filter(Boolean).join(" • "), sabit: true };
+        }).filter((a) => !q || normTr(`${a.tasnif} ${a.ad} ${a.bilgi}`).includes(q));
+      }
+      return allItems.filter((it) => !q || normTr(`${it.tasnif_no} ${it.sistem_adi}`).includes(q))
+        .map((it) => ({ key: "d" + it.id, tasnif: it.tasnif_no || "", ad: it.sistem_adi || "", birim: String(it.birim || "ADT").toUpperCase(), miktar: "", bilgi: teslimStokYazi(it) }));
+    }
+
+    // tutanakta kaç satır olacak (aynı malzemenin defter satırları tek satırda toplanır)
+    function tsSatirSayisi(ek) {
+      const yeni = new Set([...tsSecim.values(), ...(ek ? [ek] : [])].map(tsAnahtar));
+      return teslim.satirlar.filter((r) => r.tasnif || r.ad || r.miktar).length + yeni.size;
+    }
+
+    function tsSecCiz() {
+      for (const b of document.querySelectorAll("#tsKaynak [data-ts-kaynak]")) {
+        const acik = b.dataset.tsKaynak === tsKaynak;
+        b.className = `h-9 rounded-lg border text-[11px] font-bold ${acik ? "bg-sky-600 text-white border-sky-600" : "border-slate-300 dark:border-slate-700"}`;
+      }
+      const hepsi = tsAdaylar(), liste = hepsi.slice(0, 150);
+      const tutanakta = new Set(teslim.satirlar.map(tsAnahtar));
+      document.getElementById("tsSecListe").innerHTML = (liste.length ? liste.map((a) => {
+        const var_ = tutanakta.has(tsAnahtar(a)), secili = tsSecim.get(a.key);
+        return `<label class="flex items-start gap-2.5 rounded-xl border p-2.5 ${var_ ? "opacity-50" : "cursor-pointer"} ${secili ? TS_SECILI : TS_SECILMEMIS}">
+            <input type="checkbox" data-ts-sec="${escapeHtml(a.key)}" class="w-5 h-5 mt-0.5 shrink-0" ${secili ? "checked" : ""} ${var_ ? "disabled" : ""} />
+            <span class="min-w-0 flex-1">
+              <span class="font-mono font-bold text-slate-900 dark:text-white">${escapeHtml(a.tasnif || "-")}</span>
+              <span class="block break-words">${escapeHtml(a.ad)}</span>
+              <span class="block text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(a.bilgi)}${var_ ? " • ✓ tutanakta" : ""}</span>
+            </span>
+            ${a.sabit || var_ ? "" : `<input data-ts-adet="${escapeHtml(a.key)}" value="${escapeHtml(secili?.miktar || "")}" inputmode="decimal" placeholder="Miktar" aria-label="Miktar" class="w-20 h-9 px-2 shrink-0 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px]" />`}
+          </label>`;
+      }).join("") : `<p class="text-slate-500 py-6 text-center">${tsKaynak === "defter" ? "Defterde satır yok." : "Malzeme bulunamadı."}</p>`)
+        + (hepsi.length > liste.length ? `<p class="text-[11px] text-slate-500 text-center">İlk ${liste.length} tanesi görünüyor; diğerleri için arayın.</p>` : "");
+      tsSecDurum();
+    }
+
+    const TS_SECILI = "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40", TS_SECILMEMIS = "border-slate-200 dark:border-slate-700";
+    function tsSatirRenk(satir, secili) {
+      satir.classList.remove(...(secili ? TS_SECILMEMIS : TS_SECILI).split(" "));
+      satir.classList.add(...(secili ? TS_SECILI : TS_SECILMEMIS).split(" "));
+    }
+
+    function tsSecDurum() {
+      const n = new Set([...tsSecim.values()].map(tsAnahtar)).size;
+      document.getElementById("tsSecSayi").textContent = `${n} seçildi • toplam ${tsSatirSayisi()} / ${TESLIM_SATIR} satır`;
+      const dugme = document.getElementById("btnTsSecEkle");
+      dugme.disabled = !n;
+      dugme.textContent = n ? `Tutanağa Ekle (${n})` : "Tutanağa Ekle";
+    }
+
+    function tsSec(key, sec) {
+      if (!sec) { tsSecim.delete(key); return true; }
+      const a = tsAdaylar().find((x) => x.key === key);
+      if (!a) return false;
+      if (tsSatirSayisi(a) > TESLIM_SATIR) { showToast(`Bir tutanağa en çok ${TESLIM_SATIR} satır sığar.`, true); return false; }
+      tsSecim.set(key, a);
+      return true;
+    }
+
+    async function tsKaynakSec(kaynak) {
+      tsKaynak = kaynak;
+      tsSecCiz();
+      if (kaynak !== "defter") return;
+      const no = ++tsDefterNo, depo = activeDepotCode;
+      document.getElementById("tsSecListe").innerHTML = '<p class="text-slate-500 py-6 text-center">Defter yükleniyor...</p>';
+      try {
+        await ensureValidSession();
+        const resp = await fetch(`${supabaseUrl}/rest/v1/${DEFTER_TABLE}?select=id,tasnif_no,ad,miktar,birim,nereye,tarih&depo_kodu=eq.${encodeURIComponent(depo)}&order=tarih.desc,id.desc&limit=300`, { headers: buildHeaders(false) });
+        if (!resp.ok) throw new Error();
+        const rows = await resp.json();
+        if (no !== tsDefterNo || depo !== activeDepotCode) return;
+        tsDefter = rows;
+        tsSecCiz();
+      } catch {
+        if (no === tsDefterNo) document.getElementById("tsSecListe").innerHTML = '<p class="text-rose-600 py-6 text-center">Defter okunamadı. İnternet bağlantısını kontrol edin.</p>';
+      }
+    }
+
+    function tsSecEkle() {
+      const grup = new Map();
+      for (const a of tsSecim.values()) {
+        const g = grup.get(tsAnahtar(a));
+        if (g) g.miktar = String(cleanNum(cleanNum(g.miktar) + cleanNum(a.miktar)));
+        else grup.set(tsAnahtar(a), { ...a });
+      }
+      if (!grup.size) return;
+      teslim.satirlar = teslim.satirlar.filter((r) => r.tasnif || r.ad || r.miktar);
+      const siparis = teslim.satirlar[teslim.satirlar.length - 1]?.siparis || "";
+      for (const a of grup.values()) teslim.satirlar.push({ tasnif: a.tasnif, ad: a.ad, miktar: a.miktar, birim: a.birim, siparis });
+      teslimSakla();
+      teslimCiz();
+      tsSecKapat();
+      showToast(`${grup.size} malzeme tutanağa eklendi.`);
+    }
+
+    function teslimSatirEkle(it) {
+      if (teslim.satirlar.length >= TESLIM_SATIR) { showToast(`Bir tutanağa en çok ${TESLIM_SATIR} satır sığar.`, true); return; }
+      const onceki = teslim.satirlar[teslim.satirlar.length - 1];
+      teslim.satirlar.push({
+        tasnif: it?.tasnif_no || "",
+        ad: it?.sistem_adi || "",
+        miktar: "",
+        birim: String(it?.birim || "ADT").toUpperCase(),
+        siparis: onceki?.siparis || "",
+      });
+      teslimSakla();
+      teslimCiz();
+      // miktar hemen yazılabilsin
+      document.querySelector(`#tsSatirlar [data-ts="${it ? "miktar" : "tasnif"}"][data-i="${teslim.satirlar.length - 1}"]`)?.focus();
+    }
+
+    function teslimOner() {
+      const kutu = document.getElementById("tsOneri");
+      const q = normTr(document.getElementById("tsAra").value);
+      const bulunan = q.length < 2 ? [] : allItems.filter((it) => normTr(`${it.tasnif_no} ${it.sistem_adi}`).includes(q)).slice(0, 6);
+      kutu.classList.toggle("hidden", q.length < 2);
+      kutu.innerHTML = bulunan.length
+        ? bulunan.map((it) => `<button type="button" data-ts-ekle="${escapeHtml(String(it.id))}" class="block w-full text-left px-2 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"><span class="font-mono font-bold">${escapeHtml(it.tasnif_no)}</span> <span class="block text-slate-600 dark:text-slate-300">${escapeHtml(it.sistem_adi)}</span></button>`).join("")
+        : '<p class="px-2 py-1.5 text-slate-500">Bu depoda bulunamadı. “Boş satır” ile elle yazabilirsiniz.</p>';
+    }
+
+    function yaziylaSayi(n) {
+      const s = ["", "Bir", "İki", "Üç", "Dört", "Beş", "Altı", "Yedi", "Sekiz", "Dokuz", "On"];
+      if (!n) return "……";
+      if (n <= 10) return s[n];
+      return n === 20 ? "Yirmi" : `On ${s[n - 10]}`;
+    }
+
+    function teslimHtml() {
+      const satirlar = teslim.satirlar.filter((r) => r.tasnif || r.ad || r.miktar);
+      const [y, a, g] = String(teslim.tarih || "").split("-");
+      const tarih = g ? `${g}.${a}.${y}` : "…. /…. / 20..";
+      let govde = "";
+      for (let i = 0; i < TESLIM_SATIR; i++) {
+        const r = satirlar[i] || {};
+        govde += `<tr><td class="sag">${i + 1}</td><td>${escapeHtml(r.tasnif || "")}</td><td class="ad">${escapeHtml(r.ad || "")}</td><td class="orta">${escapeHtml(r.miktar || "")}</td><td>${escapeHtml(satirlar[i] ? r.birim || "" : "")}</td><td class="orta">${escapeHtml(r.siparis || "")}</td></tr>`;
+      }
+      const kisi = (baslik, ad) => `<div><span class="baslik">${baslik}</span><div class="isim">${escapeHtml(ad || "")}</div></div>`;
+      return `
+        <div class="tutanak">
+          <h1>MALZEME TESLİM TUTANAĞI</h1>
+          <p class="metin">Aşağıda tasnifi, miktarı ve ismi yazılı <span class="duz">(${yaziylaSayi(satirlar.length)}</span>) kalem malzeme <span class="duz">${TESLIM_BOSLUK}</span> Servis Müdürlüğü işyerlerinden <span class="duz">${TESLIM_BOSLUK}</span> gönderilmek üzere tam ve sağlam olarak teslim edilmiştir. İş bu tutanak bir sayfa ve iki nüsha olarak düzenlenmiştir.</p>
+          <div class="arac"><div><b>ARAÇ PLAKA/ VAGON NO:</b> <span class="plaka">${escapeHtml(teslim.plaka || "")}</span></div><div><b>Tarih:</b> ${tarih}</div></div>
+          <div class="kisiler">${kisi("TESLİM EDEN:", teslim.eden)}${kisi("TESLİM ALAN:", teslim.alan)}</div>
+          <table>
+            <thead><tr><th style="width:6%">Sıra</th><th style="width:18%">Tasnifi</th><th style="width:40%">Malzemenin Adı</th><th style="width:9%">Miktarı</th><th style="width:11%">Ölçü<br>Birimi</th><th style="width:16%">Stok Nakil Sipariş</th></tr></thead>
+            <tbody>${govde}</tbody>
+          </table>
+        </div>`;
     }
 
     function executePrintReport() {
       clearLabelPrint();
+      if (els.prScope.value === "teslim") {
+        els.printArea.innerHTML = teslimHtml();
+        els.printReportModal.classList.add("hidden");
+        setTimeout(() => window.print(), 150);
+        return;
+      }
       const dep = getActiveDepot();
       const scope = els.prScope.value;
       const s1 = els.prSig1.value.trim() || "Ambar Sorumlusu";
@@ -10073,6 +10420,7 @@ async function updateOwnPassword(currentPassword, newPassword) {
         "clearAllModal",
         "labelModal",
         "printReportModal",
+        "tsSecModal",
         "takipSummaryModal",
         "historyModal",
         "dashboardModal",
@@ -10488,6 +10836,80 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
       els.btnExportHistoryExcel.addEventListener("click", exportHistoryExcel);
 
       els.btnOpenPrintReport.addEventListener("click", openPrintReportModal);
+      els.prScope.addEventListener("change", tutanakGorunumu);
+      const tsKutu = document.getElementById("prTeslim");
+      tsKutu.addEventListener("input", (e) => {
+        const t = e.target;
+        if (t.id === "tsAra") { teslimOner(); return; }
+        if (TESLIM_ALANLAR[t.id]) teslim[TESLIM_ALANLAR[t.id]] = t.value;
+        else if (t.dataset.ts) {
+          const i = Number(t.dataset.i);
+          teslim.satirlar[i][t.dataset.ts] = t.value;
+          if (t.dataset.ts === "tasnif") teslimTasnifYazildi(i);
+          if (t.dataset.ts === "ad") teslim.satirlar[i].oto = false;
+        }
+        else return;
+        teslimSakla();
+      });
+      tsKutu.addEventListener("keydown", (e) => {
+        if (e.target.id !== "tsAra" || e.key !== "Enter") return;
+        e.preventDefault();
+        document.querySelector("#tsOneri [data-ts-ekle]")?.click();
+      });
+      const tsModal = document.getElementById("tsSecModal");
+      tsModal.addEventListener("click", (e) => {
+        const kaynak = e.target.closest("[data-ts-kaynak]");
+        if (e.target === tsModal || e.target.closest("#btnTsSecKapat")) tsSecKapat();
+        else if (kaynak) tsKaynakSec(kaynak.dataset.tsKaynak);
+        else if (e.target.closest("#btnTsSecEkle")) tsSecEkle();
+        else if (e.target.closest("#btnTsSecHepsi")) {
+          const tutanakta = new Set(teslim.satirlar.map(tsAnahtar));
+          for (const a of tsAdaylar().slice(0, 150)) if (!tutanakta.has(tsAnahtar(a)) && !tsSecim.has(a.key) && !tsSec(a.key, true)) break;
+          tsSecCiz();
+        }
+      });
+      tsModal.addEventListener("change", (e) => {
+        const c = e.target.dataset.tsSec;
+        if (!c) return;
+        if (!tsSec(c, e.target.checked)) e.target.checked = false;
+        const satir = e.target.closest("label"), adet = satir.querySelector("[data-ts-adet]");
+        if (adet && !e.target.checked) adet.value = "";
+        tsSatirRenk(satir, e.target.checked);
+        tsSecDurum();
+      });
+      tsModal.addEventListener("input", (e) => {
+        if (e.target.id === "tsSecAra") { tsSecCiz(); return; }
+        const key = e.target.dataset.tsAdet;
+        if (!key) return;
+        // miktar yazmak satırı seçer
+        if (!tsSecim.has(key)) {
+          if (!tsSec(key, true)) { e.target.value = ""; return; }
+          const satir = e.target.closest("label");
+          satir.querySelector("[data-ts-sec]").checked = true;
+          tsSatirRenk(satir, true);
+        }
+        tsSecim.get(key).miktar = e.target.value.trim();
+        tsSecDurum();
+      });
+      tsKutu.addEventListener("click", async (e) => {
+        const ekle = e.target.closest("[data-ts-ekle]"), sil = e.target.closest("[data-ts-sil]");
+        if (ekle) {
+          const it = allItems.find((x) => String(x.id) === ekle.dataset.tsEkle);
+          document.getElementById("tsAra").value = "";
+          teslimOner();
+          if (it) teslimSatirEkle(it);
+        } else if (sil) {
+          teslim.satirlar.splice(Number(sil.dataset.tsSil), 1);
+          teslimSakla(); teslimCiz();
+        } else if (e.target.closest("#btnTsSec")) {
+          tsSecAc();
+        } else if (e.target.closest("#btnTsElle")) {
+          teslimSatirEkle(null);
+        } else if (e.target.closest("#btnTsTemizle")) {
+          if (teslim.satirlar.length && !(await openConfirm("Tutanağı Temizle", "Yazdığınız satırlar ve bilgiler silinsin mi?", "Temizle", "Vazgeç", "danger"))) return;
+          teslim = teslimBos(); teslimSakla(); teslimYukle();
+        }
+      });
       initLabelEvents();
       els.btnClosePrintReport.addEventListener("click", () => els.printReportModal.classList.add("hidden"));
       els.btnCancelPrintReport.addEventListener("click", () => els.printReportModal.classList.add("hidden"));
@@ -10820,6 +11242,7 @@ else if (document.getElementById("changePasswordModal")?.classList.contains("hid
         else if (!els.offlineQueueModal.classList.contains("hidden")) els.offlineQueueModal.classList.add("hidden");
         else if (!els.clearAllModal.classList.contains("hidden")) els.clearAllModal.classList.add("hidden");
         else if (!els.labelModal.classList.contains("hidden")) closeLabels();
+        else if (!document.getElementById("tsSecModal").classList.contains("hidden")) tsSecKapat();
         else if (!els.printReportModal.classList.contains("hidden")) els.printReportModal.classList.add("hidden");
         else if (!els.takipSummaryModal.classList.contains("hidden")) els.takipSummaryModal.classList.add("hidden");
         else if (!els.historyModal.classList.contains("hidden")) els.historyModal.classList.add("hidden");
@@ -10975,7 +11398,7 @@ function turAdimlari(bolum) {
       { hedef: "#btnOpenTuketim", sart: true, baslik: "Tüketim raporu", metin: "Hangi malzemeden ay ay ne kadar verildiğini gösterir ve kritik seviye önerir. İçini az sonra göstereceğiz." },
       { hedef: "#btnOpenIstisnai", sart: true, baslik: "İstisnai liste", metin: "Bu depoda Düzenle’den eklediğiniz malzemeler burada; her deponun listesi ayrıdır. WhatsApp metni ya da Excel gönderin; malzemeyi çıkınca 🗑 ile silin. Listedekilerin kartında 📋 görünür." },
       { hedef: "#btnOpenHistory", sart: true, baslik: "Geçmiş", metin: "Kim, ne zaman, neyi değiştirdi. Excel'e de aktarılır." + (isAdmin ? " Silineni “Silme” satırındaki “↩ Geri Al” ile ya da “Silinenler” düğmesinden geri alırsınız. Silinen malzeme aynı tasnifle yeniden eklenirse fotoğrafı da gelir." : "") },
-      { hedef: "#btnOpenPrintReport", sart: true, baslik: "Fark Tutanağı", metin: "Eksik-fazla tutanağı, eksik listesi ya da kritik (sipariş) listesi hazırlayıp yazdırır." },
+      { hedef: "#btnOpenPrintReport", sart: true, baslik: "Tutanaklar", metin: "Malzeme teslim tutanağı, sayım fark tutanağı, eksik ve kritik (sipariş) listesi hazırlayıp yazdırır. Teslim tutanağında “Listeden Seç” ile malzemeleri işaretleyip “Tutanağa Ekle” deyin; Loko ve Vagon’da çıkış defterinden adetleriyle de alınır. Stok sayıları değişmez." },
       { hedef: "#countProgressWrap", sart: true, baslik: "Bugünkü sayım", metin: "Bugün rafta sayılıp işaretlenen malzeme oranını gösterir; ertesi gün sıfırdan başlar." },
     ]),
     ...bolumle("Arama ve süzme", [
