@@ -7273,8 +7273,12 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       const YARIM = raf ? (EN - 24) / 2 : EN; // raf yoksa adet kutusu boydan boya, raf hiç yazılmaz
       const rafSatir = raf ? satirlara(raf, YARIM - 64, yazi(54, 800)).slice(0, 4) : [];
       const kutuBoy = Math.max(210, 112 + rafSatir.length * 64);
+      const not = String(it.not_aciklama || "").trim();
+      let notSatir = not ? satirlara(not, EN - 64, yazi(44, 600)) : [];
+      if (notSatir.length > 5) notSatir = [...notSatir.slice(0, 4), notSatir[4].slice(0, -1) + "…"];
+      const notBoy = not ? 92 + notSatir.length * 56 : 0;
       c.width = W;
-      c.height = UST + fotoBoy + 44 + ad.length * 76 + 28 + 164 + 24 + kutuBoy + 44 + 92;
+      c.height = UST + fotoBoy + 44 + ad.length * 76 + 28 + 164 + 24 + kutuBoy + (not ? 24 + notBoy : 0) + 44 + 92;
 
       const yuvarlak = (x, y, en, boy, r) => {
         g.beginPath();
@@ -7349,7 +7353,16 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         g.fillStyle = "#0f172a"; g.font = yazi(54, 800);
         rafSatir.forEach((satir, i) => g.fillText(satir, rx + 32, y + 130 + i * 64));
       }
-      y += kutuBoy + 44;
+      y += kutuBoy;
+      if (not) {
+        y += 24;
+        kutu(B, y, EN, notBoy, "#f8fafc", "#e2e8f0");
+        etiket("NOT", B + 32, y + 52);
+        g.fillStyle = "#0f172a"; g.font = yazi(44, 600);
+        notSatir.forEach((satir, i) => g.fillText(satir, B + 32, y + 112 + i * 56));
+        y += notBoy;
+      }
+      y += 44;
 
       g.fillStyle = "#e2e8f0"; g.fillRect(B, y, EN, 3);
       g.fillStyle = "#94a3b8"; g.font = yazi(28, 600);
@@ -11935,8 +11948,8 @@ function turAdimlari(bolum) {
       { hedef: "#cardsGrid [data-mark-counted]", sart: true, atlaEger: !yazabilir, baslik: "Sayım işareti", metin: "Rafta sayıp doğruladığınız malzemede “✓ Say”a basın; yeşil işaret o gün için geçerlidir. Yeşil işarete yeniden basınca sayım tarihi sorulur. Tarih yalnız bununla yazılır; − / + ya da Düzenle yazmaz." },
       { hedef: "#cardsGrid [data-kart-dus]", sart: true, atlaEger: !yazabilir, baslik: "Karttan “Düşüldü”", metin: "Yalnız eksik (kırmızı) malzemede görünür. Kurum sisteminden çıkışını yapınca basın; defterde de düşülmüş olur. Sayım hatasıysa basmayın, sayıyı düzeltin." },
       { hedef: "#cardsGrid [data-edit-item], #tableBody [data-edit-item]", sart: true, baslik: yazabilir ? "Düzenle" : "İncele", metin: yazabilir
-        ? `Fotoğraf, raf adresi, not, “İstisnai listeye ekle”, “${takip}”${activeDepotCode === "sat4" ? ", son kullanma tarihi" : ""} ve kritik seviye buradan girilir. “${takip}” kutusuna elle yazmak (ör. ${notOrnek}) stoku değiştirmez. Üstteki “📤 Paylaş” malzemenin adını, tasnifini, adedini, rafını ve fotoğrafını tek resim olarak WhatsApp vb. ile gönderir.`
-        : "Fotoğrafı ve bilgileri buradan görürsünüz; üstteki “📤 Paylaş” ile ad, tasnif, adet, raf ve fotoğrafı tek resim olarak gönderebilirsiniz." },
+        ? `Fotoğraf, raf adresi, not, “İstisnai listeye ekle”, “${takip}”${activeDepotCode === "sat4" ? ", son kullanma tarihi" : ""} ve kritik seviye buradan girilir. “${takip}” kutusuna elle yazmak (ör. ${notOrnek}) stoku değiştirmez. Üstteki “📤 Paylaş” malzemenin adını, tasnifini, adedini, rafını, notunu ve fotoğrafını tek resim olarak WhatsApp vb. ile gönderir. Not kutusuna yazdığınız her şey resimde görünür.`
+        : "Fotoğrafı ve bilgileri buradan görürsünüz; üstteki “📤 Paylaş” ile ad, tasnif, adet, raf, not ve fotoğrafı tek resim olarak gönderebilirsiniz." },
     ]),
     ...bolumle("Çıkış Defteri", !defterVar() ? [] : [
         { hedef: "#btnOpenDefter", baslik: "Çıkış Defteri", metin: `Kâğıt defterin yerine geçer: verdikleriniz tarih, yer, tasnif no ve adetle buraya düşer. ${defterBolumleri().includes("siparis") ? "Üç bölümü var: Sipariş, Masraf yeri ve Nakil. Sipariş ve Masraf yerine" : "İki bölümü var: Masraf yeri ve Nakil. Masraf yerine"}, rafta Tahditsiz'den fazla olandan verdiğiniz yazılmaz. Şimdi içine bakalım.` },
