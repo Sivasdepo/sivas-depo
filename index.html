@@ -434,13 +434,6 @@
       <div class="bg-slate-950/35 border-t border-white/10">
         <div class="max-w-7xl mx-auto px-3 sm:px-5 py-1.5 flex items-center justify-between gap-2">
           <div id="depotTabsBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0"></div>
-          <button id="btnOpenDepotMenu" type="button"
-            class="shrink-0 h-8 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-semibold flex items-center gap-1 transition">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
-            </svg>
-            <span class="hidden sm:inline">Depolar</span>
-          </button>
         </div>
       </div>
     </header>
@@ -1896,7 +1889,7 @@ let zoomIndex = 0;
         "appShell", "btnBackToDepots", "headerDepotIconWrap", "headerDepotTitle",
         "connDot", "connText", "btnOfflineQueue", "offlineQueueCount", "btnExportExcel", "btnNewItem",
         "btnRefresh", "btnTheme", "btnOpenSettings", "roleBadge", "headerUser", "btnLogout",
-        "depotTabsBar", "btnOpenDepotMenu", "offlineBanner", "offlineBannerText", "btnRetryOnline",
+        "depotTabsBar", "offlineBanner", "offlineBannerText", "btnRetryOnline",
         "kpiTotal", "kpiEqual", "kpiSurplus", "kpiDeficit",
         "btnOpenDashboard", "btnOpenTakipSummary",
         "btnOpenTuketim", "tuketimModal", "tuketimAlt", "btnTuketimExcel", "btnCloseTuketim", "tuketimDonem", "tuketimKac", "tuketimSearch", "tuketimBody", "tuketimAltBar", "tuketimHepsi", "btnTuketimUygula",
@@ -3700,15 +3693,15 @@ if (needsSktWarning(row)) {
         } else {
           statsHtml = `
             <div class="grid grid-cols-3 gap-1.5 text-center">
-              <div class="rounded-xl bg-slate-100 dark:bg-slate-800 py-2 px-1">
+              <div data-ac-suzgec="all" class="rounded-xl bg-slate-100 dark:bg-slate-800 py-2 px-1 active:scale-95 hover:ring-2 hover:ring-current/30 transition">
                 <p class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Aktif</p>
                 <p class="text-sm font-extrabold tabular-nums text-slate-900 dark:text-white">${formatNum(st.active)}</p>
               </div>
-              <div class="rounded-xl bg-amber-50 dark:bg-amber-950/40 py-2 px-1">
+              <div data-ac-suzgec="surplus" class="rounded-xl bg-amber-50 dark:bg-amber-950/40 py-2 px-1 active:scale-95 hover:ring-2 hover:ring-current/30 transition">
                 <p class="text-[10px] font-semibold text-amber-700 dark:text-amber-400">Fazla</p>
                 <p class="text-sm font-extrabold tabular-nums text-amber-800 dark:text-amber-300">${formatNum(st.surplus)}</p>
               </div>
-              <div class="rounded-xl bg-rose-50 dark:bg-rose-950/40 py-2 px-1">
+              <div data-ac-suzgec="deficit" class="rounded-xl bg-rose-50 dark:bg-rose-950/40 py-2 px-1 active:scale-95 hover:ring-2 hover:ring-current/30 transition">
                 <p class="text-[10px] font-semibold text-rose-700 dark:text-rose-400">Eksik</p>
                 <p class="text-sm font-extrabold tabular-nums text-rose-800 dark:text-rose-300">${formatNum(st.deficit)}</p>
               </div>
@@ -5616,7 +5609,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       await fetchDepotSummaryStats();
     }
 
-    async function openDepot(code) {
+    async function openDepot(code, suzgec = "all") {
       if (inlineTimers.size > 0) {
         showToast("Önceki kayıt tamamlanıyor, lütfen 1 saniye bekleyin.");
         return;
@@ -5634,7 +5627,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       els.searchInput.value = "";
       els.btnClearSearch.classList.add("hidden");
       regionFilter = "all";
-      statusFilter = "all";
+      statusFilter = suzgec;
 tasnifFilter = "all";
 if (els.tasnifFilter) els.tasnifFilter.value = "all";
       visibleCount = PAGE_SIZE;
@@ -10266,7 +10259,8 @@ if (els.btnForgotPassword) {
 
       els.depotCardsGrid.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-open-depot]");
-        if (btn) openDepot(btn.dataset.openDepot);
+        // karttaki sayı kutusuna dokunulduysa depo o süzgeçle açılır
+        if (btn) openDepot(btn.dataset.openDepot, e.target.closest("[data-ac-suzgec]")?.dataset.acSuzgec);
       });
       els.depotTabsBar.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-switch-depot]");
@@ -10274,7 +10268,6 @@ if (els.btnForgotPassword) {
       });
 
       els.btnBackToDepots.addEventListener("click", showDepotSelectScreen);
-      els.btnOpenDepotMenu.addEventListener("click", showDepotSelectScreen);
       els.btnRefresh.addEventListener("click", () => loadMaterials(true, true));
       els.btnRetryOnline.addEventListener("click", () => { flushOfflineQueue(false); loadMaterials(true, true); });
       els.btnNewItem.addEventListener("click", () => openItemModal(null));
@@ -10805,7 +10798,7 @@ function turAdimlari(bolum) {
   if (bolum === "ana") {
     const adimlar = [
       { baslik: "Hoş geldiniz 👋", metin: "Uygulamayı düğme düğme tanıtalım. İstemezseniz “Atla” deyin." },
-      { hedef: "#depotCardsGrid > *", baslik: "Depo seçin", metin: "Çalışacağınız depoya dokununca malzemeleri açılır. Kartta kalem, fazla ve eksik sayıları yazar." },
+      { hedef: "#depotCardsGrid > *", baslik: "Depo seçin", metin: "Çalışacağınız depoya dokununca malzemeleri açılır. Kartta kalem, fazla ve eksik sayıları yazar; bir sayıya dokunursanız depo o liste açık olarak gelir." },
       { hedef: "#btnDsRefreshStats", sart: true, baslik: "Özetleri yenile", metin: "Depo kartlarındaki sayıları günceller." },
       { hedef: "#btnDsZil", sart: true, baslik: "Bildirimler", metin: "Zile dokununca son stok değişikliklerini “10 dk önce” diye görürsünüz. Kırmızı sayı, başkasının yaptığı yeni değişiklikleri gösterir." },
       { hedef: "#btnDsTheme", sart: true, baslik: "Tema", metin: "Açık ve koyu görünüm arasında geçiş yapar." },
@@ -10831,7 +10824,7 @@ function turAdimlari(bolum) {
   const liste = [
     ...bolumle("Üst kısım", [
       { hedef: "#depotTabsBar", baslik: "Depo sekmeleri", metin: "Loko, Vagon ve Sat4 arasında tek dokunuşla geçin." },
-      { hedef: "#btnOpenDepotMenu", sart: true, baslik: "Depo ekranı", metin: "Depo seçme ekranına döner." },
+      { hedef: "#btnBackToDepots", sart: true, baslik: "Depo ekranı", metin: "Depo adına dokunursanız depo seçme ekranına dönersiniz." },
       { hedef: "#btnNewItem", sart: true, atlaEger: !yazabilir, baslik: "Yeni malzeme", metin: "Listede olmayan bir malzemeyi buradan ekleyin." },
       { hedef: "#btnZil", sart: true, baslik: "Bildirimler", metin: "Kim, neyi, ne zaman değiştirdi. Listedeki satıra ya da telefona gelen bildirime dokununca o malzemeye gider." },
       { hedef: "#btnRefresh", sart: true, baslik: "Yenile", metin: "Listeyi yeniden çeker. Başkasının yaptığı değişiklikler çoğunlukla kendiliğinden de gelir." },
