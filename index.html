@@ -2448,13 +2448,13 @@ function getCachedPhoto(item) {
           els.confirmClearMachineWrap.classList.add("hidden");
           els.confirmClearMachineCheck.checked = false;
           els.confirmClearMachineCheck.onchange = null;
-          confirmZorunlu = Boolean(opts.zorunlu) && nereyeZorunlu();
+          confirmZorunlu = Boolean(opts.zorunlu); // bu pencere bir çıkış soruyor
           els.confirmMachineLabel.innerHTML = confirmZorunlu
-            ? `Nereye verildi? <span class="font-normal opacity-80">(zorunlu)</span>`
+            ? `Nereye verildi? <span class="font-normal opacity-80">(isteğe bağlı)</span>`
             : `${escapeHtml(dep.takipEtiketi)} <span class="font-normal opacity-80">(isteğe bağlı)</span>`;
           els.confirmMachineError.classList.add("hidden");
-          els.confirmCorrectionWrap.classList.toggle("hidden", !(opts.duzeltmeSecenegi && nereyeZorunlu()));
-          document.getElementById("confirmCorrectionText").textContent = defterVar() ? "Sayım düzeltmesi (deftere yazma)" : "Sayım düzeltmesi (vagon no gerekmez)";
+          els.confirmCorrectionWrap.classList.toggle("hidden", !(opts.duzeltmeSecenegi && defterVar()));
+          document.getElementById("confirmCorrectionText").textContent = "Sayım düzeltmesi (deftere yazma)";
           els.confirmCorrectionCheck.checked = false;
           els.confirmMachineInput.disabled = false;
           els.confirmMachineInput.placeholder = dep.takipPlaceholder;
@@ -2464,7 +2464,7 @@ function getCachedPhoto(item) {
           const decQty = cleanNum(opts.decreaseQty || 0);
           const previewPart = decQty > 0 && !opts.adet ? `Yazarsanız "(${formatNum(decQty)})" adediyle kaydedilir.` : "";
           els.confirmMachineHint.textContent = confirmZorunlu
-            ? `${dep.takipEtiketi} ya da birim yazın (ör. 24255, Zile, TCDD).${existingTxt ? ` Mevcut not: ${existingTxt}` : ""}`
+            ? `Boş bırakabilirsiniz${defterVar() ? "; çıkış yine deftere yazılır" : ""}.${existingTxt ? ` Mevcut not: ${existingTxt}` : ""}`
             : existingTxt
               ? `Mevcut: ${existingTxt} • Boş bırakırsanız değişmez. ${previewPart}`
               : `Boş bırakırsanız ${dep.takipNotuEtiketi} eklenmez. ${previewPart}`;
@@ -2519,18 +2519,11 @@ function getCachedPhoto(item) {
         for (let i = 0; i < satirlar.length; i++) {
           const yer = duzeltme ? "" : (i === 0 ? typedMachine : String(satirlar[i].yer || "").trim());
           const adet = cleanNum(satirlar[i].q);
-          const kutu = i === 0 ? els.confirmMachineInput : els.confirmEkSatirlar.querySelector(`[data-yer="${i}"]`);
           if (!(adet > 0)) return hata("Kaç tane olduğunu seçin ya da yazın.", els.confirmMachineWrap.querySelector(`[data-ozel="${i}"]`));
-          if (confirmZorunlu && !duzeltme && !yer) return hata("Nereye verildiğini yazın.", kutu);
           parcalar.push({ nereye: yer, adet });
         }
         const toplam = cleanNum(parcalar.reduce((t, p) => t + p.adet, 0));
         if (toplam > confirmAdet.enFazla + 1e-9) return hata(`Rafta yalnız ${formatNum(confirmAdet.enFazla)} var, ${formatNum(toplam)} düşülemez.`);
-      } else if (ok && askMachine && confirmZorunlu && !duzeltme && !typedMachine) {
-        els.confirmMachineError.textContent = "Nereye verildiğini yazın.";
-        els.confirmMachineError.classList.remove("hidden");
-        els.confirmMachineInput.focus();
-        return;
       }
       const adetli = Boolean(confirmAdet);
       confirmAdet = null;
@@ -3582,8 +3575,6 @@ break;
     // Çıkış defteri Loko ve Vagon Ambar'da tutulur
     function defterliDepo(kod) { return kod === "loko" || kod === "vagon"; }
     function defterVar() { return defterliDepo(activeDepotCode); }
-    // "Nereye verildi" zorunluluğu: Loko ve Vagon
-    function nereyeZorunlu() { return activeDepotCode === "loko" || activeDepotCode === "vagon"; }
 
     function defterFazlaNotu(sistem, fiziki, adet) {
       if (!defterVar()) return "";
@@ -6352,7 +6343,7 @@ function stepPhotoZoom(delta) {
               const res = await openConfirm("Stok Düşme Onayı", `${tasnif} (${name}) için ${changes.join(" ve ")}.${zeroWarn}${isFizDec ? defterFazlaNotu(prevSys, prevFiz, cleanNum(prevFiz - fizQty)) : ""} Emin misiniz?`, "Evet", "Hayır", "warning", { askMachine: true, zorunlu: isFizDec, duzeltmeSecenegi: isFizDec, existingMachine: makineVal, decreaseQty: decQty });
               if (!res.ok) return;
               if (res.machineNo) makineVal = mergeMachineNo(makineVal, res.machineNo, decQty);
-              if (isFizDec && res.machineNo) modalCikis = { nereye: res.machineNo, miktar: cleanNum(prevFiz - fizQty) };
+              if (isFizDec && !res.duzeltme) modalCikis = { nereye: res.machineNo, miktar: cleanNum(prevFiz - fizQty) };
             } else if (makineVal) {
               const defaultClear = wasDeficit && nowReached;
               const res = await openConfirm("Stok Değişikliği Onayı", `${tasnif} (${name}) için ${changes.join(" ve ")}.${zeroWarn} Emin misiniz?`, "Evet", "Hayır", "primary", { askClearMachine: true, existingMachine: makineVal, defaultClearMachine: defaultClear });
@@ -7506,7 +7497,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         zaten = Math.min(toplam, Math.max(0, cleanNum(bekleyen - fark)));
       }
       document.getElementById("defterAdetBaslik").textContent = `${satir.tasnif_no} ${satir.ad}`;
-      document.getElementById("defterAdetSatirBilgi").textContent = `${satir.nereye} · defterde ${formatNum(toplam)} ${birim}`;
+      document.getElementById("defterAdetSatirBilgi").textContent = `${satir.nereye || "Yer yazılmadı"} · defterde ${formatNum(toplam)} ${birim}`;
       const ipucu = document.getElementById("defterAdetIpucu");
       ipucu.textContent = zaten > 0 ? `Karta göre ${formatNum(zaten)} ${birim} Excel'den zaten düşmüş; bu kadarı için Tahditsiz bir daha azalmaz.` : "";
       ipucu.classList.toggle("hidden", !(zaten > 0));
@@ -7564,7 +7555,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
     async function defterSil(satir) {
       const kayitlar = satir.satirlar || [satir];
       const ek = kayitlar.length > 1 ? ` (${kayitlar.length} ayrı kaydın toplamı)` : "";
-      const ok = await openConfirm("Satırı Sil", `${satir.nereye} · ${satir.tasnif_no} · ${formatNum(satir.miktar)}${ek} satırı defterden silinsin mi? Stok sayısı değişmez.`, "Sil", "Vazgeç", "danger");
+      const ok = await openConfirm("Satırı Sil", `${satir.nereye || "Yer yazılmadı"} · ${satir.tasnif_no} · ${formatNum(satir.miktar)}${ek} satırı defterden silinsin mi? Stok sayısı değişmez.`, "Sil", "Vazgeç", "danger");
       if (!ok) return;
       try {
         await ensureValidSession();
@@ -10518,16 +10509,21 @@ updateOfflineCacheStatusUI();
       els.sortSelect.addEventListener("change", () => { sortMode = els.sortSelect.value; applyFiltersAndRender(); });
       els.btnViewCards.addEventListener("click", () => { viewMode = "cards"; applyFiltersAndRender(); });
       els.btnViewTable.addEventListener("click", () => { viewMode = "table"; applyFiltersAndRender(); });
+      // süzgece basınca arama yazısı kalmaz; yoksa yalnız aranan malzeme görünmeye devam ediyordu
+      const aramayiSil = () => {
+        searchQuery = ""; taramaBitenKodu = ""; els.searchInput.value = ""; els.btnClearSearch.classList.add("hidden"); zilSeritKapat();
+      };
       els.statusFilterBar.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-status-filter]");
         if (!btn) return;
+        aramayiSil();
         statusFilter = btn.dataset.statusFilter; visibleCount = PAGE_SIZE; applyFiltersAndRender();
       });
       document.querySelectorAll("[data-kpi-filter]").forEach((btn) => {
-        btn.addEventListener("click", () => { statusFilter = btn.dataset.kpiFilter; visibleCount = PAGE_SIZE; applyFiltersAndRender(); });
+        btn.addEventListener("click", () => { aramayiSil(); statusFilter = btn.dataset.kpiFilter; visibleCount = PAGE_SIZE; applyFiltersAndRender(); });
       });
       document.getElementById("btnSktBar")?.addEventListener("click", () => {
-        statusFilter = statusFilter === "skt" ? "all" : "skt"; visibleCount = PAGE_SIZE; applyFiltersAndRender();
+        aramayiSil(); statusFilter = statusFilter === "skt" ? "all" : "skt"; visibleCount = PAGE_SIZE; applyFiltersAndRender();
       });
       els.btnLoadMore.addEventListener("click", () => { visibleCount += PAGE_SIZE; applyFiltersAndRender(); });
       els.btnShowAll.addEventListener("click", () => { visibleCount = filteredItems.length; applyFiltersAndRender(); });
@@ -10856,7 +10852,7 @@ function turAdimlari(bolum) {
       { hedef: "#countProgressWrap", sart: true, baslik: "Bugünkü sayım", metin: "Bugün rafta sayılıp işaretlenen malzeme oranını gösterir; ertesi gün sıfırdan başlar." },
     ]),
     ...bolumle("Arama ve süzme", [
-      { hedef: "#searchInput", baslik: "Arama", metin: "Tasnif no, malzeme adı, raf, not ya da makine no yazın." + (turBul("#btnVoiceSearch") ? " Mikrofona basıp söyleyebilirsiniz de." : "") },
+      { hedef: "#searchInput", baslik: "Arama", metin: "Tasnif no, malzeme adı, raf, not ya da makine no yazın. Tümü, Eksik gibi bir sekmeye basınca arama yazısı kendiliğinden silinir." + (turBul("#btnVoiceSearch") ? " Mikrofona basıp söyleyebilirsiniz de." : "") },
       { hedef: "#btnScan", baslik: "Etiket okutun", metin: "“Tara”ya basıp raftaki etiketi kameraya gösterin; malzemenin kartı ekrana gelir, oradan düşer ya da sayarsınız. Tüm listeye dönmek için arama kutusundaki ×’ye basın." },
       { hedef: "#regionFilter", sonu: "#sortSelect", baslik: "Bölge, tasnif, sıralama", metin: "Listeyi bölgeye ya da tasnife göre daraltın, sıralamayı değiştirin." },
       { hedef: "#btnViewCards", sonu: "#btnViewTable", baslik: "Kart ya da tablo", metin: "Listenin görünüşünü buradan seçin." },
@@ -10867,7 +10863,7 @@ function turAdimlari(bolum) {
       { hedef: "#cardsGrid article", sart: true, baslik: "Renkler", metin: `Yeşil: sayı tutuyor. Sarı: fazla. Kırmızı: eksik. “Tahditsiz” sistemdeki sayı, kutudaki raftaki sayıdır. Kartta “${notOrnek}” gibi bir yazı varsa o malzemeden ${kime} kaç verildiğini gösterir.` },
       { hedef: "#cardsGrid [data-barcode], #tableBody [data-barcode]", sart: true, baslik: "Barkod ve etiket", metin: "Tasnif numarasına dokununca barkod açılır. “Etiket Bas” ile yazıcıdan etiket çıkar. “Yazıcıya gönderildi” yazıp etiket çıkmazsa yazıcının ekranına bakın; “Çevrimdışı” yazıyorsa ▶II tuşuna basın." },
       { hedef: "#cardsGrid [data-inline-step='-1'], #tableBody [data-inline-step='-1']", sonu: "[data-inline-step='1']", sart: true, baslik: "Giriş ve çıkış", metin: yazabilir
-        ? `Gelince +, verirken − basın (kutuya sayı da yazabilirsiniz). − basınca adedi seçin (5+ ile elle yazılır)${nereyeZorunlu() ? ` ve ${activeDepotCode === "loko" ? "nereye verdiğinizi" : "vagon numarasını ya da birimi"} yazın; bu zorunlu.` : "; isterseniz bölümü de yazın."} Birden çok yere verdiyseniz “+ Başka ${activeDepotCode === "vagon" ? "vagona" : activeDepotCode === "sat4" ? "bölüme" : "makineye"} de ver” deyin.${nereyeZorunlu() ? ` Yalnız sayım yanlışını düzeltiyorsanız “Sayım düzeltmesi”ni işaretleyin${defterVar() ? "; o, deftere yazılmaz" : ""}.` : ""} Düzenle içindeki “Çıkış yap” düğmesi de aynısını yapar.`
+        ? `Gelince +, verirken − basın (kutuya sayı da yazabilirsiniz). − basınca adedi seçin (5+ ile elle yazılır); nereye verdiğinizi yazmak isteğe bağlıdır. Birden çok yere verdiyseniz “+ Başka ${activeDepotCode === "vagon" ? "vagona" : activeDepotCode === "sat4" ? "bölüme" : "makineye"} de ver” deyin.${defterVar() ? " Yalnız sayım yanlışını düzeltiyorsanız “Sayım düzeltmesi”ni işaretleyin; işaretlemezseniz deftere çıkış olarak yazılır." : ""}`
         : "Bu depoda yalnız bakabilirsiniz; bu düğmeler “Yetkiniz yok” uyarısı verir." },
       { hedef: "#cardsGrid [data-mark-counted]", sart: true, atlaEger: !yazabilir, baslik: "Sayım işareti", metin: "Rafta sayıp doğruladığınız malzemede “✓ Say”a basın; yeşil işaret o gün için geçerlidir. Yeşil işarete yeniden basınca sayım tarihi sorulur. Tarih yalnız bununla yazılır; − / + ya da Düzenle yazmaz." },
       { hedef: "#cardsGrid [data-kart-dus]", sart: true, atlaEger: !yazabilir, baslik: "Karttan “Düşüldü”", metin: "Yalnız eksik (kırmızı) malzemede görünür. Kurum sisteminden çıkışını yapınca basın; defterde de düşülmüş olur. Sayım hatasıysa basmayın, sayıyı düzeltin." },
