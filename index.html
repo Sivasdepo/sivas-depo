@@ -700,6 +700,7 @@
           <h2 id="itemModalTitle" class="text-base font-extrabold text-slate-900 dark:text-white truncate">Malzeme Düzenle</h2>
           <p id="itemModalDepotBadge" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate"></p>
         </div>
+        <button id="btnItemPaylas" type="button" class="hidden ml-auto shrink-0 h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">📤 Paylaş</button>
         <button id="btnCloseItemModal" type="button" aria-label="Kapat"
           class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none flex items-center justify-center shrink-0">×</button>
       </div>
@@ -910,8 +911,13 @@
           class="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shrink-0">
           Excel
         </button>
+        <button id="btnShowTrash" type="button"
+          class="hidden h-9 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition shrink-0">🗑️ Silinenler</button>
+        <button id="btnRestoreAllTrash" type="button"
+          class="hidden h-9 px-3 rounded-xl border border-emerald-600 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold transition shrink-0">Tümünü Geri Al</button>
       </div>
       <div id="historyBody" class="flex-1 overflow-y-auto p-5 space-y-2 text-xs"></div>
+      <div id="trashList" class="hidden flex-1 overflow-y-auto p-5 space-y-2 text-xs"></div>
     </div>
   </div>
 
@@ -1396,20 +1402,6 @@
               <div id="haftalikYedekListe" class="max-h-64 overflow-y-auto px-2 pb-2 space-y-1.5"></div>
             </details>
           </div>
-          <div class="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <button id="btnShowTrash" type="button"
-                class="h-10 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition">
-                🗑️ Silinen Malzemeler
-              </button>
-              <button id="btnRestoreAllTrash" type="button"
-                class="hidden h-9 px-3 rounded-xl border border-emerald-600 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold transition">
-                Tümünü Geri Getir
-              </button>
-            </div>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Bu depoda silinen kayıtlar burada saklanır. Biten (0/0) kayıtlar silinmiş sayılmaz.</p>
-            <div id="trashList" class="hidden space-y-2 max-h-72 overflow-y-auto"></div>
-          </div>
         </div>
 
         <details id="sqlSetupDetails" class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 overflow-hidden">
@@ -1460,7 +1452,7 @@
         <button id="btnCloseClearAll" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none">×</button>
       </div>
       <p class="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
-        <strong>DİKKAT:</strong> Yalnızca <strong id="clearAllDepotName">-</strong> deposundaki <span id="clearAllCountText" class="font-bold">0 malzemenin</span> tamamı silinecektir; gerekirse Ayarlar &gt; Silinen Malzemeler bölümünden geri getirilebilir. Devam etmek için <strong>Yönetici şifrenizi</strong> girin ve <strong>SIL</strong> yazın.
+        <strong>DİKKAT:</strong> Yalnızca <strong id="clearAllDepotName">-</strong> deposundaki <span id="clearAllCountText" class="font-bold">0 malzemenin</span> tamamı silinecektir; gerekirse Geçmiş &gt; Silinenler bölümünden geri alınabilir. Devam etmek için <strong>Yönetici şifrenizi</strong> girin ve <strong>SIL</strong> yazın.
       </p>
       <form id="clearAllForm" class="space-y-3">
         <div>
@@ -6131,6 +6123,8 @@ renderModalPhotoPreviews();
       istisnaiModalKayit = item && writable && String(item.tasnif_no || "").trim()
         ? { depo_kodu: dep.kod, tasnif_no: String(item.tasnif_no).trim(), ad: String(item.sistem_adi || "") } : null;
       istisnaiDugmesi();
+      paylasKayit = item;
+      document.getElementById("btnItemPaylas").classList.toggle("hidden", !item);
       updateModalDiffPreview();
       updateSchemaStatusUI();
       // yalnız burada kapatılan alanlar geri açılır (ör. fotoğraf sınırı dolu olan alan kapalı kalır)
@@ -6450,7 +6444,7 @@ function stepPhotoZoom(delta) {
         updateSettingsCounts();
         applyFiltersAndRender();
         closeItemModal();
-        showToast(id ? (clearedMachineByConfirm ? `Güncellendi (${dep.takipEtiketi} notu temizlendi).` : "Malzeme güncellendi.") : `${dep.ad} deposuna eklendi.`);
+        showToast(id ? (clearedMachineByConfirm ? `Güncellendi (${dep.takipEtiketi} notu temizlendi).` : "Malzeme güncellendi.") : `${dep.ad} deposuna eklendi.${!modalPhotosDirty && saved.foto_var ? " Eski fotoğrafı da geldi." : ""}`);
       } catch (err) {
         if (!dbSaved && newlyUploadedUrls.length > 0) deletePhotoFromStorage(newlyUploadedUrls);
         showToast(err.message || "Kayıt kaydedilemedi.", true);
@@ -6465,10 +6459,10 @@ if (id) loadMaterials(false, true);
       const id = els.fItemId.value.trim();
       if (!id || !isAdmin) return;
       const item = allItems.find((x) => String(x.id) === id);
-      const ok = await openConfirm("Malzemeyi Sil", `${getActiveDepot().ad} • ${item?.tasnif_no || ""} (${item?.sistem_adi || ""}) kaydını silmek istediğinize emin misiniz? Gerekirse Ayarlar > Silinen Malzemeler bölümünden geri getirebilirsiniz.`, "Sil", "Vazgeç", "danger");
+      const ok = await openConfirm("Malzemeyi Sil", `${getActiveDepot().ad} • ${item?.tasnif_no || ""} (${item?.sistem_adi || ""}) kaydını silmek istediğinize emin misiniz? Gerekirse Geçmiş’ten “Geri Al” ile geri getirebilirsiniz.`, "Sil", "Vazgeç", "danger");
       if (!ok) return;
       try {
-        // Fotoğraf dosyaları silinmez: kayıt "Silinen Malzemeler"den geri getirilebilir
+        // Fotoğraf dosyaları silinmez: kayıt Geçmiş > Silinenler’den geri alınabilir
     await deleteMaterial(id);
         logMovement({
           malzeme_id: item?.id ?? null,
@@ -6489,7 +6483,7 @@ if (id) loadMaterials(false, true);
         updateSettingsCounts();
         applyFiltersAndRender();
         closeItemModal();
-        showToast("Malzeme silindi. Silinen Malzemeler bölümünden geri getirilebilir.");
+        showToast("Malzeme silindi. Geçmiş’ten geri alabilirsiniz.");
       } catch (err) {
         showToast(err.message || "Silme başarısız.", true);
       }
@@ -6498,15 +6492,21 @@ if (id) loadMaterials(false, true);
     // ---- SİLİNEN MALZEMELER (yalnız yönetici, aktif depo) ----
     let trashDepot = "";
 
+    function silinenGorunumu(acik) {
+      for (const e of [els.historySearchInput, els.historyTypeFilter, els.btnExportHistoryExcel, els.historyBody]) e.classList.toggle("hidden", acik);
+      els.btnShowTrash.textContent = acik ? "← Geçmişe Dön" : "🗑️ Silinenler";
+    }
+
     function resetTrashView() {
       trashDepot = "";
+      silinenGorunumu(false);
       els.trashList.classList.add("hidden");
       els.trashList.innerHTML = "";
       els.btnRestoreAllTrash.classList.add("hidden");
     }
 
     async function fetchTrashRows(depotCode, limit, offset = 0) {
-      const cols = "id,silinme_zamani,silen_email,tasnif_no:kayit->>tasnif_no,sistem_adi:kayit->>sistem_adi,sistem_sayisi:kayit->>sistem_sayisi,fiziki_sayisi:kayit->>fiziki_sayisi";
+      const cols = "id,silinme_zamani,silen_email,tasnif_no:kayit->>tasnif_no,sistem_adi:kayit->>sistem_adi,sistem_sayisi:kayit->>sistem_sayisi,fiziki_sayisi:kayit->>fiziki_sayisi,malzeme_id,foto:kayit->>foto_data";
       const resp = await fetch(`${supabaseUrl}/rest/v1/silinen_malzemeler?select=${encodeURIComponent(cols)}&depo_kodu=eq.${encodeURIComponent(depotCode)}&geri_yuklenme_zamani=is.null&order=silinme_zamani.desc,id.desc&limit=${limit}&offset=${offset}`, {
         headers: buildHeaders(false),
       });
@@ -6519,6 +6519,7 @@ if (id) loadMaterials(false, true);
       if (!navigator.onLine) { showToast("Silinen kayıtlar için internet gerekli.", true); return; }
       const depotCode = activeDepotCode;
       trashDepot = depotCode;
+      silinenGorunumu(true);
       els.trashList.classList.remove("hidden");
       els.trashList.innerHTML = '<p class="text-slate-500">Yükleniyor...</p>';
       els.btnRestoreAllTrash.classList.add("hidden");
@@ -6538,13 +6539,30 @@ if (id) loadMaterials(false, true);
               <p class="font-mono font-bold text-slate-900 dark:text-white">${escapeHtml(r.tasnif_no || "-")}</p>
               <p class="text-slate-700 dark:text-slate-200 break-words">${escapeHtml(r.sistem_adi || "")}</p>
               <p class="text-[11px] text-slate-500 dark:text-slate-400">Tahditsiz ${escapeHtml(String(cleanNum(r.sistem_sayisi)))} • Fiziki ${escapeHtml(String(cleanNum(r.fiziki_sayisi)))}</p>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(new Date(r.silinme_zamani).toLocaleString("tr-TR"))} • ${escapeHtml(shortUserLabel(r.silen_email) || "-")} sildi</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(new Date(r.silinme_zamani).toLocaleString("tr-TR"))} • ${escapeHtml(shortUserLabel(r.silen_email) || "-")} sildi${r.foto ? " • 📷 Fotoğraflı" : ""}</p>
             </div>
-            <button type="button" data-restore-id="${Number(r.id)}" class="shrink-0 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition">Geri Getir</button>
+            ${geriAlDugmesi(r, r.tasnif_no, r.sistem_adi)}
           </div>`).join("") + more;
       } catch (err) {
         els.trashList.innerHTML = `<p class="text-rose-600">${escapeHtml(err.message || "Liste alınamadı.")}</p>`;
       }
+    }
+
+    function geriAlDugmesi(r, tasnif, ad) {
+      return `<button type="button" data-restore-id="${Number(r.id)}" data-tasnif="${escapeHtml(tasnif || "")}" data-ad="${escapeHtml(ad || "")}" class="shrink-0 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition">↩ Geri Al</button>`;
+    }
+
+    // Geçmiş'teki “Silme” satırı → hâlâ Silinenler'de duran kayıt (her kayıt yalnız en yeni silme satırında)
+    function silmeSatirlariniEsle(hareketler, silinenler) {
+      const bos = new Map();
+      for (const t of silinenler) if (t.malzeme_id != null && !bos.has(String(t.malzeme_id))) bos.set(String(t.malzeme_id), t);
+      const esle = new Map();
+      for (const h of hareketler) {
+        if (h.islem_turu !== "silme" || h.malzeme_id == null) continue;
+        const t = bos.get(String(h.malzeme_id));
+        if (t) { esle.set(h.id, t); bos.delete(String(h.malzeme_id)); }
+      }
+      return esle;
     }
 
     async function restoreTrashRow(trashId) {
@@ -6562,20 +6580,22 @@ if (id) loadMaterials(false, true);
     async function handleRestoreOne(row, button) {
       if (!isAdmin || !navigator.onLine) { showToast("Geri getirmek için internet ve yönetici yetkisi gerekli.", true); return; }
       const trashId = Number(button.dataset.restoreId);
-      const lines = button.parentElement.querySelectorAll("p");
-      const tasnif = lines[0]?.textContent || "";
-      const ad = lines[1]?.textContent || "";
+      const tasnif = button.dataset.tasnif || "";
+      const ad = button.dataset.ad || "";
+      const silinenlerAcik = !els.trashList.classList.contains("hidden");
       button.disabled = true;
       try {
         await ensureValidSession();
         await restoreTrashRow(trashId);
-        logMovement({ islem_turu: "geri_getirme", tasnif_no: tasnif === "-" ? "" : tasnif, sistem_adi: ad, not_aciklama: "Silinen kayıt geri getirildi" });
+        await logMovement({ islem_turu: "geri_getirme", tasnif_no: tasnif, sistem_adi: ad, not_aciklama: "Silinen kayıt geri getirildi" });
         showToast("Kayıt geri getirildi.");
         await loadMaterials(false, true);
-        await loadTrash();
+        await gecmisiYukle();
+        if (silinenlerAcik) await loadTrash();
       } catch (err) {
         button.disabled = false;
-        showToast(err.message || "Geri getirilemedi.", true);
+        const mesaj = err.message || "Geri getirilemedi.";
+        showToast(/zaten listede/.test(mesaj) ? `${mesaj} Bunu geri almak için önce listedekini silin.` : mesaj, true);
       }
     }
 
@@ -6592,7 +6612,7 @@ if (id) loadMaterials(false, true);
           if (batch.length < 1000) break;
         }
         if (!all.length) { await loadTrash(); return; }
-        const ok = await openConfirm("Tümünü Geri Getir", `${dep.ad} deposunda silinen ${all.length} kaydın hepsi geri getirilsin mi? Bilerek sildiğiniz hatalı kayıtlar da geri gelir.`, "Hepsini Geri Getir", "Vazgeç", "danger");
+        const ok = await openConfirm("Tümünü Geri Al", `${dep.ad} deposunda silinen ${all.length} kaydın hepsi geri getirilsin mi? Bilerek sildiğiniz hatalı kayıtlar da geri gelir.`, "Hepsini Geri Al", "Vazgeç", "danger");
         if (!ok) return;
         let done = 0, failed = 0;
         showProgress("Kayıtlar geri getiriliyor...", `0 / ${all.length}`, 5);
@@ -6601,9 +6621,10 @@ if (id) loadMaterials(false, true);
           showProgress("Kayıtlar geri getiriliyor...", `${done + failed} / ${all.length}`, ((done + failed) / all.length) * 100);
         }
         hideProgress();
-        if (done) logMovement({ islem_turu: "geri_getirme", not_aciklama: `Toplu geri getirme: ${done} kayıt` });
+        if (done) await logMovement({ islem_turu: "geri_getirme", not_aciklama: `Toplu geri getirme: ${done} kayıt` });
         showToast(failed ? `${done} kayıt geri geldi, ${failed} kayıt getirilemedi (listede zaten olabilir).` : `${done} kayıt geri getirildi.`, failed > 0);
         await loadMaterials(false, true);
+        await gecmisiYukle();
         await loadTrash();
       } catch (err) {
         hideProgress();
@@ -6783,7 +6804,7 @@ if (!navigator.onLine) { showToast("Silmek için internet gerekli.", true); retu
 const dep = getActiveDepot();
 const zeroItems = allItems.filter(isZeroedItem);
       if (zeroItems.length === 0) return;
-      const ok = await openConfirm("Biten (0/0) Kayıtları Sil", `${dep.ad} deposunda ${zeroItems.length} biten (0/0) kayıt silinecek. Gerekirse Ayarlar > Silinen Malzemeler bölümünden geri getirebilirsiniz. Emin misiniz?`, "Hepsini Sil", "Vazgeç", "danger");
+      const ok = await openConfirm("Biten (0/0) Kayıtları Sil", `${dep.ad} deposunda ${zeroItems.length} biten (0/0) kayıt silinecek. Gerekirse Geçmiş > Silinenler bölümünden geri alabilirsiniz. Emin misiniz?`, "Hepsini Sil", "Vazgeç", "danger");
       if (!ok) return;
 
       showProgress("Biten (0/0) kayıtlar siliniyor...", `0 / ${zeroItems.length}`, 5);
@@ -6985,6 +7006,36 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
     let istisnaiImza = "[]";
     let istisnaiModalKayit = null; // Düzenle penceresinde açık olan malzeme
 
+    // Düzenle / İncele penceresindeki “Paylaş”: kayıtlı bilgiler WhatsApp vb. ile gönderilir
+    let paylasKayit = null;
+    function malzemePaylasMetni(it) {
+      const birim = formatUnitWord(it.birim);
+      const raf = [it.depo_bolgesi, it.raf_adresi].map((x) => String(x || "").trim()).filter(Boolean).join(" / ");
+      return [
+        String(it.sistem_adi || "").trim(),
+        `Tasnif No: ${String(it.tasnif_no || "-").trim()}`,
+        `Tahditsiz: ${formatNum(it.sistem_sayisi)} ${birim} | Fiziki: ${formatNum(it.fiziki_sayisi)} ${birim}`,
+        raf ? `Raf: ${raf}` : "",
+        getActiveDepot().ad,
+      ].filter(Boolean).join("\n");
+    }
+
+    async function malzemePaylas() {
+      if (!paylasKayit) return;
+      const metin = malzemePaylasMetni(paylasKayit);
+      try {
+        if (navigator.share) { await navigator.share({ text: metin }); return; }
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+      }
+      try {
+        await navigator.clipboard.writeText(metin);
+        showToast("Metin kopyalandı. WhatsApp'a yapıştırın.");
+      } catch {
+        showToast("Metin paylaşılamadı.", true);
+      }
+    }
+
     const istisnaiAnahtar = (r) => `${r.depo_kodu}|${r.tasnif_no}`;
     const istisnaiListede = (depo, tasnif) => istisnaiSatirlar.some((r) => r.depo_kodu === depo && r.tasnif_no === String(tasnif || "").trim());
 
@@ -7122,6 +7173,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         const kayit = istisnaiSatirlar.find((r) => istisnaiAnahtar(r) === sil.dataset.istisnaiSil);
         if (kayit) istisnaiSil(kayit);
       });
+      document.getElementById("btnItemPaylas").addEventListener("click", malzemePaylas);
       document.getElementById("btnItemIstisnai").addEventListener("click", () => {
         const k = istisnaiModalKayit;
         if (!k) return;
@@ -7643,9 +7695,18 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       showToast("Resim indirildi. Galeriden ya da indirilenlerden gönderebilirsiniz.");
     }
 
+    let gecmisSilinen = new Map();
+
     async function openHistoryModal() {
       els.historyModal.classList.remove("hidden");
+      resetTrashView();
+      els.btnShowTrash.classList.toggle("hidden", !isAdmin);
 historyCache = [];
+      gecmisSilinen = new Map();
+      await gecmisiYukle();
+    }
+
+    async function gecmisiYukle() {
 if (!hasMovementsTable) {
         els.historyBody.innerHTML = `<div class="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 p-4 text-amber-900 dark:text-amber-200 leading-relaxed"><strong>Kurulum Gerekli:</strong> Hareket geçmişi tablosu (<code>stok_hareketleri</code>) henüz oluşturulmamış. <strong>supabase_tum_kurulum_sql.txt</strong> dosyasını Supabase SQL Editor'de çalıştırdıktan sonra tüm işlemler otomatik kaydedilecektir.</div>`;
         return;
@@ -7658,8 +7719,11 @@ if (!hasMovementsTable) {
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const data = await resp.json();
+        // silinen kayıtlar okunamazsa geçmiş yine açılır, yalnız “Geri Al” düğmeleri çıkmaz
+        const silinenler = isAdmin ? await fetchTrashRows(activeDepotCode, 1000).catch(() => []) : [];
 if (depEnc !== encodeURIComponent(activeDepotCode)) return;
 historyCache = data;
+        gecmisSilinen = silmeSatirlariniEsle(data, silinenler);
 renderHistoryList();
       } catch (err) {
         els.historyBody.innerHTML = `<div class="py-10 text-center text-rose-600">Geçmiş alınamadı: ${escapeHtml(err.message)}</div>`;
@@ -7697,6 +7761,7 @@ if (list.length === 0) {
               <span class="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">${formatDateTimeTr(m.created_at)} • <strong>${escapeHtml(shortUserLabel(m.yapan_email))}</strong></span>
             </div>
             <p class="font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(m.sistem_adi || "")}</p>
+            ${gecmisSilinen.has(m.id) ? `<div class="flex items-center justify-end gap-2">${gecmisSilinen.get(m.id).foto ? '<span class="text-[11px] text-slate-500 dark:text-slate-400">📷 Fotoğraflı</span>' : ""}${geriAlDugmesi(gecmisSilinen.get(m.id), m.tasnif_no, m.sistem_adi)}</div>` : ""}
             ${(fizChange || sysChange || m.takip_no || m.not_aciklama) ? `
               <p class="text-[11px] text-slate-600 dark:text-slate-300">
                 ${fizChange}${sysChange}
@@ -10416,6 +10481,10 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
       els.historyModal.addEventListener("click", (e) => { if (e.target === els.historyModal) els.historyModal.classList.add("hidden"); });
       els.historySearchInput.addEventListener("input", renderHistoryList);
       els.historyTypeFilter.addEventListener("change", renderHistoryList);
+      els.historyBody.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-restore-id]");
+        if (btn) handleRestoreOne(null, btn);
+      });
       els.btnExportHistoryExcel.addEventListener("click", exportHistoryExcel);
 
       els.btnOpenPrintReport.addEventListener("click", openPrintReportModal);
@@ -10905,7 +10974,7 @@ function turAdimlari(bolum) {
       { hedef: "#btnOpenTakipSummary", sart: true, baslik: takipDugmesi, metin: `“${takip}” yazılmış, düşülmeyi bekleyen malzemeleri toplu gösterir. Excel'e de aktarılır.` },
       { hedef: "#btnOpenTuketim", sart: true, baslik: "Tüketim raporu", metin: "Hangi malzemeden ay ay ne kadar verildiğini gösterir ve kritik seviye önerir. İçini az sonra göstereceğiz." },
       { hedef: "#btnOpenIstisnai", sart: true, baslik: "İstisnai liste", metin: "Bu depoda Düzenle’den eklediğiniz malzemeler burada; her deponun listesi ayrıdır. WhatsApp metni ya da Excel gönderin; malzemeyi çıkınca 🗑 ile silin. Listedekilerin kartında 📋 görünür." },
-      { hedef: "#btnOpenHistory", sart: true, baslik: "Geçmiş", metin: "Kim, ne zaman, neyi değiştirdi. Excel'e de aktarılır." },
+      { hedef: "#btnOpenHistory", sart: true, baslik: "Geçmiş", metin: "Kim, ne zaman, neyi değiştirdi. Excel'e de aktarılır." + (isAdmin ? " Silineni “Silme” satırındaki “↩ Geri Al” ile ya da “Silinenler” düğmesinden geri alırsınız. Silinen malzeme aynı tasnifle yeniden eklenirse fotoğrafı da gelir." : "") },
       { hedef: "#btnOpenPrintReport", sart: true, baslik: "Fark Tutanağı", metin: "Eksik-fazla tutanağı, eksik listesi ya da kritik (sipariş) listesi hazırlayıp yazdırır." },
       { hedef: "#countProgressWrap", sart: true, baslik: "Bugünkü sayım", metin: "Bugün rafta sayılıp işaretlenen malzeme oranını gösterir; ertesi gün sıfırdan başlar." },
     ]),
@@ -10926,8 +10995,8 @@ function turAdimlari(bolum) {
       { hedef: "#cardsGrid [data-mark-counted]", sart: true, atlaEger: !yazabilir, baslik: "Sayım işareti", metin: "Rafta sayıp doğruladığınız malzemede “✓ Say”a basın; yeşil işaret o gün için geçerlidir. Yeşil işarete yeniden basınca sayım tarihi sorulur. Tarih yalnız bununla yazılır; − / + ya da Düzenle yazmaz." },
       { hedef: "#cardsGrid [data-kart-dus]", sart: true, atlaEger: !yazabilir, baslik: "Karttan “Düşüldü”", metin: "Yalnız eksik (kırmızı) malzemede görünür. Kurum sisteminden çıkışını yapınca basın; defterde de düşülmüş olur. Sayım hatasıysa basmayın, sayıyı düzeltin." },
       { hedef: "#cardsGrid [data-edit-item], #tableBody [data-edit-item]", sart: true, baslik: yazabilir ? "Düzenle" : "İncele", metin: yazabilir
-        ? `Fotoğraf, raf adresi, not, “İstisnai listeye ekle”, “${takip}”${activeDepotCode === "sat4" ? ", son kullanma tarihi" : ""} ve kritik seviye buradan girilir. “${takip}” kutusuna elle yazmak (ör. ${notOrnek}) stoku değiştirmez.`
-        : "Fotoğrafı ve bilgileri buradan görürsünüz." },
+        ? `Fotoğraf, raf adresi, not, “İstisnai listeye ekle”, “${takip}”${activeDepotCode === "sat4" ? ", son kullanma tarihi" : ""} ve kritik seviye buradan girilir. “${takip}” kutusuna elle yazmak (ör. ${notOrnek}) stoku değiştirmez. Üstteki “📤 Paylaş” malzemeyi WhatsApp vb. ile gönderir.`
+        : "Fotoğrafı ve bilgileri buradan görürsünüz; üstteki “📤 Paylaş” ile WhatsApp vb. ile gönderebilirsiniz." },
     ]),
     ...bolumle("Çıkış Defteri", !defterVar() ? [] : [
         { hedef: "#btnOpenDefter", baslik: "Çıkış Defteri", metin: "Kâğıt defterin yerine geçer: verdikleriniz tarih, yer, tasnif no ve adetle buraya düşer. Rafta Tahditsiz'den fazla olandan verdiğiniz yazılmaz. Şimdi içine bakalım." },
@@ -10960,7 +11029,6 @@ function turAdimlari(bolum) {
       { ayarda: true, hedef: "#btnExcelGeri", sart: true, baslik: "Yüklemeyi geri alma", metin: "Yanlış Excel yüklediyseniz buradan geri alırsınız. Sonradan elle değiştirdiklerinize dokunulmaz." },
       { ayarda: true, hedef: "#btnDownloadXlsxBackup", sonu: "#btnDownloadJsonBackup", sart: true, baslik: "Tam yedek", metin: "Üç deponun yedeği. Excel okumak için, .json sistemi geri kurmak içindir. İstediğiniz an alabilirsiniz." },
       { ayarda: true, hedef: "#haftalikYedekBolum", sart: true, baslik: "Haftalık yedek", metin: "Her Pazar 23:59'da yedek kendiliğinden alınır. Klasörü açın, tarihe göre Excel ya da .json indirin." },
-      { ayarda: true, hedef: "#btnShowTrash", sart: true, baslik: "Silinen malzemeler", metin: "Silinen kayıtları buradan geri getirirsiniz." },
       { ayarda: true, hedef: "#sNotifyBox", sart: true, baslik: "Bildirimler", metin: "“Bildirimleri Aç” deyin; stok giriş-çıkışı ve kritik seviye telefonunuza gelir. iPhone'da önce ana ekrana ekleyin." },
       { ayarda: true, hedef: "#btnSurumDenetle", sart: true, baslik: "Güncelleme", metin: "Yeni sürüm çıkınca uygulama kendiliğinden sorar. Sormadıysa buradan denetleyin; telefonunuzdaki sürümü de gösterir." },
       { ayarda: true, hedef: "#btnTurTekrar", baslik: "Hepsi bu!", metin: "Bu turu istediğiniz zaman buradan tekrar açabilirsiniz." },
