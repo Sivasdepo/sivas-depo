@@ -8956,8 +8956,10 @@ function planExcelImport(rows, items, dep, regionList) {
     if (!byTasnif.has(key)) byTasnif.set(key, []);
     byTasnif.get(key).push(it);
   }
-  const updates = [], inserts = [], used = new Set();
-  let unchanged = 0, several = 0, renamed = 0;
+  // Vagon çıkışı kurum sisteminden hemen düşer: deponun kendi listesi gelince fiziki de ona uyar
+  const listeEsas = raw && dep.kod === "vagon" && depotOk;
+  const updates = [], inserts = [], used = new Set(), kapanan = [];
+  let unchanged = 0, several = 0, renamed = 0, kirmiziKalan = 0;
   const regions = regionList.slice().sort((a, b) => b.length - a.length);
   const has = (col) => !col || detectedColumns.has(col);
   for (const { row, tasnif, name, sys } of parsed) {
@@ -8990,10 +8992,17 @@ function planExcelImport(rows, items, dep, regionList) {
     const free = all.filter((x) => !used.has(x.id));
     const matched = free.find((x) => String(x.sistem_adi || "").trim() === name) || free.find((x) => normTr(x.sistem_adi) === normTr(name)) || (all.length === 1 ? free[0] : undefined);
     if (!matched) {
-      inserts.push({ sistem_sayisi: 0, fiziki_sayisi: 0, ...record, tasnif_no: tasnif || name, sistem_adi: name || tasnif });
+      inserts.push({ sistem_sayisi: 0, fiziki_sayisi: listeEsas && sys !== null ? sys : 0, ...record, tasnif_no: tasnif || name, sistem_adi: name || tasnif });
       continue;
     }
     used.add(matched.id);
+    if (listeEsas && sys !== null) {
+      const eskiSistem = cleanNum(matched.sistem_sayisi), eskiFiziki = cleanNum(matched.fiziki_sayisi);
+      const fiziki = listeFizikisi(eskiSistem, eskiFiziki, sys);
+      if (fiziki !== eskiFiziki) record.fiziki_sayisi = fiziki;
+      if (fiziki < sys) kirmiziKalan++;
+      else if (eskiFiziki < eskiSistem) kapanan.push(matched.id);
+    }
     if (raw) {
       delete record.tasnif_no;
       if (normTr(record.sistem_adi) === normTr(matched.sistem_adi)) delete record.sistem_adi; // sitedeki yazım kalsın
@@ -9025,11 +9034,21 @@ function planExcelImport(rows, items, dep, regionList) {
       missing = positive.filter((it) => !inFile.has(normTr(it.tasnif_no)) && (!partial || groups.includes(normTr(it.tasnif_no).slice(0, 2))));
     }
   }
-  const message = (raw
+  const message = (listeEsas
+    ? `Vagon sistem listesi. Alınan sütunlar: ${taking}. Liste esas alınır: fiziki sayı da sisteme eşitlenir (yeşil). Verilip listede henüz düşmemiş görünenler kırmızı kalır${kirmiziKalan ? ` (${kirmiziKalan} malzeme)` : ""}. Not, raf ve vagon no kalır. ${updates.length} malzeme güncellenecek, ${inserts.length} yeni eklenecek, ${unchanged} değişmemiş.`
+    : raw
     ? `Sistem dosyası (Fiziki sütunu yok). Alınan sütunlar: ${taking}. Fiziki sayı, not, raf ve makine no sitedeki gibi kalır; maliyet, depo yeri gibi diğer sütunlar alınmaz. ${updates.length} malzeme güncellenecek, ${inserts.length} yeni eklenecek (fiziki 0), ${unchanged} değişmemiş.`
     : `Alınan sütunlar: ${taking}. ${updates.length} mevcut güncellenecek, ${inserts.length} yeni eklenecek. Excel'de DOLU olan hücreler (fiziki sayı dahil) sitedekinin yerine yazılacak.`)
     + (notes.length ? " " + notes.join(" ") : "") + " Emin misiniz?";
-  return { updates, inserts, unchanged, several, raw, message, missing, partial, covered, counted, groups };
+  return { updates, inserts, unchanged, several, raw, listeEsas, kapanan, message, missing, partial, covered, counted, groups };
+}
+
+// Liste yeni sistem sayısını verince fiziki ne olur (Vagon): eşit ya da fazlaysa listeye uyar;
+// eksikse (verilip henüz düşülmemiş) fark, sistemin düştüğü kadar kapanır, gelen mal ise eklenir.
+function listeFizikisi(eskiSistem, eskiFiziki, yeniSistem) {
+  if (eskiFiziki >= eskiSistem) return yeniSistem;
+  if (yeniSistem >= eskiSistem) return Math.max(0, cleanNum(yeniSistem - (eskiSistem - eskiFiziki)));
+  return Math.min(eskiFiziki, yeniSistem);
 }
 
 async function excelRpc(ad, govde) {
@@ -9044,6 +9063,48 @@ async function excelRpc(ad, govde) {
       const sonuc = await resp.json();
       gunlukKaydet(ad === "excel_yukle" ? `Excel yüklendi: ${sonuc.guncellenen || 0} güncellendi, ${sonuc.eklenen || 0} eklendi` : "Excel yüklemesi geri alındı");
       return sonuc;
+    }
+
+    // Yeni listeyle kırmızısı kapanan malzemelerin bekleyen defter satırları "Düşüldü" olur.
+    // Sayılar o sırada zaten eşit olduğundan sunucu Tahditsiz'i bir daha azaltmaz.
+    async function listeyleDefterKapat(depo, idler) {
+      if (!idler.length) return 0;
+      try {
+        const resp = await fetch(`${supabaseUrl}/rest/v1/cikis_defteri?select=*&depo_kodu=eq.${encodeURIComponent(depo)}&dusuldu_zamani=is.null&malzeme_id=in.(${idler.map(Number).join(",")})`, { headers: buildHeaders(false) });
+        if (!resp.ok) throw new Error("okunamadi");
+        const satirlar = await resp.json();
+        if (!satirlar.length) return 0;
+        const r2 = await fetch(`${supabaseUrl}/rest/v1/rpc/defter_isaretle`, {
+          method: "POST", headers: buildHeaders(true, false), body: JSON.stringify({ p_ids: satirlar.map((r) => Number(r.id)), p_dusuldu: true }),
+        });
+        if (!r2.ok) throw new Error("isaretlenemedi");
+        for (const r of satirlar) await defterTakipNotu(r, true);
+        await loadDefter();
+        return satirlar.length;
+      } catch {
+        return -1;
+      }
+    }
+
+    // Yükleme geri alınınca onun "Düşüldü" yaptığı defter satırları yeniden beklemeye döner
+    async function listeDefteriGeriAc(y) {
+      const depo = activeDepotCode;
+      if (depo !== "vagon") return;
+      try {
+        const bas = new Date(y.created_at), son = new Date(bas.getTime() + 2 * 60000);
+        const resp = await fetch(`${supabaseUrl}/rest/v1/cikis_defteri?select=*&depo_kodu=eq.${depo}&dusulen_sistem=eq.0&dusen_email=eq.${encodeURIComponent(y.yapan_email)}&dusuldu_zamani=gte.${encodeURIComponent(bas.toISOString())}&dusuldu_zamani=lte.${encodeURIComponent(son.toISOString())}`, { headers: buildHeaders(false) });
+        if (!resp.ok) throw new Error("okunamadi");
+        const satirlar = await resp.json();
+        if (!satirlar.length) return;
+        const r2 = await fetch(`${supabaseUrl}/rest/v1/rpc/defter_isaretle`, {
+          method: "POST", headers: buildHeaders(true, false), body: JSON.stringify({ p_ids: satirlar.map((r) => Number(r.id)), p_dusuldu: false }),
+        });
+        if (!r2.ok) throw new Error("isaretlenemedi");
+        for (const r of satirlar) await defterTakipNotu(r, false);
+        await loadDefter();
+      } catch {
+        showToast("Defter satırları geri açılamadı; Çıkış Defteri'nden kontrol edin.", true);
+      }
     }
 
     let excelGeriListe = [];
@@ -9096,6 +9157,7 @@ async function excelRpc(ad, govde) {
       try {
         showProgress("Geri alınıyor...", "", 50);
         const s = await excelRpc("excel_geri_al", { p_id: id });
+        await listeDefteriGeriAc(y);
         await loadMaterials(false, true);
         hideProgress();
         const kalan = s.atlanan || [];
@@ -9584,18 +9646,20 @@ async function excelRpc(ad, govde) {
         const plan = planExcelImport(rows, allItems, dep, getAllRegions());
         if (plan.error) { showToast(plan.error, true); return; }
         const { updates, inserts, missing } = plan;
+        const kapanan = plan.kapanan.slice();
         let zeroCount = 0, message = plan.message;
         if (missing.length) {
           const list = missing.slice(0, 10).map((it) => `${it.tasnif_no} (sistem ${formatNum(cleanNum(it.sistem_sayisi))}, fiziki ${formatNum(cleanNum(it.fiziki_sayisi))})`).join(", ");
           const zero = await openConfirm(
             `Dosyada olmayan ${missing.length} malzeme`,
             (plan.partial ? `DİKKAT: bu dosya deponun tamamı değil gibi (sayısı olan ${plan.counted} malzemeden yalnız ${plan.covered} tanesi dosyada). Bu yüzden yalnız dosyadaki mal gruplarına (${plan.groups.join(", ")}) bakıldı. ` : "")
-              + `Sitede sistem sayısı olup bu dosyada olmayanlar: ${list}${missing.length > 10 ? ` ve ${missing.length - 10} malzeme daha` : ""}. Sistemde biten malzeme dosyaya gelmez. Bunların sistem sayısı 0 yapılsın mı? Fiziki sayı ve notlar değişmez; fizikisi olanlar sarı (fazla) görünür. Yalnız dosya stok listesinin tamamıysa "0 yap" deyin.`,
+              + `Sitede sistem sayısı olup bu dosyada olmayanlar: ${list}${missing.length > 10 ? ` ve ${missing.length - 10} malzeme daha` : ""}. Sistemde biten malzeme dosyaya gelmez. ${plan.listeEsas ? "Bunlar 0/0 yapılıp “Biten”e alınsın mı?" : "Bunların sistem sayısı 0 yapılsın mı? Fiziki sayı ve notlar değişmez; fizikisi olanlar sarı (fazla) görünür."} Yalnız dosya stok listesinin tamamıysa "0 yap" deyin.`,
             "0 yap", "Dokunma", "warning");
           if (zero) {
             zeroCount = missing.length;
-            for (const it of missing) updates.push({ id: it.id, patch: { sistem_sayisi: 0 }, zeroed: it });
-            message = message.replace(/ Emin misiniz\?$/, ` Ayrıca dosyada olmayan ${zeroCount} malzemenin sistem sayısı 0 yapılacak. Emin misiniz?`);
+            for (const it of missing) updates.push({ id: it.id, patch: plan.listeEsas ? { sistem_sayisi: 0, fiziki_sayisi: 0 } : { sistem_sayisi: 0 }, zeroed: it });
+            if (plan.listeEsas) kapanan.push(...missing.filter((it) => cleanNum(it.fiziki_sayisi) < cleanNum(it.sistem_sayisi)).map((it) => it.id));
+            message = message.replace(/ Emin misiniz\?$/, ` Ayrıca dosyada olmayan ${zeroCount} malzemenin ${plan.listeEsas ? "sistem ve fiziki sayısı" : "sistem sayısı"} 0 yapılacak. Emin misiniz?`);
           } else {
             message = message.replace(/ Emin misiniz\?$/, ` Dosyada olmayan ${missing.length} malzemeye dokunulmayacak. Emin misiniz?`);
           }
@@ -9615,10 +9679,11 @@ async function excelRpc(ad, govde) {
           p_guncelle: updates.map((u) => ({ id: u.id, patch: u.patch, sifirla: Boolean(u.zeroed) })),
           p_ekle: inserts,
         });
+        const defterKapanan = await listeyleDefterKapat(dep.kod, kapanan);
         await loadMaterials(false, true);
         hideProgress();
         const atlanan = Number(sonuc?.atlanan) || 0;
-        showToast(`${dep.ad}: ${sonuc.guncellenen} güncellendi, ${sonuc.eklenen} eklendi.${atlanan ? ` ${atlanan} kayıt bulunamadı.` : ""}${sonuc.id ? " Yanlışsa Ayarlar'dan geri alabilirsiniz." : ""}`, atlanan > 0);
+        showToast(`${dep.ad}: ${sonuc.guncellenen} güncellendi, ${sonuc.eklenen} eklendi.${atlanan ? ` ${atlanan} kayıt bulunamadı.` : ""}${defterKapanan > 0 ? ` Defterde ${defterKapanan} satır “Düşüldü” oldu.` : ""}${defterKapanan < 0 ? " Defter satırları işaretlenemedi; Çıkış Defteri'nden “Düşüldü” yapın." : ""}${sonuc.id ? " Yanlışsa Ayarlar'dan geri alabilirsiniz." : ""}`, atlanan > 0 || defterKapanan < 0);
       } catch (err) {
         hideProgress();
         showToast(err.message || "Excel okunamadı.", true);
@@ -10891,7 +10956,7 @@ function turAdimlari(bolum) {
       { ayarda: true, hedef: "#btnTheme", sart: true, baslik: "Tema", metin: "Açık ya da koyu görünümü buradan seçin." },
       { ayarda: true, hedef: "#offlineCacheStatusBox", sart: true, baslik: "İnternetsiz kullanım", metin: "“3 Depoyu Cihaza İndir” ile internet yokken de listeyi görürsünüz. − / + işlemleri telefonda bekler; internet gelince uygulama açıkken kendiliğinden gönderilir (kapalıysa açtığınız anda). Bildirimler açıksa beklerken hatırlatma, gönderilince haber gelir." },
       { ayarda: true, hedef: "#offlineCacheStatusBox .gonderim-gunlugu", sart: true, baslik: "Gönderim günlüğü", metin: "Yapılan işlemleri saat, kullanıcı ve cihazla yazar. İnternetsiz yapılan işlemin ne zaman gittiği de burada görünür. " + (adminDepots.length ? "Yöneticiler herkesinkini görür." : "Siz kendi kayıtlarınızı görürsünüz.") },
-      { ayarda: true, hedef: "#adminToolsBox > div", sart: true, baslik: "Excel yükleme", metin: "Sistemden inen Excel'i bu depoya yükler. “Depoyu Temizle” bütün depoyu siler ve şifre ister." },
+      { ayarda: true, hedef: "#adminToolsBox > div", sart: true, baslik: "Excel yükleme", metin: activeDepotCode === "vagon" ? "Sistemden indirdiğiniz listeyi olduğu gibi yükleyin; fiziki sayı listeye eşitlenir (yeşil). Verilip listede henüz düşmemiş olanlar kırmızı kalır; listede düşünce yeşile döner, defterde de “Düşüldü” olur. Önce depoyu temizlemeyin: “Depoyu Temizle” bütün depoyu siler." : "Sistemden inen Excel'i bu depoya yükler. “Depoyu Temizle” bütün depoyu siler ve şifre ister." },
       { ayarda: true, hedef: "#btnExcelGeri", sart: true, baslik: "Yüklemeyi geri alma", metin: "Yanlış Excel yüklediyseniz buradan geri alırsınız. Sonradan elle değiştirdiklerinize dokunulmaz." },
       { ayarda: true, hedef: "#btnDownloadXlsxBackup", sonu: "#btnDownloadJsonBackup", sart: true, baslik: "Tam yedek", metin: "Üç deponun yedeği. Excel okumak için, .json sistemi geri kurmak içindir. İstediğiniz an alabilirsiniz." },
       { ayarda: true, hedef: "#haftalikYedekBolum", sart: true, baslik: "Haftalık yedek", metin: "Her Pazar 23:59'da yedek kendiliğinden alınır. Klasörü açın, tarihe göre Excel ya da .json indirin." },
