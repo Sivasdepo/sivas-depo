@@ -5159,6 +5159,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
     let scanMode = "open"; // "label": okunan tasnif baskı listesine eklenir
     const SCAN_HINT = "Etiketin üstteki barkodunu yeşil çerçeveye tutun.";
     let scanLog = []; // etiket listesi için bu açılışta okutulanlar (yeni üstte)
+    let scanNeedName = ""; // adı hiçbir depoda bulunamayan son etiket
 
     // Etiket listesi için okutmada kamera açık kalır; okunanlar alt alta görünür
     function renderScanLog() {
@@ -5188,6 +5189,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       scanSkip = "";
       scanAsk = null;
       scanLog = [];
+      scanNeedName = "";
       renderScanAsk();
       els.scanVideo.srcObject = null;
       els.scanModal.classList.add("hidden");
@@ -5306,6 +5308,15 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
             const code = await scanFrame(detector);
             if (session !== scanSession) return;
             if (code) handleScanned(code);
+            if (scanNeedName) {
+              const aranan = scanNeedName;
+              const ad = scanNames.get(aranan) || await readNameFromFrame(detector, aranan);
+              if (session === scanSession && scanNeedName === aranan && ad) {
+                scanNeedName = "";
+                setLabelName(aranan, ad);
+                setScanStatus("Ad okundu. Sıradaki etiketi gösterin.");
+              }
+            }
           } else if (!scanAsk.name) {
             const asked = scanAsk;
             const name = await readNameFromFrame(detector, asked.code);
@@ -5358,6 +5369,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
         if (!vardi) addLabel(code, name);
         if (!labelQueue.some((x) => x.tasnif === code)) return; // biçime uymayan numara
         if (navigator.vibrate) navigator.vibrate(80);
+        scanNeedName = "";
         scanLog.unshift({ code, name });
         renderScanLog();
         setScanStatus(vardi ? `${code} zaten listede. Sıradaki etiketi gösterin.` : `Eklendi. Sıradaki etiketi gösterin.`);
@@ -7897,6 +7909,41 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       renderLabelSummary();
     }
 
+    // Ad boş olan etikete sonradan ad yazar; elle yazılmış adın üstüne yazmaz
+    function setLabelName(code, name) {
+      const i = labelQueue.findIndex((x) => x.tasnif === code);
+      const ad = labelText(name);
+      if (i < 0 || !ad || labelQueue[i].name) return false;
+      labelQueue[i].name = ad;
+      const kutu = els.labelList.querySelector(`[data-label-name="${i}"]`);
+      if (kutu) { kutu.value = ad; kutu.classList.remove("border-amber-500"); kutu.classList.add("border-slate-300", "dark:border-slate-700"); }
+      const satir = scanLog.find((x) => x.code === code);
+      if (satir) { satir.name = ad; renderScanLog(); }
+      renderLabelSummary();
+      saveLabels();
+      return true;
+    }
+
+    // Açık depoda olmayan tasnifin adı diğer depoların listesinden alınır (yalnız okuma)
+    async function digerDepodanAd(code) {
+      try {
+        const resp = await fetch(`${supabaseUrl}/rest/v1/malzemeler?select=sistem_adi&tasnif_no=eq.${encodeURIComponent(code)}&depo_kodu=neq.${encodeURIComponent(activeDepotCode)}&limit=1`, { headers: buildHeaders() });
+        if (!resp.ok) return "";
+        return String((await resp.json())[0]?.sistem_adi || "");
+      } catch { return ""; }
+    }
+
+    async function adiTamamla(code) {
+      const ad = await digerDepodanAd(code);
+      if (ad) { setLabelName(code, ad); return; }
+      // hiçbir depoda yoksa: kamera açıksa etiketin kare kodundan okunur
+      const bekliyor = !els.scanModal.classList.contains("hidden") && scanMode === "label" && scanLog[0]?.code === code && labelQueue.some((x) => x.tasnif === code && !x.name);
+      if (bekliyor) {
+        scanNeedName = code;
+        setScanStatus("Eklendi. Adı için etiketin sol alttaki kare kodunu gösterin ya da sıradakine geçin.");
+      }
+    }
+
     function addLabel(tasnif, name) {
       const code = String(tasnif || "").trim();
       if (!TASNIF_RE.test(code)) { showToast("Bu tasnif numarası etiket biçimine uymuyor.", true); return; }
@@ -7906,6 +7953,7 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       labelFocus = i;
       renderLabels();
       saveLabels();
+      if (!labelQueue[i].name) adiTamamla(code);
     }
 
     function renderLabelSuggest() {
@@ -7988,7 +8036,7 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
           if (!kalan) { setSatoStatus(`Sırada etiket kalmadı ✓${uyari}`, hata ? "bad" : "ok"); return; }
           ayni = kalan === onceki ? ayni + 1 : 0;
           onceki = kalan;
-          setSatoStatus(ayni >= 6 ? `Sırada ${kalan} etiket bekliyor. Yazıcının bilgisayarı kapalı veya uykuda olabilir; açılınca basılır. Tekrar göndermeyin.${uyari}` : `Basılıyor… sırada ${kalan} etiket kaldı.${uyari}`, ayni >= 6 || hata ? "bad" : "");
+          setSatoStatus(ayni >= 10 ? `Sırada ${kalan} etiket bekliyor. Yazıcının bilgisayarı kapalı veya uykuda olabilir; açılınca basılır. Tekrar göndermeyin.${uyari}` : `Basılıyor… sırada ${kalan} etiket kaldı.${uyari}`, ayni >= 10 || hata ? "bad" : "");
         }
         await new Promise((done) => setTimeout(done, 4000));
       }
@@ -8035,6 +8083,7 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       els.btnSatoCancel.classList.add("hidden");
       renderLabelBulk();
       renderLabels();
+      labelQueue.filter((x) => !x.name).slice(0, 20).forEach((x) => adiTamamla(x.tasnif));
       checkSatoQueue();
     }
 
@@ -8108,7 +8157,7 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
         const ids = await postSatoJobs(rows);
         satoLast = signature;
         setSatoStatus(`Gönderildi. ${getActiveDepot().ad} yazıcısından çıkması bekleniyor…`);
-        if (rows.length > 10) satoTopluIzle(ids[0]);
+        if (rows.length > 1) satoTopluIzle(ids[0]);
         else watchSatoJobs(ids, () => run !== satoWatch, setSatoStatus);
       } catch (err) {
         setSatoStatus(`Yazıcıya gönderilemedi: ${err.message}`, "bad");
@@ -8120,7 +8169,7 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
 
     // Sonuç: "basildi", "hata" ya da "bekliyor"
     async function watchSatoJobs(ids, stale, show) {
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < 20; i++) {
         await new Promise((done) => setTimeout(done, 2000));
         if (stale()) return "bekliyor";
         let jobs = [];
@@ -10675,7 +10724,7 @@ function turAdimlari(bolum) {
         { defterde: true, hedef: "#btnDefterPaylas", baslik: "Birime gönderin", metin: "“Resim paylaş”, düşülmemiş satırları defter sayfası gibi resim yapar; WhatsApp'tan gönderebilirsiniz." },
     ]),
     ...bolumle("Etiket Baskısı", !turBul("#btnOpenLabels") ? [] : [
-        { etikette: true, hedef: "#btnLabelScan", sonu: "#labelSearch", baslik: "Tek tek ekleyin", metin: "Tasnif no ya da ad yazıp seçin; “📷 Okut” ile raftaki etiketleri art arda okutarak da eklersiniz: kamera açık kalır, bitince “Bitti”ye basın." },
+        { etikette: true, hedef: "#btnLabelScan", sonu: "#labelSearch", baslik: "Tek tek ekleyin", metin: "Tasnif no ya da ad yazıp seçin; “📷 Okut” ile raftaki etiketleri art arda okutarak da eklersiniz: kamera açık kalır, bitince “Bitti”ye basın. Ad bu depoda yoksa diğer depoların listesinden, hiçbirinde yoksa etiketin kare kodundan alınır." },
         { etikette: true, hedef: "#labelBulk", baslik: "Toplu ekle", metin: "Tüm depoyu, bir tasnif grubunu ya da ekrandaki süzgeç sonucunu tek seferde ekler; her birinden 1 adet. Biten (0/0) malzemeler gelmez." },
         { etikette: true, hedef: "#btnLabelSato", baslik: "SATO'dan Bas", metin: "Etiketler bu deponun SATO yazıcısından çıkar; yazıcının bağlı olduğu bilgisayar açık olmalı. 20'den çoksa önce sorar; baskı sürerken kalan sayıyı gösterir, bekleyenleri iptal edebilirsiniz. “Yazıcıya gönderildi” yazıp etiket çıkmazsa yazıcının ekranına bakın; “Çevrimdışı” yazıyorsa ▶II tuşuna basın." },
         { etikette: true, hedef: "#btnLabelPrint", baslik: "Yazdır ya da boşalt", metin: "“Yazdır” bu cihazın yazıcısını kullanır (A4 kâğıda da dizer). Listede etiket varken yanında “Listeyi boşalt” çıkar; yeni bir baskıdan önce ona basın." },
