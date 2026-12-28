@@ -1218,6 +1218,8 @@
             <button id="btnScanAddYes" type="button" class="flex-1 h-12 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold">Evet, ekle</button>
           </div>
         </div>
+        <ul id="scanAdded" class="hidden max-h-[18vh] overflow-y-auto text-left text-xs rounded-xl border border-slate-800 divide-y divide-slate-800"></ul>
+        <button id="btnScanDone" type="button" class="hidden w-full h-12 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold">Bitti</button>
         <button id="btnScanTorch" type="button" class="hidden h-11 px-6 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold">Işığı Aç</button>
       </div>
     </div>
@@ -1920,7 +1922,7 @@ let zoomIndex = 0;
         "sqlSetupDetails", "sqlSetupCode", "btnCopySql", "adminToolsBox", "adminToolsDepotName",
         "excelFileInput", "btnClearAllTrigger", "btnDownloadJsonBackup", "btnDownloadXlsxBackup", "notifyStatus", "btnNotifyOn", "btnNotifyTest", "btnNotifyOff", "chkBackupIncludePhotos",
         "btnShowTrash", "btnRestoreAllTrash", "trashList",
-        "btnScan", "scanModal", "btnCloseScan", "scanVideo", "scanStatus", "btnScanTorch",
+        "btnScan", "scanModal", "btnCloseScan", "scanVideo", "scanStatus", "btnScanTorch", "scanAdded", "btnScanDone",
         "scanAsk", "scanAskCode", "scanAskName", "btnScanAddNo", "btnScanAddYes",
         "barcodeModal", "barcodePos", "btnCloseBarcode", "barcodeTasnif", "barcodeBox", "barcodeName", "barcodeLoc", "btnBarcodePrev", "btnBarcodeNext", "barcodePrintBox", "btnBarcodeLabel", "barcodePrintStatus",
         "btnBulkMin", "bulkMinModal", "btnCloseBulkMin", "bulkMinScope", "bulkMinValue", "bulkMinOnlyEmpty", "bulkMinPreview", "btnBulkMinUndo", "btnBulkMinCancel", "btnBulkMinApply",
@@ -5156,6 +5158,18 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
     let scanSkip = ""; // "Hayır" denen tasnif için tekrar sorulmaz
     let scanMode = "open"; // "label": okunan tasnif baskı listesine eklenir
     const SCAN_HINT = "Etiketin üstteki barkodunu yeşil çerçeveye tutun.";
+    let scanLog = []; // etiket listesi için bu açılışta okutulanlar (yeni üstte)
+
+    // Etiket listesi için okutmada kamera açık kalır; okunanlar alt alta görünür
+    function renderScanLog() {
+      const etiket = scanMode === "label";
+      els.btnScanDone.classList.toggle("hidden", !etiket);
+      els.btnScanDone.textContent = labelQueue.length ? `Bitti (listede ${labelQueue.length} etiket)` : "Bitti";
+      els.scanAdded.classList.toggle("hidden", !etiket || !scanLog.length);
+      els.scanAdded.innerHTML = scanLog.map((x) => `<li class="px-3 py-1.5"><span class="font-mono font-bold text-emerald-300">✓ ${escapeHtml(x.code)}</span> <span class="text-slate-300">${escapeHtml(x.name)}</span></li>`).join("");
+      els.scanVideo.classList.toggle("max-h-[62vh]", !etiket);
+      els.scanVideo.classList.toggle("max-h-[45vh]", etiket);
+    }
 
     function setScanStatus(text, isError = false) {
       els.scanStatus.textContent = text;
@@ -5173,6 +5187,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       scanNames.clear();
       scanSkip = "";
       scanAsk = null;
+      scanLog = [];
       renderScanAsk();
       els.scanVideo.srcObject = null;
       els.scanModal.classList.add("hidden");
@@ -5182,6 +5197,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
       closeScanner();
       scanMode = mode === "label" ? "label" : "open";
       const session = scanSession;
+      renderScanLog();
       els.scanModal.classList.remove("hidden");
       els.btnScanTorch.classList.add("hidden");
       els.btnScanTorch.textContent = "Işığı Aç";
@@ -5335,10 +5351,16 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
     function handleScanned(code) {
       const matches = allItems.filter((x) => String(x.tasnif_no || "").trim() === code);
       if (scanMode === "label") {
+        // aynı etiket kameranın önünde durdukça tekrar işlenmez
+        if (scanLog.some((x) => x.code === code)) return;
+        const vardi = labelQueue.some((x) => x.tasnif === code);
         const name = matches[0]?.sistem_adi || scanNames.get(code) || "";
-        closeScanner();
+        if (!vardi) addLabel(code, name);
+        if (!labelQueue.some((x) => x.tasnif === code)) return; // biçime uymayan numara
         if (navigator.vibrate) navigator.vibrate(80);
-        addLabel(code, name);
+        scanLog.unshift({ code, name });
+        renderScanLog();
+        setScanStatus(vardi ? `${code} zaten listede. Sıradaki etiketi gösterin.` : `Eklendi. Sıradaki etiketi gösterin.`);
         return;
       }
       if (!matches.length) {
@@ -8109,7 +8131,7 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
         if (stale()) return "bekliyor";
         const failed = jobs.find((j) => j.durum === "hata");
         if (failed) { show(`Basılamadı: ${failed.hata || "yazıcı hatası"}`, "bad"); return "hata"; }
-        if (jobs.length && jobs.every((j) => j.durum === "basildi")) { show("Basıldı ✓", "ok"); return "basildi"; }
+        if (jobs.length && jobs.every((j) => j.durum === "basildi")) { show("Yazıcıya gönderildi ✓", "ok"); return "basildi"; }
       }
       show(`Henüz basılmadı. ${getActiveDepot().ad} yazıcısının bilgisayarı kapalı veya uykuda olabilir; uyanınca basılır. Tekrar göndermeyin.`, "bad");
       return "bekliyor";
@@ -10192,6 +10214,7 @@ updateOfflineCacheStatusUI();
       els.btnCloseBulkMin.addEventListener("click", closeBulkMin);
       els.btnScan.addEventListener("click", () => openScanner());
       els.btnCloseScan.addEventListener("click", closeScanner);
+      els.btnScanDone.addEventListener("click", closeScanner);
       els.btnScanAddNo.addEventListener("click", () => answerScanAsk(false));
       els.btnScanAddYes.addEventListener("click", () => answerScanAsk(true));
       els.scanModal.addEventListener("click", (e) => { if (e.target === els.scanModal) closeScanner(); });
@@ -10635,7 +10658,7 @@ function turAdimlari(bolum) {
     ]),
     ...bolumle("Malzeme kartı", [
       { hedef: "#cardsGrid article", sart: true, baslik: "Renkler", metin: `Yeşil: sayı tutuyor. Sarı: fazla. Kırmızı: eksik. “Tahditsiz” sistemdeki sayı, kutudaki raftaki sayıdır. Kartta “${notOrnek}” gibi bir yazı varsa o malzemeden ${kime} kaç verildiğini gösterir.` },
-      { hedef: "#cardsGrid [data-barcode], #tableBody [data-barcode]", sart: true, baslik: "Barkod ve etiket", metin: "Tasnif numarasına dokununca barkod açılır. “Etiket Bas” ile yazıcıdan etiket çıkar." },
+      { hedef: "#cardsGrid [data-barcode], #tableBody [data-barcode]", sart: true, baslik: "Barkod ve etiket", metin: "Tasnif numarasına dokununca barkod açılır. “Etiket Bas” ile yazıcıdan etiket çıkar. “Yazıcıya gönderildi” yazıp etiket çıkmazsa yazıcının ekranına bakın; “Çevrimdışı” yazıyorsa ▶II tuşuna basın." },
       { hedef: "#cardsGrid [data-inline-step='-1'], #tableBody [data-inline-step='-1']", sonu: "[data-inline-step='1']", sart: true, baslik: "Giriş ve çıkış", metin: yazabilir
         ? `Gelince +, verirken − basın (kutuya sayı da yazabilirsiniz). − basınca adedi seçin (5+ ile elle yazılır)${nereyeZorunlu() ? ` ve ${defterVar() ? "nereye verdiğinizi" : "vagon numarasını ya da birimi"} yazın; bu zorunlu.` : "; isterseniz bölümü de yazın."} Birden çok yere verdiyseniz “+ Başka ${activeDepotCode === "vagon" ? "vagona" : activeDepotCode === "sat4" ? "bölüme" : "makineye"} de ver” deyin.${nereyeZorunlu() ? ` Yalnız sayım yanlışını düzeltiyorsanız “Sayım düzeltmesi”ni işaretleyin${defterVar() ? "; o, deftere yazılmaz" : ""}.` : ""} Düzenle içindeki “Çıkış yap” düğmesi de aynısını yapar.`
         : "Bu depoda yalnız bakabilirsiniz; bu düğmeler “Yetkiniz yok” uyarısı verir." },
@@ -10652,9 +10675,9 @@ function turAdimlari(bolum) {
         { defterde: true, hedef: "#btnDefterPaylas", baslik: "Birime gönderin", metin: "“Resim paylaş”, düşülmemiş satırları defter sayfası gibi resim yapar; WhatsApp'tan gönderebilirsiniz." },
     ]),
     ...bolumle("Etiket Baskısı", !turBul("#btnOpenLabels") ? [] : [
-        { etikette: true, hedef: "#btnLabelScan", sonu: "#labelSearch", baslik: "Tek tek ekleyin", metin: "Tasnif no ya da ad yazıp seçin; “📷 Okut” ile raftaki etiketi okutarak da eklersiniz." },
+        { etikette: true, hedef: "#btnLabelScan", sonu: "#labelSearch", baslik: "Tek tek ekleyin", metin: "Tasnif no ya da ad yazıp seçin; “📷 Okut” ile raftaki etiketleri art arda okutarak da eklersiniz: kamera açık kalır, bitince “Bitti”ye basın." },
         { etikette: true, hedef: "#labelBulk", baslik: "Toplu ekle", metin: "Tüm depoyu, bir tasnif grubunu ya da ekrandaki süzgeç sonucunu tek seferde ekler; her birinden 1 adet. Biten (0/0) malzemeler gelmez." },
-        { etikette: true, hedef: "#btnLabelSato", baslik: "SATO'dan Bas", metin: "Etiketler bu deponun SATO yazıcısından çıkar; yazıcının bağlı olduğu bilgisayar açık olmalı. 20'den çoksa önce sorar; baskı sürerken kalan sayıyı gösterir, bekleyenleri iptal edebilirsiniz." },
+        { etikette: true, hedef: "#btnLabelSato", baslik: "SATO'dan Bas", metin: "Etiketler bu deponun SATO yazıcısından çıkar; yazıcının bağlı olduğu bilgisayar açık olmalı. 20'den çoksa önce sorar; baskı sürerken kalan sayıyı gösterir, bekleyenleri iptal edebilirsiniz. “Yazıcıya gönderildi” yazıp etiket çıkmazsa yazıcının ekranına bakın; “Çevrimdışı” yazıyorsa ▶II tuşuna basın." },
         { etikette: true, hedef: "#btnLabelPrint", baslik: "Yazdır ya da boşalt", metin: "“Yazdır” bu cihazın yazıcısını kullanır (A4 kâğıda da dizer). Listede etiket varken yanında “Listeyi boşalt” çıkar; yeni bir baskıdan önce ona basın." },
     ]),
     ...bolumle("Tüketim Raporu", !turBul("#btnOpenTuketim") ? [] : [
