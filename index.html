@@ -6207,6 +6207,7 @@ if (toNum(newVal) < 0) showToast("Fiziki sayı 0'ın altına düşemez.");
     async function openItemModal(item = null) {
       if (!item && !canWrite()) { warnNoWrite(); return; }
       const dep = getActiveDepot();
+      paylasKayit = null; // önceki malzemenin resmi boşuna yeniden çizilmesin
       modalPhotos = [];
   modalOriginalPhotoUrls = [];
   modalPhotosDirty = false;
@@ -6315,6 +6316,7 @@ renderModalPhotoPreviews();
       els.itemModal.classList.add("hidden");
     }
 function renderModalPhotoPreviews() {
+  if (paylasKayit) paylasHazirla(paylasKayit); // fotoğraf değişti: paylaşılacak resim yenilenir
   if (els.fPhotoCountLabel) els.fPhotoCountLabel.textContent = `${modalPhotos.length} / ${MAX_PHOTOS}`;
   const full = photosLocked || modalPhotos.length >= MAX_PHOTOS;
   if (els.fPhotoInput) els.fPhotoInput.disabled = full;
@@ -7188,7 +7190,8 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
     function paylasHazirla(it) {
       const no = ++paylasNo;
       paylasDosya = null;
-      paylasSoz = it ? malzemeResmi(it).then((f) => { if (no === paylasNo) paylasDosya = f; return f; }).catch(() => null) : null;
+      const liste = modalPhotos.length || modalPhotosDirty ? [...modalPhotos] : null;
+      paylasSoz = it ? malzemeResmi(it, liste).then((f) => { if (no === paylasNo) paylasDosya = f; return f; }).catch(() => null) : null;
     }
 
     async function resimAc(adres) {
@@ -7198,16 +7201,23 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       } catch { return null; }
     }
 
-    // ad, tasnif, adet, raf ve fotoğraf tek resimde
-    async function malzemeResmi(it) {
-      const depoAdi = getActiveDepot().ad;
-      let ham = it.foto_data || "";
-      if (!ham && it.foto_var !== false) ham = await fetchSinglePhoto(String(it.id));
-      const fotolar = (await Promise.all(parsePhotoList(ham).map(resimAc))).filter(Boolean);
-      const W = 1080, B = 48, EN = W - 2 * B;
+    // ad, tasnif, adet, raf ve fotoğraf tek kartta (dikey: telefonda tam görünür)
+    async function malzemeResmi(it, liste = null) {
+      const dep = getActiveDepot();
+      const [renk, acik, zemin] = { sky: ["#0369a1", "#7dd3fc", "#eff8ff"], amber: ["#b45309", "#fcd34d", "#fffaeb"], emerald: ["#047857", "#6ee7b7", "#ecfdf5"] }[dep.accent] || ["#0369a1", "#7dd3fc", "#eff8ff"];
+      let kaynaklar = liste;
+      if (!kaynaklar) {
+        let ham = it.foto_data || "";
+        if (!ham && it.foto_var !== false) ham = await fetchSinglePhoto(String(it.id));
+        kaynaklar = parsePhotoList(ham);
+      }
+      const fotolar = (await Promise.all(kaynaklar.slice(0, 3).map(resimAc))).filter(Boolean);
+      try { await Promise.race([Promise.all([400, 600, 800].map((k) => document.fonts.load(`${k} 40px Inter`))), new Promise((ok) => setTimeout(ok, 1200))]); } catch {}
+
+      const W = 1080, B = 48, EN = W - 2 * B, UST = 190;
       const c = document.createElement("canvas");
       const g = c.getContext("2d");
-      const yazi = (boy, kalin) => `${kalin ? "bold " : ""}${boy}px Arial, sans-serif`;
+      const yazi = (boy, kalin = 400) => `${kalin} ${boy}px Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif`;
       const satirlara = (metin, en, font) => {
         g.font = font;
         const out = [];
@@ -7226,43 +7236,132 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         if (satir) out.push(satir);
         return out.length ? out : ["—"];
       };
-      const ad = satirlara(it.sistem_adi || "", EN, yazi(58, true));
-      const raf = [it.depo_bolgesi, it.raf_adresi].map((x) => String(x || "").trim()).filter(Boolean).join(" / ") || "—";
-      const rafSatir = satirlara(raf, EN / 2 - 60, yazi(52, true));
-      const kutuY = Math.max(150, 88 + rafSatir.length * 62);
-      const olculer = fotolar.map((f) => { const k = Math.min(EN / f.width, 1100 / f.height); return [Math.round(f.width * k), Math.round(f.height * k)]; });
+
+      // fotoğraf yerleşimi: [fotoğraf, x, y, en, boy]; kutular fotoğrafın biçimine göre, boş kenar kalmasın
+      const yerler = [];
+      let fotoBoy = 0;
+      const ARA = 8;
+      const [a, b, d] = fotolar.map((f) => Math.min(1.8, Math.max(0.6, f.width / f.height))); // en / boy
+      if (fotolar.length === 1) {
+        fotoBoy = Math.round(Math.min(1200, Math.max(560, W * fotolar[0].height / fotolar[0].width)));
+        yerler.push([fotolar[0], 0, 0, W, fotoBoy]);
+      } else if (fotolar.length === 2) {
+        if (a > 1.1 && b > 1.1) { // ikisi de yatay: alt alta
+          const h1 = Math.round(Math.min(640, W / a)), h2 = Math.round(Math.min(640, W / b));
+          fotoBoy = h1 + ARA + h2;
+          yerler.push([fotolar[0], 0, 0, W, h1], [fotolar[1], 0, h1 + ARA, W, h2]);
+        } else { // yan yana, aynı yükseklikte
+          fotoBoy = Math.round((W - ARA) / (a + b));
+          const w1 = Math.round(a * fotoBoy);
+          yerler.push([fotolar[0], 0, 0, w1, fotoBoy], [fotolar[1], w1 + ARA, 0, W - w1 - ARA, fotoBoy]);
+        }
+      } else if (fotolar.length === 3) {
+        if (a < 1.05) { // ilki dikey: solda büyük, sağda iki küçük
+          const sag = Math.round((W - ARA - a * ARA) / (1 + a * (1 / b + 1 / d)));
+          const h1 = Math.round(sag / b), h2 = Math.round(sag / d), sol = W - ARA - sag;
+          fotoBoy = h1 + ARA + h2;
+          yerler.push([fotolar[0], 0, 0, sol, fotoBoy], [fotolar[1], sol + ARA, 0, sag, h1], [fotolar[2], sol + ARA, h1 + ARA, sag, h2]);
+        } else { // ilki yatay: üstte büyük, altta iki küçük
+          const ust = Math.round(W / a), alt = Math.round((W - ARA) / (b + d)), w1 = Math.round(b * alt);
+          fotoBoy = ust + ARA + alt;
+          yerler.push([fotolar[0], 0, 0, W, ust], [fotolar[1], 0, ust + ARA, w1, alt], [fotolar[2], w1 + ARA, ust + ARA, W - w1 - ARA, alt]);
+        }
+      } else fotoBoy = 190;
+
+      const ad = satirlara(it.sistem_adi || "", EN, yazi(62, 800)).slice(0, 4);
+      const raf = [it.depo_bolgesi, it.raf_adresi].map((x) => String(x || "").trim()).filter(Boolean).join(" / ");
+      const YARIM = raf ? (EN - 24) / 2 : EN; // raf yoksa adet kutusu boydan boya, raf hiç yazılmaz
+      const rafSatir = raf ? satirlara(raf, YARIM - 64, yazi(54, 800)).slice(0, 4) : [];
+      const kutuBoy = Math.max(210, 112 + rafSatir.length * 64);
       c.width = W;
-      c.height = B + 46 + ad.length * 70 + 24 + 130 + 24 + kutuY + olculer.reduce((t, [, h]) => t + h + 24, 0) + B;
-      g.fillStyle = "#ffffff"; g.fillRect(0, 0, c.width, c.height);
-      g.textBaseline = "top";
-      let y = B;
-      g.fillStyle = "#475569"; g.font = yazi(32); g.fillText(depoAdi, B, y); y += 46;
-      g.fillStyle = "#0f172a"; g.font = yazi(58, true);
-      for (const satir of ad) { g.fillText(satir, B, y); y += 70; }
-      y += 24;
-      const kutu = (x, ust, en, boy, baslik) => {
-        g.fillStyle = "#f1f5f9"; g.fillRect(x, ust, en, boy);
-        g.fillStyle = "#475569"; g.font = yazi(30); g.fillText(baslik, x + 28, ust + 20);
-        g.fillStyle = "#0f172a";
+      c.height = UST + fotoBoy + 44 + ad.length * 76 + 28 + 164 + 24 + kutuBoy + 44 + 92;
+
+      const yuvarlak = (x, y, en, boy, r) => {
+        g.beginPath();
+        g.moveTo(x + r, y); g.arcTo(x + en, y, x + en, y + boy, r); g.arcTo(x + en, y + boy, x, y + boy, r);
+        g.arcTo(x, y + boy, x, y, r); g.arcTo(x, y, x + en, y, r); g.closePath();
       };
-      kutu(B, y, EN, 130, "Tasnif No");
-      g.font = "bold 56px Consolas, 'Courier New', monospace"; g.fillText(String(it.tasnif_no || "—"), B + 28, y + 62);
-      y += 154;
-      kutu(B, y, EN / 2 - 12, kutuY, "Adet");
-      g.font = yazi(64, true); g.fillText(`${formatNum(it.fiziki_sayisi)} ${formatUnitWord(it.birim)}`, B + 28, y + 62, EN / 2 - 68);
-      kutu(B + EN / 2 + 12, y, EN / 2 - 12, kutuY, "Raf");
-      g.font = yazi(52, true);
-      rafSatir.forEach((satir, i) => g.fillText(satir, B + EN / 2 + 40, y + 66 + i * 62));
-      y += kutuY;
-      fotolar.forEach((f, i) => {
-        const [w, h] = olculer[i];
-        y += 24;
-        g.drawImage(f, B + Math.round((EN - w) / 2), y, w, h);
-        y += h;
-      });
-      const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.9));
+      const kutu = (x, y, en, boy, dolgu, cizgi) => {
+        yuvarlak(x, y, en, boy, 28);
+        g.fillStyle = dolgu; g.fill();
+        g.strokeStyle = cizgi; g.lineWidth = 3; g.stroke();
+      };
+      const etiket = (metin, x, y, boya = "#64748b") => { g.fillStyle = boya; g.font = yazi(28, 600); g.fillText(metin, x, y); };
+
+      g.fillStyle = "#ffffff"; g.fillRect(0, 0, W, c.height);
+      g.textBaseline = "alphabetic";
+      // üst şerit
+      const gecis = g.createLinearGradient(0, 0, W, UST);
+      gecis.addColorStop(0, "#0b1426"); gecis.addColorStop(1, "#16294a");
+      g.fillStyle = gecis; g.fillRect(0, 0, W, UST);
+      g.fillStyle = acik; g.fillRect(0, UST - 8, W, 8);
+      g.font = yazi(30, 600); g.fillText("SİVAS DEPO", B, 72);
+      g.fillStyle = "#ffffff"; g.font = yazi(52, 800); g.fillText(dep.ad, B, 138, EN);
+
+      // fotoğraflar (kırpılmadan)
+      let y = UST;
+      if (yerler.length) {
+        g.fillStyle = "#ffffff"; g.fillRect(0, y, W, fotoBoy);
+        for (const [f, x, fy, en, boy] of yerler) {
+          g.fillStyle = "#eef2f7"; g.fillRect(x, y + fy, en, boy);
+          const k = Math.min(en / f.width, boy / f.height), dolu = Math.max(en / f.width, boy / f.height);
+          if (dolu / k < 1.02) { // biçim neredeyse aynı: ince boşluk kalmasın
+            const sw = en / dolu, sh = boy / dolu;
+            g.drawImage(f, (f.width - sw) / 2, (f.height - sh) / 2, sw, sh, x, y + fy, en, boy);
+          } else {
+            const w = f.width * k, h = f.height * k;
+            g.drawImage(f, x + (en - w) / 2, y + fy + (boy - h) / 2, w, h);
+          }
+        }
+      } else {
+        kutu(B, y + 36, EN, fotoBoy - 36, "#f8fafc", "#e2e8f0");
+        g.fillStyle = "#94a3b8"; g.font = yazi(32, 600); g.textAlign = "center";
+        g.fillText("Bu malzemeye fotoğraf eklenmemiş", W / 2, y + 36 + (fotoBoy - 36) / 2 + 11);
+        g.textAlign = "left";
+      }
+      y += fotoBoy + 44;
+
+      g.fillStyle = "#0f172a"; g.font = yazi(62, 800);
+      for (const satir of ad) { g.fillText(satir, B, y + 58); y += 76; }
+      y += 28;
+
+      kutu(B, y, EN, 164, "#f8fafc", "#e2e8f0");
+      etiket("TASNİF NO", B + 32, y + 52);
+      g.fillStyle = "#0f172a"; g.font = "bold 68px ui-monospace, Menlo, Consolas, 'Courier New', monospace";
+      g.fillText(String(it.tasnif_no || "—"), B + 32, y + 126, EN - 64);
+      y += 164 + 24;
+
+      kutu(B, y, YARIM, kutuBoy, zemin, acik);
+      etiket("ADET", B + 32, y + 52, renk);
+      const sayi = formatNum(it.fiziki_sayisi), birim = formatUnitWord(it.birim);
+      g.font = yazi(40, 600);
+      const birimEn = g.measureText(birim).width;
+      let boy = 112;
+      do { g.font = yazi(boy, 800); boy -= 4; } while (boy > 40 && g.measureText(sayi).width + 16 + birimEn > YARIM - 64);
+      const sayiEn = g.measureText(sayi).width;
+      g.fillStyle = renk; g.fillText(sayi, B + 32, y + 166);
+      g.font = yazi(40, 600); g.fillText(birim, B + 32 + sayiEn + 16, y + 166);
+
+      if (raf) {
+        const rx = B + YARIM + 24;
+        kutu(rx, y, YARIM, kutuBoy, "#f8fafc", "#e2e8f0");
+        etiket("RAF", rx + 32, y + 52);
+        g.fillStyle = "#0f172a"; g.font = yazi(54, 800);
+        rafSatir.forEach((satir, i) => g.fillText(satir, rx + 32, y + 130 + i * 64));
+      }
+      y += kutuBoy + 44;
+
+      g.fillStyle = "#e2e8f0"; g.fillRect(B, y, EN, 3);
+      g.fillStyle = "#94a3b8"; g.font = yazi(28, 600);
+      g.fillText("Sivas Depo Mobil", B, y + 56);
+      g.textAlign = "right";
+      g.fillText(new Date().toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }), W - B, y + 56);
+      g.textAlign = "left";
+
+      const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.92));
       return new File([blob], `malzeme_${String(it.tasnif_no || it.id).replace(/[^0-9A-Za-z]+/g, "_")}.jpg`, { type: "image/jpeg" });
     }
+
     async function malzemePaylas() {
       if (!paylasKayit) return;
       let dosya = paylasDosya;
