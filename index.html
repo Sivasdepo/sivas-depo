@@ -58,6 +58,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" defer></script>
 
   <style>
+    /* tasnif numaraları: sitenin yazı tipi (sıfır düz), rakamlar eşit genişlikte */
+    html .font-mono:not(pre) { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; }
     /* yazma yetkisi olmayan depo: işlem düğmeleri soluk, dokununca "yetkiniz yok" uyarısı */
     body.salt-okuma [data-inline-step],
     body.salt-okuma [data-inline-fiziki],
@@ -755,7 +757,6 @@
           <h2 id="itemModalTitle" class="text-base font-extrabold text-slate-900 dark:text-white truncate">Malzeme Düzenle</h2>
           <p id="itemModalDepotBadge" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate"></p>
         </div>
-        <button id="btnItemPaylas" type="button" class="hidden ml-auto shrink-0 h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">📤 Paylaş</button>
         <button id="btnCloseItemModal" type="button" aria-label="Kapat"
           class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none flex items-center justify-center shrink-0">×</button>
       </div>
@@ -4582,15 +4583,17 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
                 <span class="font-extrabold text-sm tabular-nums text-slate-900 dark:text-white">${formatNum(sys)}${unit ? ` <span class="text-[10px] font-semibold text-slate-500">${escapeHtml(unit)}</span>` : ""}</span>
               </div>
 
-              <div class="flex items-center gap-1.5">
+              <div class="ml-auto flex items-center gap-1 sm:gap-1.5">
                 <button type="button" data-inline-step="-1" data-item-id="${idStr}" aria-label="Fiziki 1 azalt"
-                  class="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 text-base font-extrabold text-slate-800 dark:text-white flex items-center justify-center active:scale-95 transition">−</button>
+                  class="w-8 sm:w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 text-base font-extrabold text-slate-800 dark:text-white flex items-center justify-center active:scale-95 transition">−</button>
                 <input type="number" step="any" min="0" value="${fiz}" data-inline-fiziki="${idStr}" aria-label="Fiziki Sayım" ${writable ? "" : "readonly"}
-                  class="w-16 h-9 px-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-center text-sm font-extrabold tabular-nums text-slate-900 dark:text-white focus:ring-2 focus:ring-depot-600 focus:outline-none" />
+                  class="w-12 sm:w-16 h-9 px-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-center text-sm font-extrabold tabular-nums text-slate-900 dark:text-white focus:ring-2 focus:ring-depot-600 focus:outline-none" />
                 <button type="button" data-inline-step="1" data-item-id="${idStr}" aria-label="Fiziki 1 artır"
-                  class="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-base font-extrabold text-slate-800 dark:text-white flex items-center justify-center active:scale-95 transition">+</button>
+                  class="w-8 sm:w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-base font-extrabold text-slate-800 dark:text-white flex items-center justify-center active:scale-95 transition">+</button>
+                <button type="button" data-kart-paylas="${idStr}" aria-label="Paylaş" title="Paylaş"
+                  class="w-8 sm:w-9 h-9 shrink-0 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center active:scale-95 transition"><svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button>
                 <button type="button" data-edit-item="${idStr}"
-                  class="h-9 px-3 rounded-xl bg-depot-800 hover:bg-depot-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-bold transition">${writable ? "Düzenle" : "İncele"}</button>
+                  class="h-9 px-2 sm:px-3 rounded-xl bg-depot-800 hover:bg-depot-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-bold transition">${writable ? "Düzenle" : "İncele"}</button>
               </div>
             </div>
           </article>
@@ -5611,7 +5614,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
               ${makine ? `<span class="inline-block px-2 py-0.5 rounded-md bg-slate-900/90 text-amber-200 text-[10px] font-bold">${dep.takipIcon} ${escapeHtml(makine)}</span>` : `<span class="opacity-60">-</span>`}
             </td>
             <td class="px-2 py-1.5 text-center whitespace-nowrap">
-              ${kartDusVar(it) ? `<button type="button" data-kart-dus="${idStr}" title="Kurum sisteminden düşüldü" class="h-7 px-2 mr-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">✓ Düşüldü</button>` : ""}<button type="button" data-edit-item="${idStr}" class="h-7 px-2.5 rounded-lg bg-slate-900/90 hover:bg-slate-900 text-white text-[11px] font-bold">${canWrite() ? "Düzenle" : "İncele"}</button>
+              ${kartDusVar(it) ? `<button type="button" data-kart-dus="${idStr}" title="Kurum sisteminden düşüldü" class="h-7 px-2 mr-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">✓ Düşüldü</button>` : ""}<button type="button" data-kart-paylas="${idStr}" aria-label="Paylaş" title="Paylaş" class="h-7 w-7 mr-1 align-middle inline-flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button><button type="button" data-edit-item="${idStr}" class="h-7 px-2.5 rounded-lg bg-slate-900/90 hover:bg-slate-900 text-white text-[11px] font-bold">${canWrite() ? "Düzenle" : "İncele"}</button>
             </td>
           </tr>
         `;
@@ -5931,8 +5934,6 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
       if (!it) return;
       els.fPhysicalQty.value = cleanNum(it.fiziki_sayisi);
       els.fMakineNo.value = String(it.makine_no || "");
-      paylasKayit = it;
-      paylasHazirla(it);
       modalGuard = { fiziki_sayisi: it.fiziki_sayisi, sistem_sayisi: it.sistem_sayisi };
       updateModalDiffPreview();
     }
@@ -6207,7 +6208,6 @@ if (toNum(newVal) < 0) showToast("Fiziki sayı 0'ın altına düşemez.");
     async function openItemModal(item = null) {
       if (!item && !canWrite()) { warnNoWrite(); return; }
       const dep = getActiveDepot();
-      paylasKayit = null; // önceki malzemenin resmi boşuna yeniden çizilmesin
       modalPhotos = [];
   modalOriginalPhotoUrls = [];
   modalPhotosDirty = false;
@@ -6298,9 +6298,6 @@ renderModalPhotoPreviews();
       istisnaiModalKayit = item && writable && String(item.tasnif_no || "").trim()
         ? { depo_kodu: dep.kod, tasnif_no: String(item.tasnif_no).trim(), ad: String(item.sistem_adi || "") } : null;
       istisnaiDugmesi();
-      paylasKayit = item;
-      paylasHazirla(item);
-      document.getElementById("btnItemPaylas").classList.toggle("hidden", !item);
       updateModalDiffPreview();
       updateSchemaStatusUI();
       // yalnız burada kapatılan alanlar geri açılır (ör. fotoğraf sınırı dolu olan alan kapalı kalır)
@@ -6316,7 +6313,6 @@ renderModalPhotoPreviews();
       els.itemModal.classList.add("hidden");
     }
 function renderModalPhotoPreviews() {
-  if (paylasKayit) paylasHazirla(paylasKayit); // fotoğraf değişti: paylaşılacak resim yenilenir
   if (els.fPhotoCountLabel) els.fPhotoCountLabel.textContent = `${modalPhotos.length} / ${MAX_PHOTOS}`;
   const full = photosLocked || modalPhotos.length >= MAX_PHOTOS;
   if (els.fPhotoInput) els.fPhotoInput.disabled = full;
@@ -7184,16 +7180,6 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
     let istisnaiModalKayit = null; // Düzenle penceresinde açık olan malzeme
 
     // Düzenle / İncele penceresindeki “Paylaş”: kayıtlı bilgiler WhatsApp vb. ile gönderilir
-    let paylasKayit = null, paylasSoz = null, paylasDosya = null, paylasNo = 0;
-
-    // resim pencere açılırken hazırlanır: telefon paylaşımı dokunuştan hemen sonra ister
-    function paylasHazirla(it) {
-      const no = ++paylasNo;
-      paylasDosya = null;
-      const liste = modalPhotos.length || modalPhotosDirty ? [...modalPhotos] : null;
-      paylasSoz = it ? malzemeResmi(it, liste).then((f) => { if (no === paylasNo) paylasDosya = f; return f; }).catch(() => null) : null;
-    }
-
     async function resimAc(adres) {
       try {
         const resp = await fetchWithTimeout(adres, {}, 8000);
@@ -7202,15 +7188,12 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
     }
 
     // ad, tasnif, adet, raf ve fotoğraf tek kartta (dikey: telefonda tam görünür)
-    async function malzemeResmi(it, liste = null) {
+    async function malzemeResmi(it) {
       const dep = getActiveDepot();
       const [renk, acik, zemin] = { sky: ["#0369a1", "#7dd3fc", "#eff8ff"], amber: ["#b45309", "#fcd34d", "#fffaeb"], emerald: ["#047857", "#6ee7b7", "#ecfdf5"] }[dep.accent] || ["#0369a1", "#7dd3fc", "#eff8ff"];
-      let kaynaklar = liste;
-      if (!kaynaklar) {
-        let ham = it.foto_data || "";
-        if (!ham && it.foto_var !== false) ham = await fetchSinglePhoto(String(it.id));
-        kaynaklar = parsePhotoList(ham);
-      }
+      let ham = it.foto_data || "";
+      if (!ham && it.foto_var !== false) ham = await fetchSinglePhoto(String(it.id));
+      const kaynaklar = parsePhotoList(ham);
       const fotolar = (await Promise.all(kaynaklar.slice(0, 3).map(resimAc))).filter(Boolean);
       try { await Promise.race([Promise.all([400, 600, 800].map((k) => document.fonts.load(`${k} 40px Inter`))), new Promise((ok) => setTimeout(ok, 1200))]); } catch {}
 
@@ -7308,14 +7291,13 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         g.fillStyle = "#ffffff"; g.fillRect(0, y, W, fotoBoy);
         for (const [f, x, fy, en, boy] of yerler) {
           g.fillStyle = "#eef2f7"; g.fillRect(x, y + fy, en, boy);
-          const k = Math.min(en / f.width, boy / f.height), dolu = Math.max(en / f.width, boy / f.height);
-          if (dolu / k < 1.02) { // biçim neredeyse aynı: ince boşluk kalmasın
-            const sw = en / dolu, sh = boy / dolu;
-            g.drawImage(f, (f.width - sw) / 2, (f.height - sh) / 2, sw, sh, x, y + fy, en, boy);
-          } else {
-            const w = f.width * k, h = f.height * k;
-            g.drawImage(f, x + (en - w) / 2, y + fy + (boy - h) / 2, w, h);
-          }
+          const sigan = Math.min(en / f.width, boy / f.height), dolduran = Math.max(en / f.width, boy / f.height);
+          const k = dolduran / sigan < 1.02 ? dolduran : sigan; // biçim neredeyse aynıysa ince boşluk kalmasın
+          const w = f.width * k, h = f.height * k;
+          // taşan kısım kutuyla kesilir; drawImage'e kaynak kırpması verilmez (Safari küsuratlı taşmada hiç çizmiyor)
+          g.save(); g.beginPath(); g.rect(x, y + fy, en, boy); g.clip();
+          g.drawImage(f, x + (en - w) / 2, y + fy + (boy - h) / 2, w, h);
+          g.restore();
         }
       } else {
         kutu(B, y + 36, EN, fotoBoy - 36, "#f8fafc", "#e2e8f0");
@@ -7331,7 +7313,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
 
       kutu(B, y, EN, 164, "#f8fafc", "#e2e8f0");
       etiket("TASNİF NO", B + 32, y + 52);
-      g.fillStyle = "#0f172a"; g.font = "bold 68px ui-monospace, Menlo, Consolas, 'Courier New', monospace";
+      g.fillStyle = "#0f172a"; g.font = yazi(68, 800);
       g.fillText(String(it.tasnif_no || "—"), B + 32, y + 126, EN - 64);
       y += 164 + 24;
 
@@ -7375,27 +7357,33 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       return new File([blob], `malzeme_${String(it.tasnif_no || it.id).replace(/[^0-9A-Za-z]+/g, "_")}.jpg`, { type: "image/jpeg" });
     }
 
-    async function malzemePaylas() {
-      if (!paylasKayit) return;
-      let dosya = paylasDosya;
-      if (!dosya) { showToast("Resim hazırlanıyor..."); dosya = await paylasSoz; }
-      if (dosya && navigator.canShare && navigator.canShare({ files: [dosya] })) {
+    // karttan paylaşım: resim basınca hazırlanır. Telefon beklemeyi kabul etmezse alttaki “Paylaş” ile gönderilir.
+    let paylasMesgul = false;
+    async function kartPaylas(id) {
+      const it = allItems.find((x) => String(x.id) === String(id));
+      if (!it || paylasMesgul) return;
+      paylasMesgul = true;
+      try {
+        showToast("Resim hazırlanıyor...");
+        await resimPaylas(await malzemeResmi(it).catch(() => null));
+      } finally { paylasMesgul = false; }
+    }
+
+    async function resimPaylas(dosya) {
+      if (!dosya) { showToast("Resim hazırlanamadı.", true); return; }
+      if (navigator.canShare && navigator.canShare({ files: [dosya] })) {
         try { await navigator.share({ files: [dosya] }); return; }
         catch (err) {
           if (err?.name === "AbortError") return;
-          if (err?.name === "NotAllowedError") { showToast("Resim hazır. “Paylaş”a bir kez daha basın."); return; }
+          if (err?.name === "NotAllowedError") { showToast("Resim hazır.", false, { label: "Paylaş", onClick: () => resimPaylas(dosya) }); return; }
         }
       }
-      if (dosya) {
-        const url = URL.createObjectURL(dosya);
-        const a = document.createElement("a");
-        a.href = url; a.download = dosya.name;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 4000);
-        showToast("Resim indirildi. Galeriden ya da indirilenlerden gönderebilirsiniz.");
-        return;
-      }
-      showToast("Resim hazırlanamadı.", true);
+      const url = URL.createObjectURL(dosya);
+      const a = document.createElement("a");
+      a.href = url; a.download = dosya.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      showToast("Resim indirildi. Galeriden ya da indirilenlerden gönderebilirsiniz.");
     }
 
     const istisnaiAnahtar = (r) => `${r.depo_kodu}|${r.tasnif_no}`;
@@ -7535,7 +7523,6 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         const kayit = istisnaiSatirlar.find((r) => istisnaiAnahtar(r) === sil.dataset.istisnaiSil);
         if (kayit) istisnaiSil(kayit);
       });
-      document.getElementById("btnItemPaylas").addEventListener("click", malzemePaylas);
       document.getElementById("btnItemIstisnai").addEventListener("click", () => {
         const k = istisnaiModalKayit;
         if (!k) return;
@@ -11625,6 +11612,8 @@ updateOfflineCacheStatusUI();
       if (list.length > 0) openPhotoZoom(list, 0);
           return;
         }
+        const paylasBtn = e.target.closest("[data-kart-paylas]");
+        if (paylasBtn) { kartPaylas(paylasBtn.dataset.kartPaylas); return; }
         const editBtn = e.target.closest("[data-edit-item]");
         if (editBtn) {
           const item = allItems.find((x) => String(x.id) === editBtn.dataset.editItem);
@@ -11947,9 +11936,10 @@ function turAdimlari(bolum) {
         : "Bu depoda yalnız bakabilirsiniz; bu düğmeler “Yetkiniz yok” uyarısı verir." },
       { hedef: "#cardsGrid [data-mark-counted]", sart: true, atlaEger: !yazabilir, baslik: "Sayım işareti", metin: "Rafta sayıp doğruladığınız malzemede “✓ Say”a basın; yeşil işaret o gün için geçerlidir. Yeşil işarete yeniden basınca sayım tarihi sorulur. Tarih yalnız bununla yazılır; − / + ya da Düzenle yazmaz." },
       { hedef: "#cardsGrid [data-kart-dus]", sart: true, atlaEger: !yazabilir, baslik: "Karttan “Düşüldü”", metin: "Yalnız eksik (kırmızı) malzemede görünür. Kurum sisteminden çıkışını yapınca basın; defterde de düşülmüş olur. Sayım hatasıysa basmayın, sayıyı düzeltin." },
+      { hedef: "#cardsGrid [data-kart-paylas], #tableBody [data-kart-paylas]", sart: true, baslik: "Paylaş", metin: "Yeşil paylaş düğmesi malzemenin adını, tasnifini, adedini, rafını, notunu ve fotoğrafını tek resim yapıp WhatsApp vb. ile gönderir. Not kutusuna yazılan her şey resimde görünür. “Resim hazır” uyarısı çıkarsa uyarıdaki “Paylaş”a basın." },
       { hedef: "#cardsGrid [data-edit-item], #tableBody [data-edit-item]", sart: true, baslik: yazabilir ? "Düzenle" : "İncele", metin: yazabilir
-        ? `Fotoğraf, raf adresi, not, “İstisnai listeye ekle”, “${takip}”${activeDepotCode === "sat4" ? ", son kullanma tarihi" : ""} ve kritik seviye buradan girilir. “${takip}” kutusuna elle yazmak (ör. ${notOrnek}) stoku değiştirmez. Üstteki “📤 Paylaş” malzemenin adını, tasnifini, adedini, rafını, notunu ve fotoğrafını tek resim olarak WhatsApp vb. ile gönderir. Not kutusuna yazdığınız her şey resimde görünür.`
-        : "Fotoğrafı ve bilgileri buradan görürsünüz; üstteki “📤 Paylaş” ile ad, tasnif, adet, raf, not ve fotoğrafı tek resim olarak gönderebilirsiniz." },
+        ? `Fotoğraf, raf adresi, not, “İstisnai listeye ekle”, “${takip}”${activeDepotCode === "sat4" ? ", son kullanma tarihi" : ""} ve kritik seviye buradan girilir. “${takip}” kutusuna elle yazmak (ör. ${notOrnek}) stoku değiştirmez.`
+        : "Fotoğrafı ve bilgileri buradan görürsünüz." },
     ]),
     ...bolumle("Çıkış Defteri", !defterVar() ? [] : [
         { hedef: "#btnOpenDefter", baslik: "Çıkış Defteri", metin: `Kâğıt defterin yerine geçer: verdikleriniz tarih, yer, tasnif no ve adetle buraya düşer. ${defterBolumleri().includes("siparis") ? "Üç bölümü var: Sipariş, Masraf yeri ve Nakil. Sipariş ve Masraf yerine" : "İki bölümü var: Masraf yeri ve Nakil. Masraf yerine"}, rafta Tahditsiz'den fazla olandan verdiğiniz yazılmaz. Şimdi içine bakalım.` },
