@@ -1373,6 +1373,62 @@
     </div>
   </div>
 
+  <!-- ===================== KULLANICILAR ===================== -->
+  <div id="kullaniciModal" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full sm:max-w-md max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Kullanıcılar</h2>
+        <button id="btnKullaniciKapat" type="button" aria-label="Kapat"
+          class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none flex items-center justify-center">×</button>
+      </div>
+      <div class="p-5 text-xs text-slate-700 dark:text-slate-200">
+        <div id="kullaniciGorunum" class="space-y-3">
+          <p id="kullaniciDurum" class="hidden font-semibold"></p>
+          <button id="btnKullaniciYeni" type="button" class="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">+ Yeni kullanıcı ekle</button>
+          <div id="kullaniciListe" class="space-y-2"></div>
+        </div>
+        <form id="kullaniciForm" class="hidden space-y-3" novalidate autocomplete="off">
+          <h3 id="kfBaslik" class="text-sm font-extrabold text-slate-900 dark:text-white"></h3>
+          <div id="kfAdKutu" class="space-y-1">
+            <label for="kfAd" class="block font-semibold">Adı (ekranda böyle görünür)</label>
+            <input id="kfAd" type="text" maxlength="40" autocomplete="off" class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-base sm:text-sm text-slate-900 dark:text-white" />
+          </div>
+          <div id="kfKullaniciKutu" class="space-y-1">
+            <label for="kfKullanici" class="block font-semibold">Kullanıcı adı (girişte bunu yazacak)</label>
+            <input id="kfKullanici" type="text" maxlength="30" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-base sm:text-sm text-slate-900 dark:text-white" />
+          </div>
+          <div id="kfSifreKutu" class="space-y-1">
+            <label for="kfSifre" class="block font-semibold">Geçici şifre (en az 6 karakter)</label>
+            <div class="flex gap-2">
+              <input id="kfSifre" type="password" maxlength="72" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-base sm:text-sm text-slate-900 dark:text-white" />
+              <button id="kfGoster" type="button" class="shrink-0 h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 font-bold">Göster</button>
+            </div>
+          </div>
+          <div id="kfYetkiKutu" class="space-y-1.5">
+            <p class="font-semibold">İşlem yapabileceği depolar</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <label class="flex items-center gap-2 h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 font-bold cursor-pointer select-none">
+                <input type="checkbox" class="kf-depo w-4 h-4" value="loko" /> Loko Ambar
+              </label>
+              <label class="flex items-center gap-2 h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 font-bold cursor-pointer select-none">
+                <input type="checkbox" class="kf-depo w-4 h-4" value="vagon" /> Vagon Ambar
+              </label>
+              <label class="flex items-center gap-2 h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 font-bold cursor-pointer select-none">
+                <input type="checkbox" class="kf-depo w-4 h-4" value="sat4" /> Sat4
+              </label>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">İşaretlemediğiniz depoda yalnız bakar, arar ve etiket basar. Silme yetkisi verilmez.</p>
+          </div>
+          <p id="kfHata" class="hidden font-semibold text-rose-600 dark:text-rose-400"></p>
+          <div class="flex justify-end gap-2">
+            <button id="kfVazgec" type="button" class="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 font-bold">Vazgeç</button>
+            <button id="kfKaydet" type="submit" class="h-10 px-5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold disabled:opacity-40">Kaydet</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- ===================== TOPLU KRİTİK STOK ===================== -->
   <div id="bulkMinModal" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="w-full sm:max-w-md max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl">
@@ -1507,6 +1563,8 @@
             </button>
             <button id="btnBulkMin" type="button"
               class="h-10 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition">Toplu Kritik Stok</button>
+            <button id="btnKullanicilar" type="button"
+              class="h-10 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">👥 Kullanıcılar</button>
             <button id="btnClearAllTrigger" type="button"
               class="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition">
               Bu Depoyu Temizle (Şifreli)
@@ -2000,6 +2058,7 @@ CREATE POLICY "hareket_insert_auth" ON public.stok_hareketleri FOR INSERT TO aut
     async function refreshWriteAccess() {
       const email = String(authSession?.user?.email || "").trim().toLowerCase();
       if (!email || !navigator.onLine) return;
+      await adlariYukle();
       try {
         const wr = await fetchWithTimeout(`${supabaseUrl}/rest/v1/depo_yetkileri?select=depolar&email=eq.${encodeURIComponent(email)}`, { headers: buildHeaders(false) }, 6000);
         if (wr.ok) {
@@ -2438,6 +2497,26 @@ function getCachedPhoto(item) {
       yonetici: "Yasin", yonetici1: "Yönetici 1", yonetici2: "Yönetici 2",
       kemal: "Kemal", ramazan: "Ramazan", ahmet: "Ahmet", yildiray: "Yıldıray",
     };
+
+    const AD_ANAHTARI = "sivas_depo_adlar_v1";
+    function adlariUygula(satirlar) {
+      for (const s of satirlar || []) {
+        const [u, alan] = String(s?.email || "").toLowerCase().split("@");
+        if (alan === DEFAULT_EMAIL_DOMAIN && u && s.ad) USER_NAMES[u] = String(s.ad);
+      }
+    }
+    try { adlariUygula(JSON.parse(localStorage.getItem(AD_ANAHTARI) || "[]")); } catch {}
+    async function adlariYukle() {
+      if (!authSession || !navigator.onLine) return;
+      try {
+        const r = await fetchWithTimeout(`${supabaseUrl}/rest/v1/kullanici_adlari?select=email,ad`, { headers: buildHeaders(false) }, 6000);
+        if (!r.ok) return;
+        const satirlar = await r.json();
+        if (!Array.isArray(satirlar)) return;
+        adlariUygula(satirlar);
+        safeStorageSet("local", AD_ANAHTARI, JSON.stringify(satirlar));
+      } catch {}
+    }
 
     function shortUserLabel(email) {
       const s = String(email || "").trim();
@@ -6951,6 +7030,198 @@ if (id) loadMaterials(false, true);
       els.btnBulkMinApply.disabled = targets.length === 0;
     }
 
+    // ---- Kullanıcılar (yalnız yönetici; işlemleri sunucu yapar, yetkiyi de o denetler) ----
+    let kfKip = "ekle";
+    let kfHedef = null;
+    let kfElleAd = false;
+    const kf = (id) => document.getElementById(id);
+    const kullaniciAcikMi = () => !kf("kullaniciModal").classList.contains("hidden");
+
+    async function kullaniciIstek(govde) {
+      if (!navigator.onLine) throw new Error("Bunun için internet gerekli.");
+      await ensureValidSession();
+      let resp;
+      try {
+        resp = await fetchWithTimeout(`${supabaseUrl}/functions/v1/kullanici`,
+          { method: "POST", headers: buildHeaders(true), body: JSON.stringify(govde) }, 20000);
+      } catch {
+        throw new Error("Sunucuya ulaşılamadı. İşlemin olup olmadığını listeyi açıp kontrol edin.");
+      }
+      const veri = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(veri.hata || `İşlem yapılamadı (HTTP ${resp.status}).`);
+      return veri;
+    }
+
+    function kullaniciDurumYaz(metin, hata = false) {
+      const p = kf("kullaniciDurum");
+      p.textContent = metin || "";
+      p.classList.toggle("hidden", !metin);
+      p.classList.toggle("text-rose-600", hata);
+    }
+
+    function kullaniciFormKapat() {
+      kf("kfSifre").value = "";
+      kf("kullaniciForm").classList.add("hidden");
+      kf("kullaniciGorunum").classList.remove("hidden");
+    }
+
+    function kullaniciKapat() {
+      kullaniciFormKapat();
+      kf("kullaniciModal").classList.add("hidden");
+    }
+
+    function depoYetkiMetni(k) {
+      if (k.kapali) return "Hesap kapalı";
+      if (k.yonetici) return "Yönetici";
+      const adlar = k.depolar.map((kod) => depots.find((d) => d.kod === kod)?.ad || kod);
+      return adlar.length ? `İşlem yapar: ${adlar.join(", ")}` : "Yalnız bakar";
+    }
+
+    function kullaniciListeCiz(liste) {
+      const kutu = kf("kullaniciListe");
+      kutu.textContent = "";
+      const sira = [...liste].sort((a, b) => (b.yonetici - a.yonetici) || (a.kapali - b.kapali) || a.kullanici.localeCompare(b.kullanici, "tr"));
+      const dugme = "h-9 px-3 rounded-lg border font-bold";
+      for (const k of sira) {
+        const ad = k.ad || shortUserLabel(`${k.kullanici}@${DEFAULT_EMAIL_DOMAIN}`);
+        const son = k.son_giris ? `Son giriş: ${formatDateTimeTr(k.son_giris)}` : "Henüz giriş yapmadı";
+        const el = document.createElement("div");
+        el.className = "rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-1";
+        el.dataset.kullanici = k.kullanici;
+        el.innerHTML = `
+          <p class="flex items-baseline justify-between gap-2"><b class="text-sm text-slate-900 dark:text-white">${escapeHtml(ad)}</b><span class="text-slate-500 dark:text-slate-400">${escapeHtml(k.kullanici)}</span></p>
+          <p class="font-semibold">${escapeHtml(depoYetkiMetni(k))}</p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(son)}</p>`;
+        if (!k.yonetici) {
+          const sat = document.createElement("div");
+          sat.className = "flex flex-wrap gap-2 pt-1";
+          sat.innerHTML = `
+            <button type="button" data-is="yetki" class="${dugme} border-slate-300 dark:border-slate-700">Depo yetkisi</button>
+            <button type="button" data-is="sifre" class="${dugme} border-slate-300 dark:border-slate-700">Şifre yenile</button>
+            <button type="button" data-is="sil" class="${dugme} border-rose-500 text-rose-600 dark:text-rose-400">Sil</button>`;
+          sat.querySelector('[data-is="yetki"]').addEventListener("click", () => kullaniciFormAc("yetki", { ...k, ad }));
+          sat.querySelector('[data-is="sifre"]').addEventListener("click", () => kullaniciFormAc("sifre", { ...k, ad }));
+          sat.querySelector('[data-is="sil"]').addEventListener("click", () => kullaniciSil({ ...k, ad }));
+          el.appendChild(sat);
+        }
+        kutu.appendChild(el);
+      }
+    }
+
+    async function kullaniciListeYukle(ileti = "") {
+      kullaniciDurumYaz(ileti || "Liste alınıyor…");
+      try {
+        const veri = await kullaniciIstek({ islem: "liste" });
+        kullaniciListeCiz(veri.kullanicilar || []);
+        kullaniciDurumYaz(ileti);
+      } catch (err) {
+        kf("kullaniciListe").textContent = "";
+        kullaniciDurumYaz(err.message, true);
+      }
+    }
+
+    function kullaniciAc() {
+      if (!isAdmin) return;
+      els.settingsModal.classList.add("hidden");
+      kullaniciFormKapat();
+      kf("kullaniciListe").textContent = "";
+      kf("kullaniciModal").classList.remove("hidden");
+      kullaniciListeYukle();
+    }
+
+    function kullaniciFormAc(kip, hedef = null) {
+      kfKip = kip;
+      kfHedef = hedef;
+      kfElleAd = false;
+      kf("kullaniciForm").reset();
+      kf("kfSifre").type = "password";
+      kf("kfGoster").textContent = "Göster";
+      kf("kfHata").classList.add("hidden");
+      kf("kfKaydet").disabled = false;
+      kf("kfBaslik").textContent = kip === "ekle" ? "Yeni kullanıcı"
+        : kip === "sifre" ? `${hedef.ad} için yeni şifre` : `${hedef.ad} — depo yetkisi`;
+      kf("kfAdKutu").classList.toggle("hidden", kip !== "ekle");
+      kf("kfKullaniciKutu").classList.toggle("hidden", kip !== "ekle");
+      kf("kfSifreKutu").classList.toggle("hidden", kip === "yetki");
+      kf("kfYetkiKutu").classList.toggle("hidden", kip === "sifre");
+      if (kip === "yetki") {
+        document.querySelectorAll(".kf-depo").forEach((c) => { c.checked = hedef.depolar.includes(c.value); });
+      }
+      kf("kullaniciGorunum").classList.add("hidden");
+      kf("kullaniciForm").classList.remove("hidden");
+      if (!dokunmatikCihaz()) kf(kip === "ekle" ? "kfAd" : kip === "sifre" ? "kfSifre" : "kfKaydet").focus();
+    }
+
+    async function kullaniciKaydet(e) {
+      e.preventDefault();
+      const hata = kf("kfHata");
+      hata.classList.add("hidden");
+      const hataYaz = (m) => { hata.textContent = m; hata.classList.remove("hidden"); };
+      const secilen = [...document.querySelectorAll(".kf-depo")].filter((c) => c.checked).map((c) => c.value);
+      const sifre = kf("kfSifre").value;
+      let govde;
+      if (kfKip === "ekle") {
+        const ad = kf("kfAd").value.trim();
+        const kullanici = kf("kfKullanici").value.trim().toLowerCase();
+        if (!ad) return hataYaz("Adını yazın.");
+        if (!/^[a-z][a-z0-9._-]{2,29}$/.test(kullanici)) return hataYaz("Kullanıcı adı en az 3 karakter olmalı; küçük harf ve rakam, Türkçe harf ve boşluk olmaz.");
+        govde = { islem: "ekle", ad, kullanici, sifre, depolar: secilen };
+      } else if (kfKip === "sifre") {
+        govde = { islem: "sifre", kullanici: kfHedef.kullanici, sifre };
+      } else {
+        govde = { islem: "yetki", kullanici: kfHedef.kullanici, depolar: secilen };
+      }
+      if (kfKip !== "yetki" && sifre.length < 6) return hataYaz("Şifre en az 6 karakter olmalı.");
+      kf("kfKaydet").disabled = true;
+      try {
+        await kullaniciIstek(govde);
+        const ileti = kfKip === "ekle" ? `${govde.ad} eklendi. Kullanıcı adı: ${govde.kullanici}. Geçici şifreyi kendisine siz söyleyin; Ayarlar’dan değiştirebilir.`
+          : kfKip === "sifre" ? `${kfHedef.ad} için şifre yenilendi. Yeni şifreyle yeniden giriş yapacak.`
+            : `${kfHedef.ad} için depo yetkisi kaydedildi.`;
+        kullaniciFormKapat();
+        adlariYukle();
+        await kullaniciListeYukle(ileti);
+      } catch (err) {
+        hataYaz(err.message);
+      } finally {
+        kf("kfKaydet").disabled = false;
+      }
+    }
+
+    async function kullaniciSil(k) {
+      const ok = await openConfirm("Kullanıcı Silinsin mi?", `${k.ad} (${k.kullanici}) artık giriş yapamayacak ve bildirim almayacak. Yaptığı işlemler geçmişte durur.`, "Sil", "Vazgeç", "danger");
+      if (!ok) return;
+      kullaniciDurumYaz("Siliniyor…");
+      try {
+        await kullaniciIstek({ islem: "sil", kullanici: k.kullanici });
+        await kullaniciListeYukle(`${k.ad} silindi.`);
+      } catch (err) {
+        await kullaniciListeYukle();
+        kullaniciDurumYaz(err.message, true);
+      }
+    }
+
+    function kullaniciBagla() {
+      kf("btnKullanicilar").addEventListener("click", kullaniciAc);
+      kf("btnKullaniciKapat").addEventListener("click", kullaniciKapat);
+      kf("btnKullaniciYeni").addEventListener("click", () => kullaniciFormAc("ekle"));
+      kf("kfVazgec").addEventListener("click", kullaniciFormKapat);
+      kf("kullaniciForm").addEventListener("submit", kullaniciKaydet);
+      kf("kullaniciForm").addEventListener("input", () => kf("kfHata").classList.add("hidden"));
+      kf("kfGoster").addEventListener("click", () => {
+        const gizli = kf("kfSifre").type === "password";
+        kf("kfSifre").type = gizli ? "text" : "password";
+        kf("kfGoster").textContent = gizli ? "Gizle" : "Göster";
+      });
+      // Kullanıcı adı, yazılan addan kendiliğinden önerilir (elle değiştirilene kadar)
+      kf("kfKullanici").addEventListener("input", () => { kfElleAd = true; });
+      kf("kfAd").addEventListener("input", () => {
+        if (kfElleAd) return;
+        const ilk = kf("kfAd").value.trim().split(/\s+/)[0] || "";
+        kf("kfKullanici").value = resolveEmail(ilk).split("@")[0].replace(/[^a-z0-9._-]/g, "");
+      });
+    }
+
     function openBulkMin() {
       if (!isAdmin) return;
       els.settingsModal.classList.add("hidden");
@@ -11237,6 +11508,7 @@ async function updateOwnPassword(currentPassword, newPassword) {
       closeScanner();
       serverItems = []; allItems = []; filteredItems = []; depotStats = {};
       notlariSifirla();
+      kullaniciKapat();
       if (els.confirmModal && !els.confirmModal.classList.contains("hidden")) closeConfirm(false);
       [
         "changePasswordModal",
@@ -11801,6 +12073,7 @@ updateOfflineCacheStatusUI();
         els.settingsModal.classList.remove("hidden");
       });
       els.btnCloseSettings.addEventListener("click", () => els.settingsModal.classList.add("hidden"));
+      kullaniciBagla();
       document.getElementById("btnTurTekrar")?.addEventListener("click", () => {
         els.settingsModal.classList.add("hidden");
         turIsaretle({}); // ana ekran bölümü de telefonda yeniden gösterilir
@@ -12116,6 +12389,7 @@ else if (document.getElementById("changePasswordModal")?.classList.contains("hid
         else if (!els.clearAllModal.classList.contains("hidden")) els.clearAllModal.classList.add("hidden");
         else if (!els.labelModal.classList.contains("hidden")) closeLabels();
         else if (!els.bulkMinModal.classList.contains("hidden")) closeBulkMin();
+        else if (kullaniciAcikMi()) kullaniciKapat();
         else if (!document.getElementById("tsDusModal").classList.contains("hidden")) tsDusKapat();
         else if (!document.getElementById("tsSecModal").classList.contains("hidden")) tsSecKapat();
         else if (!els.printReportModal.classList.contains("hidden")) els.printReportModal.classList.add("hidden");
@@ -12328,6 +12602,7 @@ function turAdimlari(bolum) {
       { ayarda: true, hedef: "#adminToolsBox > div", sart: true, baslik: "Excel yükleme", metin: activeDepotCode === "vagon" ? "Sistemden indirdiğiniz listeyi olduğu gibi yükleyin; fiziki sayı listeye eşitlenir (yeşil). Verilip listede henüz düşmemiş olanlar kırmızı kalır; listede düşünce yeşile döner, defterde de “Düşüldü” olur. Önce depoyu temizlemeyin: “Depoyu Temizle” bütün depoyu siler." : "Sistemden inen Excel'i bu depoya yükler. “Depoyu Temizle” bütün depoyu siler ve şifre ister." },
       { ayarda: true, hedef: "#btnExcelGeri", sart: true, baslik: "Yüklemeyi geri alma", metin: "Yanlış Excel yüklediyseniz buradan geri alırsınız. Sonradan elle değiştirdiklerinize dokunulmaz." },
       { ayarda: true, hedef: "#btnBulkMin", sart: true, baslik: "Toplu kritik stok", metin: "Tasnif grubunu seçin ya da arayın; listedekilerin hepsine, ya da yalnız işaretlediklerinize aynı kritik seviyeyi yazar. Dikkat: 0 yazmak seviyeleri siler. Yalnız yöneticide görünür." },
+      { ayarda: true, hedef: "#btnKullanicilar", sart: true, baslik: "Kullanıcılar", metin: "Ekibe yeni kişiyi buradan eklersiniz; GitHub’a ya da başka siteye girmek gerekmez. Depo yetkisini değiştirir, unutulan şifreyi yeniler ya da ayrılanın hesabını silersiniz. Yalnız yöneticide görünür." },
       { ayarda: true, hedef: "#btnDownloadXlsxBackup", sonu: "#btnDownloadJsonBackup", sart: true, baslik: "Tam yedek", metin: "Üç deponun yedeği. Excel okumak için, .json sistemi geri kurmak içindir. İstediğiniz an alabilirsiniz." },
       { ayarda: true, hedef: "#haftalikYedekBolum", sart: true, baslik: "Haftalık yedek", metin: "Her Pazar 23:59'da yedek kendiliğinden alınır. Klasörü açın, tarihe göre Excel ya da .json indirin." },
       { ayarda: true, hedef: "#sNotifyBox", sart: true, baslik: "Bildirimler", metin: "“Bildirimleri Aç” deyin; stok giriş-çıkışı ve kritik seviye telefonunuza gelir. iPhone'da önce ana ekrana ekleyin." },
