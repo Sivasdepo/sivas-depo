@@ -1217,6 +1217,17 @@
               <div class="flex gap-2">
                 <input id="tsYer" type="search" autocomplete="off" placeholder="Depo adı ya da kodu yazın" class="flex-1 min-w-0 h-9 px-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px]" />
                 <button id="btnTsYerSil" type="button" aria-label="Yeri kaldır" class="hidden shrink-0 w-9 h-9 rounded-lg text-rose-600 text-lg leading-none">×</button>
+                <button id="btnTsYerEkle" type="button" aria-label="Listede olmayan yer ekle" title="Listede olmayan yer ekle" class="shrink-0 w-9 h-9 rounded-lg border border-emerald-600 text-emerald-700 dark:text-emerald-400 text-xl font-bold leading-none">+</button>
+              </div>
+              <div id="tsYerEkleKutu" class="hidden mt-1 p-2 space-y-2 rounded-lg border border-emerald-600">
+                <label for="tsYerYeni" class="block font-semibold text-[11px]">Listede olmayan yerin adı</label>
+                <input id="tsYerYeni" type="text" maxlength="60" autocomplete="off" placeholder="Örnek: Erzurum Yatakhanesi" class="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px]" />
+                <p id="tsYerOnizleme" class="text-[11px] text-slate-500"></p>
+                <div class="flex flex-wrap gap-2">
+                  <button id="btnTsYerBagli" type="button" class="h-9 px-3 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">Bize bağlı olarak ekle</button>
+                  <button id="btnTsYerDis" type="button" class="h-9 px-3 rounded-lg bg-amber-600 text-white text-[11px] font-bold">Bağlı değil olarak ekle</button>
+                  <button id="btnTsYerVazgec" type="button" class="h-9 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold">Vazgeç</button>
+                </div>
               </div>
               <div id="tsYerListe" class="hidden mt-1 max-h-56 overflow-y-auto rounded-lg border border-slate-300 dark:border-slate-700"></div>
             </div>
@@ -8022,7 +8033,10 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       els.defterSearch.placeholder = `${getActiveDepot().takipEtiketi}, tasnif no ya da malzeme ara...`;
       defterGorunum = "bekleyen";
       defterSekme = defterBolumleri()[0];
+      const ekler = ekYerleriYukle();
       await loadDefter();
+      await ekler;
+      if (defterSekme === "nakil") renderDefter();
     }
 
     function renderDefterSekmeler() {
@@ -8725,16 +8739,122 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
     let depoYerleri = null, depoYerTaze = false, depoYerHata = false;
     const yerBagli = (y) => y === BAGLI_URETIM_YERI;
     const yerAdi = (x) => x.ad || x.k;
-    const yerYazi = (x) => `${yerAdi(x)} · ${x.y}/${x.k}`;
+    const yerYazi = (x) => (x.ek ? `${x.ad} · elle eklenen` : `${yerAdi(x)} · ${x.y}/${x.k}`);
+    const yerBizde = (x) => (x.ek ? !!x.bagli : yerBagli(x.y));
+    // listede olmayan, ekibin eklediği yerler
+    const EK_TABLE = "ek_yerler", EK_KEY = "sivas_depo_ek_yerler";
+    let ekYerler = null, ekMesgul = false;
+    const yerTemiz = (t) => String(t || "").replace(/[(),]/g, " ").replace(/\s+/g, " ").trim();
+    // "… Yatakhanesi" → "… Yatakhanesine"; adı ekiyle yazılmışsa dokunulmaz
+    function yerYonelme(ad) {
+      const a = String(ad || "").trim(), k = a.toLocaleLowerCase("tr");
+      const unluler = k.match(/[aeıioöuü]/g);
+      if (!a || !unluler || /[iıuü]n[ea]$/.test(k) || /['’](y?[ea]|n[ea])$/.test(k)) return a;
+      if (!/[a-zçğıöşü]$/.test(k)) return `${a} adlı yere`;
+      const e = "aıou".includes(unluler[unluler.length - 1]) ? "a" : "e";
+      let kok = a, ek = e;
+      if (/[iıuü]$/.test(k)) ek = `n${e}`;
+      else if (/[aeoö]$/.test(k)) ek = `y${e}`;
+      else if (unluler.length > 1 && /[aeıioöuü]k$/.test(k)) kok = `${a.slice(0, -1)}${a.endsWith("K") ? "Ğ" : "ğ"}`;
+      return kok + (a === a.toLocaleUpperCase("tr") ? ek.toLocaleUpperCase("tr") : ek);
+    }
     // tutanak cümlesi: "… işyerlerinden … deposuna (2006/058F) gönderilmek üzere"
     function yerCumle(x) {
+      if (x.ek) return yerYonelme(x.ad);
       const a = yerAdi(x);
       return `${/Depo$/i.test(a) ? `${a}suna` : /(Deposu|Reyonu)$/i.test(a) ? `${a}na` : `${a} deposuna`} (${x.y}/${x.k})`;
     }
     // defterdeki yer yazısından: bize bağlı mı (kodu yoksa null)
     function nereyeBagli(nereye) {
       const m = /(?:^|\s)(\d{4})\/[0-9A-Z]{4}(?=\s|$)/.exec(String(nereye || ""));
-      return m ? yerBagli(m[1]) : null;
+      if (m) return yerBagli(m[1]);
+      // elle eklenen yerlerde kod yoktur: adından bulunur (en uzun ad, sonra en yeni kayıt)
+      const s = String(nereye || "");
+      const ek = (ekYerler || []).filter((x) => { const a = `Tutanak ${yerTemiz(x.ad)}`; return s === a || s.startsWith(`${a} `); })
+        .sort((a, b) => yerTemiz(b.ad).length - yerTemiz(a.ad).length || b.id - a.id)[0];
+      return ek ? !!ek.bagli : null;
+    }
+
+    const ekYerSakla = () => safeStorageSet("local", EK_KEY, JSON.stringify(ekYerler));
+    async function ekYerleriYukle() {
+      if (!ekYerler) { try { ekYerler = JSON.parse(safeStorageGet("local", EK_KEY) || "null"); } catch {} }
+      if (!navigator.onLine || isOfflineMode) return;
+      try {
+        await ensureValidSession();
+        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${EK_TABLE}?select=id,ad,bagli,gizli,ekleyen_email&order=id.asc&limit=1000`, { headers: buildHeaders(false) }, 10000);
+        const rows = resp.ok ? await resp.json() : null;
+        if (Array.isArray(rows)) { ekYerler = rows; ekYerSakla(); }
+      } catch {}
+    }
+    const yerEkleyebilir = () => ["loko", "vagon", "sat4"].some((d) => canWrite(d));
+    function yerEkleKapat() { document.getElementById("tsYerEkleKutu").classList.add("hidden"); }
+    function yerOnizle() {
+      const ad = document.getElementById("tsYerYeni").value.replace(/\s+/g, " ").trim();
+      document.getElementById("tsYerOnizleme").textContent = ad
+        ? `Tutanakta: “… işyerlerinden ${yerYonelme(ad)} gönderilmek üzere” — ek yanlışsa adı ekiyle birlikte yazın.`
+        : "Eklediğiniz yer listede herkeste görünür.";
+    }
+    function yerEkleAc() {
+      const kutu = document.getElementById("tsYer"), yazi = teslim.yer && kutu.value === yerYazi(teslim.yer) ? "" : kutu.value.trim();
+      yerKapat();
+      document.getElementById("tsYerEkleKutu").classList.remove("hidden");
+      const yeni = document.getElementById("tsYerYeni");
+      yeni.value = yazi.slice(0, 60);
+      yerOnizle();
+      yeni.focus();
+      ekYerleriYukle();
+    }
+    function ekYerSec(id) {
+      const x = (ekYerler || []).find((d) => d.id === id);
+      if (!x) return;
+      teslim.yer = { ek: x.id, ad: x.ad, bagli: !!x.bagli };
+      teslimSakla();
+      yerEkleKapat();
+      document.getElementById("tsYerListe").classList.add("hidden");
+      document.getElementById("tsYer").blur();
+      yerDurumCiz();
+    }
+    async function ekYerEkle(bagli) {
+      const ad = document.getElementById("tsYerYeni").value.replace(/\s+/g, " ").trim();
+      if (ad.length < 2) { showToast("Yerin adını yazın.", true); return; }
+      if (ekMesgul) return;
+      const ayni = (ekYerler || []).find((x) => !x.gizli && normTr(x.ad) === normTr(ad));
+      if (ayni) { ekYerSec(ayni.id); showToast("Bu yer listede zaten vardı, o seçildi."); return; }
+      if (!navigator.onLine || isOfflineMode) { showToast("Yeni yer eklemek için internet gerekli.", true); return; }
+      ekMesgul = true;
+      try {
+        await ensureValidSession();
+        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${EK_TABLE}`, { method: "POST", headers: buildHeaders(true, true), body: JSON.stringify({ ad, bagli }) }, 15000);
+        const rows = resp.ok ? await resp.json() : null;
+        if (!Array.isArray(rows) || !rows.length) throw new Error("eklenemedi");
+        ekYerler = [...(ekYerler || []), rows[0]];
+        ekYerSakla();
+        ekYerSec(rows[0].id);
+        gunlukKaydet(`Gönderilecek yer eklendi: ${ad.slice(0, 40)}`);
+        showToast("Yer eklendi.");
+      } catch {
+        showToast("Yer eklenemedi. İnterneti kontrol edin.", true);
+      } finally { ekMesgul = false; }
+    }
+    async function ekYerSil(id) {
+      const x = (ekYerler || []).find((d) => d.id === id);
+      if (!x) return;
+      if (!navigator.onLine || isOfflineMode) { showToast("Silmek için internet gerekli.", true); return; }
+      const ok = await openConfirm("Yeri Sil", `“${x.ad}” listeden herkes için kalksın mı? Eski tutanak kayıtları değişmez.`, "Sil", "Vazgeç", "danger");
+      if (!ok) return;
+      try {
+        await ensureValidSession();
+        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${EK_TABLE}?id=eq.${id}`, { method: "PATCH", headers: buildHeaders(true, true), body: JSON.stringify({ gizli: true }) }, 15000);
+        if (!resp.ok || !(await resp.json()).length) throw new Error("silinemedi");
+        x.gizli = true;
+        ekYerSakla();
+        if (teslim.yer?.ek === id) { teslim.yer = null; teslimSakla(); }
+        yerDurumCiz();
+        if (yerListeAcik()) yerListeCiz();
+        showToast("Listeden kaldırıldı.");
+      } catch {
+        showToast("Silinemedi. İnterneti kontrol edin.", true);
+      }
     }
 
     async function depoYerleriYukle() {
@@ -8759,8 +8879,10 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       kutu.value = sec ? yerYazi(sec) : "";
       kutu.readOnly = kilit;
       document.getElementById("btnTsYerSil").classList.toggle("hidden", !sec || kilit);
+      document.getElementById("btnTsYerEkle").classList.toggle("hidden", kilit || !yerEkleyebilir());
+      if (kilit) yerEkleKapat();
       document.getElementById("tsYerEtiket").textContent = kilit ? "(stoktan düşüldü: yeni teslimatta Temizle, yanlışsa önce düşmeyi geri alın)"
-        : sec ? (yerBagli(sec.y) ? "(bize bağlı)" : "(bağlı olmayan)") : "(tutanak yazısına ve Nakil’e geçer)";
+        : sec ? (yerBizde(sec) ? "(bize bağlı)" : "(bağlı olmayan)") : "(tutanak yazısına ve Nakil’e geçer)";
     }
 
     function yerListeCiz() {
@@ -8774,16 +8896,20 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
         return kelimeler.every((k) => metin.includes(k));
       });
       const grup = (baslik, liste) => (liste.length ? `<p class="sticky top-0 px-2 py-1 text-[10px] font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${baslik} (${liste.length})</p>` + liste.map((x) => `<button type="button" data-yer="${escapeHtml(`${x.y}/${x.k}`)}" class="block w-full text-left px-2 py-2 border-t border-slate-200 dark:border-slate-700 text-[11px] hover:bg-slate-50 dark:hover:bg-slate-800"><span class="font-mono font-bold">${escapeHtml(`${x.y}/${x.k}`)}</span> ${escapeHtml(x.ad)}</button>`).join("") : "");
-      kutu.innerHTML = grup("Bize bağlı", uyan.filter((x) => yerBagli(x.y))) + grup("Bağlı olmayan", uyan.filter((x) => !yerBagli(x.y))) || not("Bulunamadı.");
+      const ben = String(authSession?.user?.email || "").toLowerCase();
+      const ekler = (ekYerler || []).filter((x) => !x.gizli && kelimeler.every((k) => normTr(x.ad).includes(k))).sort((a, b) => a.ad.localeCompare(b.ad, "tr"));
+      const ekGrup = ekler.length ? `<p class="sticky top-0 px-2 py-1 text-[10px] font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Elle eklenenler (${ekler.length})</p>` + ekler.map((x) => `<div class="flex items-stretch border-t border-slate-200 dark:border-slate-700"><button type="button" data-ek="${Number(x.id)}" class="flex-1 min-w-0 text-left px-2 py-2 text-[11px] hover:bg-slate-50 dark:hover:bg-slate-800"><span class="font-bold">${escapeHtml(x.ad)}</span> <span class="text-slate-500">${x.bagli ? "bize bağlı" : "bağlı olmayan"}</span></button>${String(x.ekleyen_email).toLowerCase() === ben || adminDepots.length ? `<button type="button" data-ek-sil="${Number(x.id)}" aria-label="${escapeHtml(x.ad)} yerini sil" class="shrink-0 px-3 text-rose-600 text-[12px]">🗑</button>` : ""}</div>`).join("") : "";
+      kutu.innerHTML = ekGrup + grup("Bize bağlı", uyan.filter((x) => yerBagli(x.y))) + grup("Bağlı olmayan", uyan.filter((x) => !yerBagli(x.y))) || not("Bulunamadı. Listede olmayan yeri yandaki + ile ekleyin.");
     }
 
     function yerAc() {
       const kutu = document.getElementById("tsYer");
       if (kutu.readOnly) return;
       kutu.select();
+      yerEkleKapat();
       document.getElementById("tsYerListe").classList.remove("hidden");
       yerListeCiz();
-      depoYerleriYukle().then(() => { if (yerListeAcik()) yerListeCiz(); });
+      Promise.all([depoYerleriYukle(), ekYerleriYukle()]).then(() => { if (yerListeAcik()) yerListeCiz(); });
     }
 
     function yerKapat() {
@@ -9020,6 +9146,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
         if (!teslim.satirlar.length) teslim.tarih = bugunIso();
       }
       for (const [id, alan] of Object.entries(TESLIM_ALANLAR)) document.getElementById(id).value = teslim[alan] || "";
+      yerEkleKapat();
       document.getElementById("tsAra").value = "";
       document.getElementById("tsYerListe").classList.add("hidden");
       teslimOner();
@@ -9030,7 +9157,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       const t = els.prScope.value === "teslim";
       document.getElementById("prTeslim").classList.toggle("hidden", !t);
       document.getElementById("prImzalar").classList.toggle("hidden", t);
-      if (t) depoYerleriYukle();
+      if (t) { depoYerleriYukle(); ekYerleriYukle(); }
       els.printReportModal.firstElementChild.classList.toggle("sm:max-w-3xl", t);
     }
 
@@ -9292,7 +9419,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
     const tsDusKapat = () => document.getElementById("tsDusModal").classList.add("hidden");
     function teslimNereye() {
       // defter 120 karakterde keser; kart notu ile defterdeki yazı aynı kalmalı
-      const yer = teslim.yer ? `${teslim.yer.ad || ""} ${teslim.yer.y}/${teslim.yer.k}` : "";
+      const yer = teslim.yer ? (teslim.yer.ek ? teslim.yer.ad : `${teslim.yer.ad || ""} ${teslim.yer.y}/${teslim.yer.k}`) : "";
       return `Tutanak ${yer} ${teslim.plaka || ""}`.replace(/[(),]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120).trim();
     }
 
@@ -12070,7 +12197,8 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
       tsKutu.addEventListener("input", (e) => {
         const t = e.target;
         if (t.id === "tsAra") { teslimOner(); return; }
-        if (t.id === "tsYer") { document.getElementById("tsYerListe").classList.remove("hidden"); yerListeCiz(); return; }
+        if (t.id === "tsYer") { yerEkleKapat(); document.getElementById("tsYerListe").classList.remove("hidden"); yerListeCiz(); return; }
+        if (t.id === "tsYerYeni") { yerOnizle(); return; }
         if (TESLIM_ALANLAR[t.id]) teslim[TESLIM_ALANLAR[t.id]] = t.value;
         else if (t.dataset.ts) {
           const i = Number(t.dataset.i);
@@ -12090,7 +12218,7 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
         else if (!e.target.closest(".ts-yer")) yerKapat();
       });
       tsKutu.addEventListener("keydown", (e) => {
-        if (e.target.id === "tsYer" && e.key === "Enter") { e.preventDefault(); document.querySelector("#tsYerListe [data-yer]")?.click(); return; }
+        if (e.target.id === "tsYer" && e.key === "Enter") { e.preventDefault(); document.querySelector("#tsYerListe [data-yer], #tsYerListe [data-ek]")?.click(); return; }
         if (e.target.id !== "tsAra" || e.key !== "Enter") return;
         e.preventDefault();
         document.querySelector("#tsOneri [data-ts-ekle]")?.click();
@@ -12133,6 +12261,13 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
       tsKutu.addEventListener("click", async (e) => {
         const ekle = e.target.closest("[data-ts-ekle]"), sil = e.target.closest("[data-ts-sil]"), yer = e.target.closest("[data-yer]");
         if (yer) { yerSec(yer.dataset.yer); return; }
+        const ekSec = e.target.closest("[data-ek]"), ekSil = e.target.closest("[data-ek-sil]");
+        if (ekSil) { ekYerSil(Number(ekSil.dataset.ekSil)); return; }
+        if (ekSec) { ekYerSec(Number(ekSec.dataset.ek)); return; }
+        if (e.target.closest("#btnTsYerEkle")) { yerEkleAc(); return; }
+        if (e.target.closest("#btnTsYerVazgec")) { yerEkleKapat(); return; }
+        if (e.target.closest("#btnTsYerBagli")) { ekYerEkle(true); return; }
+        if (e.target.closest("#btnTsYerDis")) { ekYerEkle(false); return; }
         if (e.target.closest("#btnTsYerSil")) { teslim.yer = null; teslimSakla(); document.getElementById("tsYerListe").classList.add("hidden"); yerDurumCiz(); return; }
         if (!e.target.closest(".ts-yer")) yerKapat();
         else if (e.target.id === "tsYer" && !yerListeAcik()) yerAc();
@@ -12678,7 +12813,7 @@ function turAdimlari(bolum) {
       { hedef: "#btnOpenTuketim", sart: true, baslik: "Tüketim raporu", metin: "Hangi malzemeden ay ay ne kadar verildiğini gösterir ve kritik seviye önerir. İçini az sonra göstereceğiz." },
       { hedef: "#btnOpenIstisnai", sart: true, baslik: "İstisnai liste", metin: "Bu depoda Düzenle’den eklediğiniz malzemeler burada; her deponun listesi ayrıdır. WhatsApp metni ya da Excel gönderin; malzemeyi çıkınca 🗑 ile silin. Listedekilerin kartında 📋 görünür." },
       { hedef: "#btnOpenHistory", sart: true, baslik: "Geçmiş", metin: "Kim, ne zaman, neyi değiştirdi. Excel'e de aktarılır." + (isAdmin ? " Silineni “Silme” satırındaki “↩ Geri Al” ile ya da “Silinenler” düğmesinden geri alırsınız. Silinen malzeme aynı tasnifle yeniden eklenirse fotoğrafı da gelir. İstemediğiniz kaydı “🗑 Sil” ile geçmişten kaldırabilirsiniz; sayılar değişmez." : "") },
-      { hedef: "#btnOpenPrintReport", sart: true, baslik: "Tutanaklar", metin: "Malzeme teslim tutanağı, sayım fark tutanağı, eksik ve kritik (sipariş) listesi hazırlayıp yazdırır. Teslim tutanağında “Listeden Seç” ile malzemeleri işaretleyip “Tutanağa Ekle” deyin; çıkış defterinden adetleriyle de alınır. “Servis Müdürlüğü”nü listeden, “Gönderilecek yer”de depoyu adıyla ya da koduyla arayıp seçin: ikisi de tutanak yazısına geçer, yer Nakil’e de yazılır. “Stok nakil sipariş no” kutusuna yazdığınız numara bütün satırlara geçer. Yazdırırken stoktan düşülsün mü diye sorar: “Düş ve Yazdır” fizikiden düşer; defterde Nakil’e yazar, Tahditsiz oradan “Düşüldü” deyince azalır. Defterden alınan ve daha önce düşülen miktar ikinci kez düşülmez. Karttaki “Tutanak” yazısı, “Düşüldü” deyince silinir." },
+      { hedef: "#btnOpenPrintReport", sart: true, baslik: "Tutanaklar", metin: "Malzeme teslim tutanağı, sayım fark tutanağı, eksik ve kritik (sipariş) listesi hazırlayıp yazdırır. Teslim tutanağında “Listeden Seç” ile malzemeleri işaretleyip “Tutanağa Ekle” deyin; çıkış defterinden adetleriyle de alınır. “Servis Müdürlüğü”nü listeden, “Gönderilecek yer”de depoyu adıyla ya da koduyla arayıp seçin: ikisi de tutanak yazısına geçer, yer Nakil’e de yazılır. Listede olmayan yeri (ör. yatakhane) yandaki “+” ile ekleyin; eklediğiniz yer herkeste görünür. “Stok nakil sipariş no” kutusuna yazdığınız numara bütün satırlara geçer. Yazdırırken stoktan düşülsün mü diye sorar: “Düş ve Yazdır” fizikiden düşer; defterde Nakil’e yazar, Tahditsiz oradan “Düşüldü” deyince azalır. Defterden alınan ve daha önce düşülen miktar ikinci kez düşülmez. Karttaki “Tutanak” yazısı, “Düşüldü” deyince silinir." },
       { hedef: "#countProgressWrap", sart: true, baslik: "Bugünkü sayım", metin: "Bugün rafta sayılıp işaretlenen malzeme oranını gösterir; ertesi gün sıfırdan başlar." },
     ]),
     ...bolumle("Arama ve süzme", [
