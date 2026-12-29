@@ -564,6 +564,18 @@
     return { ad: adaylar.length ? adaylar[0].ad : "", emin: false };
   }
 
+  // ---------- ön bakış ----------
+  // Küçültülmüş sayfada tek bir tasnif numarası ya da form sözcüğü yeter; yoksa belge alakasızdır
+  async function formaBenziyor(sayfa, motor) {
+    const o = Math.min(1, 1600 / Math.max(sayfa.width, sayfa.height));
+    const [c, x] = beyazTuval(sayfa.width * o, sayfa.height * o);
+    x.drawImage(sayfa, 0, 0, c.width, c.height);
+    const gri = griVeri(c);
+    const kelimeler = await motor.kelimeler(ikiliTuval(ikili(gri, 41, 16), gri.w, gri.h), { psm: "11" });
+    const metin = kelimeler.map((k) => k.text).join(" ");
+    return !!kodBul(metin) || /TALEP|TASN|MALZEME|FORMU/.test(metin.toLocaleUpperCase("tr"));
+  }
+
   // ---------- dosya → sayfa görüntüleri ----------
   function olcekli(kaynak, w, h) {
     const boy = Math.max(w, h), o = Math.min(2600 / boy, Math.max(1, 2200 / boy));
@@ -643,16 +655,39 @@
   // ---------- ana giriş ----------
   async function oku(dosya, secenek = {}) {
     const durum = secenek.durum || (() => {});
+    // "Vazgeç": beklenen okuma hemen bırakılır, okuma işçisi kapatılır
+    const sinyal = secenek.sinyal;
+    const kes = new Promise((_, no) => {
+      const f = () => no(new Error("IPTAL"));
+      if (sinyal) { if (sinyal.aborted) f(); else sinyal.addEventListener("abort", f, { once: true }); }
+    });
+    kes.catch(() => {});
+    const yaris = (p) => Promise.race([p, kes]);
+    const dur = () => { if (sinyal && sinyal.aborted) throw new Error("IPTAL"); };
     durum("Görüntü hazırlanıyor…");
     const pdf = /pdf$/i.test(dosya.type || "") || /\.pdf$/i.test(dosya.name || "");
-    const sayfalar = pdf ? await pdfSayfalari(dosya) : [await resimAc(dosya)];
-    const motor = secenek.motor || await tesseractMotoru(durum);
+    const sayfalar = await yaris(pdf ? pdfSayfalari(dosya) : resimAc(dosya).then((c) => [c]));
+    let ham = secenek.motor;
+    if (!ham) {
+      const acilis = tesseractMotoru(durum);
+      try { ham = await yaris(acilis); }
+      catch (err) { acilis.then((m) => m.kapat(), () => {}); throw err; }
+    }
+    const motor = { kelimeler: (c, o) => (dur(), yaris(ham.kelimeler(c, o))), metin: (c, o) => (dur(), yaris(ham.metin(c, o))) };
     const sonuc = { satirlar: [], talepEden: "", talepEdenEmin: false };
     try {
-      for (const ham of sayfalar) {
-        for (const donus of [0, 180]) {
+      for (const resim of sayfalar) {
+        durum("Belgeye bakılıyor…");
+        let ilk = await duzelt(resim, 0), ilkDonus = 0;
+        dur();
+        if (!(await formaBenziyor(ilk, motor))) {
+          ilk = await duzelt(resim, 180); ilkDonus = 180;
+          if (!(await formaBenziyor(ilk, motor))) continue;
+        }
+        for (const donus of [ilkDonus, 180 - ilkDonus]) {
           durum("Belge düzeltiliyor…");
-          const sayfa = await duzelt(ham, donus);
+          const sayfa = donus === ilkDonus ? ilk : await duzelt(resim, donus);
+          dur();
           let kutular = tablolar(sayfa);
           if (!kutular.length) kutular = [{ x: 0, y: 0, w: sayfa.width, h: sayfa.height }];
           // soldan sağa, yukarıdan aşağıya
@@ -673,7 +708,7 @@
         }
       }
     } finally {
-      if (!secenek.motor) await motor.kapat();
+      if (!secenek.motor) await ham.kapat();
     }
     return sonuc;
   }

@@ -119,6 +119,10 @@
     @media screen {
       html:has(div[id$="Modal"]:not(.hidden)), html:has(div[id$="Modal"]:not(.hidden)) body { overflow: hidden; }
       div[id$="Modal"] .overflow-y-auto, div[id$="Modal"] .overflow-auto { overscroll-behavior: contain; }
+      /* iPhone, overflow:hidden olan sayfayı yine kaydırıyor: dokunmatik cihazda sayfa olduğu yere sabitlenir */
+      html.sayfa-kilitli { overscroll-behavior: none; }
+      html.sayfa-kilitli body { position: fixed; left: 0; right: 0; width: 100%; }
+      html.sayfa-kilitli #appShell > header { position: relative; top: var(--kilit-y, 0px); }
     }
     .ts-baslik { display: none; }
     .ts-nakil, .ts-yer { grid-column: 1 / -1; }
@@ -10389,7 +10393,7 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       if (window.TalepOkuma) return Promise.resolve();
       return new Promise((ok, no) => {
         const el = document.createElement("script");
-        el.src = "./talep-okuma.js?v=1";
+        el.src = "./talep-okuma.js?v=2";
         el.onload = () => ok();
         el.onerror = () => { el.remove(); no(new Error("KUTUPHANE")); };
         document.head.appendChild(el);
@@ -10404,7 +10408,16 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       talepCiz();
       await talepFormlariYukle();
     }
+    // süren okumayı bırak: okuma işçisi de kapanır, bilgisayar rahatlar
+    function talepVazgec() {
+      const t = talep;
+      if (!t || !t.okunuyor) return;
+      t.kesici?.abort();
+      t.okunuyor = false;
+      talepCiz();
+    }
     function talepKapat() {
+      talepVazgec();
       document.getElementById("talepModal").classList.add("hidden");
     }
     async function talepFormlariYukle() {
@@ -10499,7 +10512,8 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       alan.classList.toggle("hidden", !t.satirlar.length || !!t.okunuyor);
       const kaydirma = govde.scrollTop;
       if (t.okunuyor) {
-        govde.innerHTML = `<div class="py-16 text-center space-y-3"><div class="mx-auto w-10 h-10 rounded-full border-4 border-slate-300 border-t-violet-600 animate-spin"></div><p id="talepDurum" class="text-sm font-bold">${escapeHtml(t.durum || "Okunuyor…")}</p><p class="text-[11px] text-slate-500">Bu pencereyi kapatmayın.</p></div>`;
+        govde.innerHTML = `<div class="py-16 text-center space-y-3"><div class="mx-auto w-10 h-10 rounded-full border-4 border-slate-300 border-t-violet-600 animate-spin"></div><p id="talepDurum" class="text-sm font-bold">${escapeHtml(t.durum || "Okunuyor…")}</p><p class="text-[11px] text-slate-500">Bilgisayarda ve eski cihazlarda birkaç dakika sürebilir.</p>
+          <button type="button" data-talep="vazgec" class="h-11 px-8 rounded-xl border border-slate-300 dark:border-slate-600 text-sm font-extrabold">Vazgeç</button></div>`;
         return;
       }
       const secim = `<div class="grid ${dokunmatikCihaz() ? "grid-cols-2" : "grid-cols-1"} gap-2">
@@ -10565,23 +10579,26 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       const t = talep;
       if (!dosya || !t || t.okunuyor) return;
       t.okunuyor = true;
+      const kesici = (t.kesici = new AbortController());
       t.durum = "Okuyucu hazırlanıyor…";
       talepCiz();
-      const durum = (m) => { t.durum = m; const el = document.getElementById("talepDurum"); if (el) el.textContent = m; };
+      const durum = (m) => { if (kesici.signal.aborted) return; t.durum = m; const el = document.getElementById("talepDurum"); if (el) el.textContent = m; };
       let sonuc = null, hata = "";
       try {
         await talepOkuyucuYukle();
-        sonuc = await window.TalepOkuma.oku(dosya, { durum, bilinenAdlar: talepAdlari() });
+        sonuc = await window.TalepOkuma.oku(dosya, { durum, bilinenAdlar: talepAdlari(), sinyal: kesici.signal });
       } catch (err) {
+        if (kesici.signal.aborted) return;
         console.error(err);
         hata = String(err?.message || "") === "KUTUPHANE" || !navigator.onLine
           ? "Okuma paketi indirilemedi. İnternet bağlantısını kontrol edip yeniden deneyin."
           : "Belge okunamadı. Daha yakından, düz ve aydınlık bir fotoğrafla yeniden deneyin.";
       }
+      if (kesici.signal.aborted) return;
       t.okunuyor = false;
       if (talep !== t) return;
       if (hata) showToast(hata, true);
-      else if (!sonuc.satirlar.length) showToast("Bu görüntüde tasnif numarası bulunamadı. Formu daha yakından ve düz çekin.", true);
+      else if (!sonuc.satirlar.length) showToast("Bu belge talep formuna benzemiyor, tasnif numarası bulunamadı. Form okutuyorsanız daha yakından ve düz çekin.", true);
       else {
         t.satirlar.push(...sonuc.satirlar.map((r) => ({ tasnif_no: r.tasnif_no || "", ad: r.ad || "", miktar: r.miktar || "", birim: r.birim || "", supheli: { ...r.supheli }, resim: r.resim || "", sec: true })));
         if (!t.eden && sonuc.talepEden) { t.eden = sonuc.talepEden; t.edenSupheli = !sonuc.talepEdenEmin; }
@@ -10703,6 +10720,7 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
         const resim = e.target.closest("[data-talep-resim]");
         if (is === "kamera") document.getElementById("talepKamera").click();
         else if (is === "dosya") document.getElementById("talepDosya").click();
+        else if (is === "vazgec") talepVazgec();
         else if (is === "elle" || is === "satir") { talep.satirlar.push(talepBosSatir()); talepCiz(); }
         else if (is === "bosalt") {
           if (await openConfirm("Liste boşaltılsın mı?", "Okunan kalemler silinir; depoda bir şey değişmez.", "Boşalt", "Vazgeç", "warning")) { talep.satirlar = []; talep.eden = ""; talepCiz(); }
@@ -12923,7 +12941,7 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
       document.addEventListener("touchstart", (e) => { dokunX = e.touches[0].clientX; dokunY = e.touches[0].clientY; }, { passive: true });
       document.addEventListener("touchmove", (e) => {
         const pencere = e.target.closest?.('div[id$="Modal"]:not(.hidden)');
-        if (!pencere || e.touches.length > 1 || e.target.matches("input, textarea")) return;
+        if (!pencere || e.touches.length > 1 || (e.target === document.activeElement && e.target.matches("input, textarea"))) return;
         const dx = e.touches[0].clientX - dokunX, dy = e.touches[0].clientY - dokunY;
         dokunX += dx; dokunY += dy;
         const yatay = Math.abs(dx) > Math.abs(dy), yol = yatay ? dx : dy;
@@ -12933,6 +12951,9 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
         }
         if (e.cancelable) e.preventDefault();
       }, { passive: false });
+      const kilitGozcu = new MutationObserver(sayfaKilidi);
+      document.querySelectorAll('div[id$="Modal"]').forEach((m) => kilitGozcu.observe(m, { attributes: true, attributeFilter: ["class"] }));
+      kilitGozcu.observe(document.body, { childList: true });
       initTalepEvents();
       initLabelEvents();
       notOlaylari();
@@ -13339,12 +13360,17 @@ const yaz = (m) => { document.getElementById("surumDurumu").textContent = m; };
 const sizde = `Sizdeki sürüm: ${surumEtiketi()}`;
 if (!navigator.onLine) { yaz(`İnternet yok, denetlenemedi. ${sizde}`); return; }
 yaz("Denetleniyor...");
+for (let kez = 1; kez <= 3; kez++) {
 try {
 const server = await sunucudakiSurum();
 if (server > loaded + 5000) { yaz(`Yeni sürüm var: ${surumEtiketi(server)}. ${sizde}`); sor(server); }
 else yaz(`Güncel ✓ ${sizde}`);
-} catch {
-yaz(`Siteye ulaşılamadı, birazdan yeniden deneyin. ${sizde}`);
+return;
+} catch (err) {
+if (kez < 3) { yaz(`Yanıt alınamadı, yeniden deneniyor (${kez + 1}/3)...`); await new Promise((r) => setTimeout(r, 2000)); continue; }
+const neden = err?.name === "AbortError" ? "yanıt gelmedi" : /^HTTP /.test(err?.message || "") ? `site ${err.message} yanıtı verdi` : "bağlantı kurulamadı";
+yaz(`Siteye ulaşılamadı (${neden}). İnterneti kontrol edin; yazıcının Wi-Fi’sinde internet yoktur. ${sizde}`);
+}
 }
 });
 
@@ -13474,7 +13500,7 @@ function turAdimlari(bolum) {
         { defterde: true, hedef: "#defterBody [data-defter-isaret]", baslik: "Düşüldü", metin: `Kurum sisteminden çıkışını yapınca satırdaki “Düşüldü”ye basıp kaç adet düştüğünü yazın; kalanı listede bekler. Tahditsiz de azalır (Excel'den zaten düştüyse ikinci kez azalmaz), karttaki ${activeDepotCode === "vagon" ? "vagon" : activeDepotCode === "sat4" ? "bölüm" : "makine"} yazısından o adet silinir. Yanlış bastıysanız “Geri al” deyin. Aynı düğme eksik (kırmızı) malzemenin kartında da vardır. Yanlış yazılmış satırı yalnız yönetici siler.` },
         { defterde: true, atlaEger: !allItems.some((it) => cleanNum(it.sistem_sayisi) > cleanNum(it.fiziki_sayisi)), hedef: "#defterEksikBolum [data-defter-ekle]", baslik: "Yazmayan eksikler", metin: "Fiziki sayı Tahditsiz'den az olup defterde satırı olmayanlar listenin altında durur. “Deftere ekle” stoğu değiştirmez; sayım hatasıysa sayıyı düzeltin. Yer olarak karttaki yazı, boşsa “Kalan” yazılır. Birkaçını birden eklemek için kutuları işaretleyip (ya da “Tümünü seç”) “Seçilenleri ekle”ye basın." },
         { defterde: true, hedef: "#btnDefterPaylas", baslik: "Birime gönderin", metin: "“Resim paylaş”, düşülmemiş satırları defter sayfası gibi resim yapar; WhatsApp'tan gönderebilirsiniz." },
-        { defterde: true, defterBolum: "masraf", atlaEger: !yazabilir, hedef: "#btnOpenTalep", baslik: "Talep Formu", metin: "“Masraf yeri” bölümündeki “Talep Formu okut” ile Malzeme Talep Formu’nun fotoğrafını çekin (bilgisayarda taranan dosyayı seçin). Listeyi kâğıtla karşılaştırıp onaylayınca adetler Tahditsiz’e eklenir ve buraya düşülmemiş yazılır. Depoda olmayan malzeme Fiziki 0 ile açılır. Yanlış eklediyseniz aynı pencereden “Geri al”." },
+        { defterde: true, defterBolum: "masraf", atlaEger: !yazabilir, hedef: "#btnOpenTalep", baslik: "Talep Formu", metin: "“Masraf yeri” bölümündeki “Talep Formu okut” ile Malzeme Talep Formu’nun fotoğrafını çekin (bilgisayarda taranan dosyayı seçin). Listeyi kâğıtla karşılaştırıp onaylayınca adetler Tahditsiz’e eklenir ve buraya düşülmemiş yazılır. Depoda olmayan malzeme Fiziki 0 ile açılır. Yanlış eklediyseniz aynı pencereden “Geri al”. Okuma sürerken “Vazgeç” ile durdurabilirsiniz." },
     ]),
     ...bolumle("Etiket Baskısı", !turBul("#btnOpenLabels") ? [] : [
         { etikette: true, hedef: "#btnLabelScan", sonu: "#labelSearch", baslik: "Tek tek ekleyin", metin: "Tasnif no ya da ad yazıp seçin; “📷 Okut” ile raftaki etiketleri art arda okutarak da eklersiniz: kamera açık kalır, bitince “Bitti”ye basın. Ad bu depoda yoksa diğer depoların listesinden, hiçbirinde yoksa etiketin kare kodundan alınır." },
@@ -13513,6 +13539,24 @@ function turAdimlari(bolum) {
   const sonuc = liste.filter((a) => !a.atlaEger && (!a.sart || turBul(a.hedef)));
   if (kapali) els.settingsModal.classList.add("hidden");
   return sonuc;
+}
+
+// Pencere açılınca sayfa bulunduğu yerde sabitlenir, hepsi kapanınca aynı yere dönülür
+let kilitY = null;
+function sayfaKilidi() {
+  const acik = dokunmatikCihaz() && !!document.querySelector('div[id$="Modal"]:not(.hidden)');
+  if (acik && kilitY === null) {
+    kilitY = window.scrollY;
+    document.body.style.top = `-${kilitY}px`;
+    document.body.style.setProperty("--kilit-y", `${kilitY}px`);
+    document.documentElement.classList.add("sayfa-kilitli");
+  } else if (!acik && kilitY !== null) {
+    document.documentElement.classList.remove("sayfa-kilitli");
+    document.body.style.top = "";
+    document.body.style.removeProperty("--kilit-y");
+    window.scrollTo({ top: kilitY, behavior: "instant" });
+    kilitY = null;
+  }
 }
 
 function turPencere(acik) {
@@ -13583,6 +13627,7 @@ function turGoster() {
     const defterdeki = adim.defterBolum || defterBolumleri()[0];
     if (adim.defterde && defterSekme !== defterdeki) { defterSekme = defterdeki; renderDefter(); }
   }
+  sayfaKilidi();
   t.kok.querySelector(".tur-sayac").textContent = `${adim.grup ? adim.grup + " · " : ""}${t.sira + 1} / ${t.adimlar.length}`;
   t.kok.querySelector(".tur-baslik").textContent = adim.baslik;
   t.kok.querySelector(".tur-metin").textContent = adim.metin;
@@ -13601,6 +13646,7 @@ function turKapat() {
   turDurumu = null;
   clearInterval(t.zamanlayici);
   if (t.bolum === "depo") { turPencere(false); turDefter(false); turEtiket(false); turTuketim(false); }
+  sayfaKilidi();
   window.scrollTo(0, t.baslangicY);
   window.removeEventListener("resize", turYerlestir);
   window.removeEventListener("scroll", turYerlestir, true);
