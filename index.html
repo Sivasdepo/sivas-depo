@@ -1087,6 +1087,7 @@
           <p id="defterAlt" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnDefterIndir" type="button" class="hidden h-9 px-3 rounded-xl bg-slate-600 hover:bg-slate-500 text-white text-xs font-extrabold transition">⬇️ İndir</button>
           <button id="btnDefterPaylas" type="button" class="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition">📤 Resim paylaş</button>
           <button id="btnCloseDefter" type="button" aria-label="Kapat"
             class="w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none flex items-center justify-center">×</button>
@@ -2217,7 +2218,7 @@ let zoomIndex = 0;
         "btnOpenTuketim", "tuketimModal", "tuketimAlt", "btnTuketimExcel", "btnCloseTuketim", "tuketimDonem", "tuketimKac", "tuketimSearch", "tuketimBody", "tuketimAltBar", "tuketimHepsi", "btnTuketimUygula",
         "btnExcelGeri", "excelGeriModal", "excelGeriAlt", "btnCloseExcelGeri", "excelGeriBody", "takipSummaryIcon", "takipSummaryBtnText",
         "btnOpenHistory", "btnOpenPrintReport",
-        "btnOpenDefter", "defterModal", "defterTitle", "defterAlt", "btnCloseDefter", "btnDefterBekleyen", "btnDefterDusulen", "defterSearch", "defterBody", "btnDefterPaylas",
+        "btnOpenDefter", "defterModal", "defterTitle", "defterAlt", "btnCloseDefter", "btnDefterBekleyen", "btnDefterDusulen", "defterSearch", "defterBody", "btnDefterPaylas", "btnDefterIndir",
         "confirmMachineError", "confirmAdetWrap", "confirmAdet0", "confirmEkSatirlar", "btnConfirmEkle", "confirmToplam", "confirmCorrectionWrap", "confirmCorrectionCheck", "countProgressWrap", "countProgressLabel", "countProgressBar",
         "searchInput", "btnClearSearch", "btnVoiceSearch", "regionFilter", "tasnifFilter", "sortSelect",
         "btnViewCards", "btnViewTable", "statusFilterBar", "btnMachineFilter", "btnCriticalFilter",
@@ -8095,6 +8096,8 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       els.btnDefterBekleyen.textContent = "Düşülmemiş";
       els.btnDefterDusulen.textContent = "Düşülen";
       els.btnDefterPaylas.classList.toggle("hidden", !bekleyen);
+      // "İndir" yalnız bilgisayarda: telefonda paylaşım menüsünde "Görüntüyü Kaydet" zaten var
+      els.btnDefterIndir.classList.toggle("hidden", !bekleyen || dokunmatikCihaz());
       defterTurCiz();
     }
     // bölüm düğmeleri; düşülmemiş görünümde her birinde kaç satır beklediği yazar
@@ -8655,9 +8658,9 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       return sayfalar;
     }
 
-    async function defterPaylas() {
+    async function defterResimleri() {
       const liste = defterGorunen();
-      if (!liste.length) { showToast("Paylaşılacak satır yok.", true); return; }
+      if (!liste.length) { showToast("Paylaşılacak satır yok.", true); return null; }
       const dep = getActiveDepot();
       const gun = new Date().toLocaleDateString("tr-TR");
       const dosyalar = [];
@@ -8665,10 +8668,10 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         const blob = await new Promise((ok) => c.toBlob(ok, "image/png"));
         dosyalar.push(new File([blob], `cikis_defteri_${activeDepotCode}_${defterSekme}_${gun}_${i + 1}.png`, { type: "image/png" }));
       }
-      if (navigator.canShare && navigator.canShare({ files: dosyalar })) {
-        try { await navigator.share({ files: dosyalar, title: `${dep.ad} çıkış defteri ${gun}` }); return; }
-        catch (err) { if (err && err.name === "AbortError") return; }
-      }
+      return { dosyalar, baslik: `${dep.ad} çıkış defteri ${gun}` };
+    }
+
+    function dosyalariIndir(dosyalar) {
       for (const f of dosyalar) {
         const url = URL.createObjectURL(f);
         const a = document.createElement("a");
@@ -8676,7 +8679,26 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
       }
+    }
+
+    async function defterPaylas() {
+      const resim = await defterResimleri();
+      if (!resim) return;
+      const { dosyalar, baslik } = resim;
+      if (navigator.canShare && navigator.canShare({ files: dosyalar })) {
+        try { await navigator.share({ files: dosyalar, title: baslik }); return; }
+        catch (err) { if (err && err.name === "AbortError") return; }
+      }
+      dosyalariIndir(dosyalar);
       showToast("Resim indirildi. Galeriden ya da indirilenlerden gönderebilirsiniz.");
+    }
+
+    async function defterIndir() {
+      const resim = await defterResimleri();
+      if (!resim) return;
+      dosyalariIndir(resim.dosyalar);
+      const n = resim.dosyalar.length;
+      showToast(`${n > 1 ? `${n} resim` : "Resim"} İndirilenler klasörüne indi.`);
     }
 
     let gecmisSilinen = new Map();
@@ -12847,6 +12869,7 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
       });
       els.defterSearch.addEventListener("input", renderDefter);
       els.btnDefterPaylas.addEventListener("click", defterPaylas);
+      els.btnDefterIndir.addEventListener("click", defterIndir);
       document.getElementById("btnAylikOzet").addEventListener("click", ozetAc);
       document.getElementById("ozetVazgec").addEventListener("click", () => document.getElementById("ozetModal").classList.add("hidden"));
       document.getElementById("ozetForm").addEventListener("submit", (e) => { e.preventDefault(); ozetYazdir(); });
@@ -13579,7 +13602,7 @@ function turAdimlari(bolum) {
         { defterde: true, hedef: "#btnDefterBekleyen", sonu: "#btnDefterDusulen", baslik: "İki liste", metin: `“Düşülmemiş”: kurum sisteminden henüz çıkışı yapılmayanlar. “Düşülen”: yapılmış olanlar. Aynı gün aynı yere verilen aynı malzeme tek satırda toplanır. Alttaki kutudan ${activeDepotCode === "vagon" ? "vagon" : activeDepotCode === "sat4" ? "bölüm" : "makine"} ya da tasnif no arayın.` },
         { defterde: true, hedef: "#defterBody [data-defter-isaret]", baslik: "Düşüldü", metin: `Kurum sisteminden çıkışını yapınca satırdaki “Düşüldü”ye basıp kaç adet düştüğünü yazın; kalanı listede bekler. Tahditsiz de azalır (Excel'den zaten düştüyse ikinci kez azalmaz), karttaki ${activeDepotCode === "vagon" ? "vagon" : activeDepotCode === "sat4" ? "bölüm" : "makine"} yazısından o adet silinir. Yanlış bastıysanız “Geri al” deyin. Aynı düğme eksik (kırmızı) malzemenin kartında da vardır. Yanlış yazılmış satırı yalnız yönetici siler. Birden çok satırı birlikte düşmek için soldaki kutuları işaretleyip (ya da “Tümünü seç”) üstteki “Düşüldü yap”a basın.` },
         { defterde: true, atlaEger: !allItems.some((it) => cleanNum(it.sistem_sayisi) > cleanNum(it.fiziki_sayisi)), hedef: "#defterEksikBolum [data-defter-ekle]", baslik: "Yazmayan eksikler", metin: "Fiziki sayı Tahditsiz'den az olup defterde satırı olmayanlar listenin altında durur. “Deftere ekle” stoğu değiştirmez; sayım hatasıysa sayıyı düzeltin. Yer olarak karttaki yazı, boşsa “Kalan” yazılır. Birkaçını birden eklemek için kutuları işaretleyip (ya da “Tümünü seç”) “Seçilenleri ekle”ye basın." },
-        { defterde: true, hedef: "#btnDefterPaylas", baslik: "Birime gönderin", metin: "“Resim paylaş”, düşülmemiş satırları defter sayfası gibi resim yapar; WhatsApp'tan gönderebilirsiniz." },
+        { defterde: true, hedef: "#btnDefterPaylas", baslik: "Birime gönderin", metin: "“Resim paylaş”, düşülmemiş satırları defter sayfası gibi resim yapar; WhatsApp'tan gönderebilirsiniz. Bilgisayarda yanındaki “İndir” aynı resmi İndirilenler klasörüne indirir." },
         { defterde: true, defterBolum: "masraf", atlaEger: !yazabilir, hedef: "#btnOpenTalep", baslik: "Talep Formu", metin: "“Masraf yeri” bölümündeki “Talep Formu okut” ile Malzeme Talep Formu’nun fotoğrafını çekin (bilgisayarda taranan dosyayı seçin). Listeyi kâğıtla karşılaştırıp onaylayınca adetler Tahditsiz’e eklenir ve buraya düşülmemiş yazılır. Depoda olmayan malzeme Fiziki 0 ile açılır. Yanlış eklediyseniz aynı pencereden “Geri al”. Okuma sürerken “Vazgeç” ile durdurabilirsiniz." },
     ]),
     ...bolumle("Etiket Baskısı", !turBul("#btnOpenLabels") ? [] : [
