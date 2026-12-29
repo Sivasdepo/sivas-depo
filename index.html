@@ -115,6 +115,11 @@
     /* teslim tutanağı: telefonda kart, bilgisayarda tek satır */
     .ts-ust { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #notModal { z-index: 45; }
+    /* pencere açıkken parmak arkadaki sayfayı kaydırmasın (yazdırmayı etkilemesin diye yalnız ekranda) */
+    @media screen {
+      html:has(div[id$="Modal"]:not(.hidden)), html:has(div[id$="Modal"]:not(.hidden)) body { overflow: hidden; }
+      div[id$="Modal"] .overflow-y-auto, div[id$="Modal"] .overflow-auto { overscroll-behavior: contain; }
+    }
     .ts-baslik { display: none; }
     .ts-nakil { grid-column: 1 / -1; }
     .ts-satir { display: grid; gap: 6px; align-items: center; grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr) 32px; grid-template-areas: "no tasnif tasnif tasnif sil" "ad ad ad ad ad" "miktar miktar birim siparis siparis" "stok stok stok stok stok"; }
@@ -8609,7 +8614,6 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
         const sil = e.target.closest("[data-not-sil]");
         if (sil) notSil(Number(sil.dataset.notSil));
         else if (e.target.closest("[data-not-gecmis]")) { notGecmisAcik = !notGecmisAcik; notlariCiz(); }
-        else if (e.target === pencere && !document.getElementById("notMetin").value.trim()) notlariKapat();
       });
       document.addEventListener("visibilitychange", () => { if (!document.hidden && authSession) notlariGoster(true); });
       setInterval(() => { if (!document.hidden && authSession) notlariYukle(); }, 60000);
