@@ -8424,7 +8424,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
 
     // "Tamam" denen not silinmez, yalnız bu hesabın ekranından kalkar (diğer cihazlarında da)
     const NOT_OKUNAN_TABLE = "ekip_not_okunan";
-    let notOkunan = new Set(), notCizilen = new Set();
+    let notOkunan = new Set(), notCizilen = new Set(), notGecmisAcik = false;
     const notOkunanAnahtari = () => `sivas_depo_not_okunan:${String(authSession?.user?.email || "").toLowerCase()}`;
     // sunucuya henüz yazılamayan işaretler cihazda bekler
     function notBekleyenOku() {
@@ -8478,23 +8478,38 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       document.getElementById("notBtnText").textContent = `Notlar${n ? ` (${n})` : ""}`;
     }
 
+    // geçmiş ayrı düğmeyle değil, en üstteki (son) mesaja dokununca altında açılır
     function notlariCiz() {
       const ben = String(authSession?.user?.email || "").toLowerCase();
       const yeni = notOkunmamis();
-      document.getElementById("notListe").innerHTML = yeni.length ? yeni.map((n) => `
-        <div data-not class="rounded-2xl border ${Number(n.id) > notEskiGorulen ? "border-amber-400 bg-amber-50 dark:bg-amber-950/30" : "border-slate-200 dark:border-slate-700"} p-3 space-y-1.5">
+      const son = yeni[0] || notlar[0];
+      const eski = notlar.filter((n) => n !== son && !yeni.includes(n));
+      const kart = (n, sonMu) => {
+        const okundu = notOkunan.has(Number(n.id));
+        return `
+        <div ${okundu ? "data-not-eski" : "data-not"}${sonMu ? ` data-not-gecmis role="button" tabindex="0" aria-expanded="${notGecmisAcik}"` : ""} class="rounded-2xl border ${okundu ? "border-slate-200 dark:border-slate-700 opacity-75" : Number(n.id) > notEskiGorulen ? "border-amber-400 bg-amber-50 dark:bg-amber-950/30" : "border-slate-200 dark:border-slate-700"}${sonMu ? " cursor-pointer" : ""} p-3 space-y-1.5">
           <p class="text-sm whitespace-pre-wrap break-words">${escapeHtml(n.metin)}</p>
           <div class="flex items-center justify-between gap-2">
             <span class="text-[11px] text-slate-500 dark:text-slate-400"><strong>${escapeHtml(shortUserLabel(n.yazan_email))}</strong> • ${formatDateTimeTr(n.created_at)}</span>
             ${String(n.yazan_email).toLowerCase() === ben || adminDepots.length ? `<button type="button" data-not-sil="${Number(n.id)}" class="h-7 px-2 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-[11px] font-bold">🗑 Sil</button>` : ""}
           </div>
-        </div>`).join("") : '<p class="py-6 text-center text-slate-500">Not yok.</p>';
+          ${sonMu ? `<p class="text-[11px] font-bold text-sky-700 dark:text-sky-400">${notGecmisAcik ? "▴ Geçmişi kapatmak için dokunun" : "▾ Geçmiş için dokunun"}</p>` : ""}
+        </div>`;
+      };
+      let html = yeni.length ? "" : `<p class="py-3 text-center text-slate-500">${notlar.length ? "Yeni not yok. Son mesaj:" : "Henüz not yok."}</p>`;
+      if (son) html += kart(son, true) + yeni.slice(1).map((n) => kart(n, false)).join("");
+      if (son && notGecmisAcik) {
+        html += `<p class="pt-2 text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Geçmiş</p>`
+          + (eski.length ? eski.map((n) => kart(n, false)).join("") : `<p class="pb-2 text-center text-slate-500">Daha eski not yok.</p>`);
+      }
+      document.getElementById("notListe").innerHTML = html;
       notCizilen = new Set(yeni.map((n) => Number(n.id)));
     }
 
     function notlariAc() {
       if (turDurumu) { notBekliyor = true; return; }
       notEskiGorulen = notGorulen();
+      notGecmisAcik = false;
       document.getElementById("notModal").classList.remove("hidden");
       notlariCiz();
       safeStorageSet("local", notAnahtari(), String(notEnYeni()));
@@ -8506,7 +8521,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       const ids = notOkunmamis().map((n) => Number(n.id)).filter((id) => notCizilen.has(id));
       if (!ids.length) { notlariKapat(); return; }
       const onay = await openConfirm(ids.length > 1 ? "Notlar Silinsin mi?" : "Not Silinsin mi?",
-        `${ids.length > 1 ? `${ids.length} not` : "Not"} silinecek, emin misiniz? Yalnız sizin ekranınızdan silinir; henüz okumayanlarda durur.`, "Evet, sil", "Vazgeç", "danger");
+        `${ids.length > 1 ? `${ids.length} not` : "Not"} silinecek, emin misiniz? Yalnız sizin ekranınızdan silinir, geçmişte durur; henüz okumayanlarda kalır.`, "Evet, sil", "Vazgeç", "danger");
       if (!onay || !authSession) return;
       notlariKapat();
       ids.forEach((id) => notOkunan.add(id));
@@ -8583,10 +8598,17 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       document.getElementById("btnOpenNotlar").addEventListener("click", async () => { notlariAc(); await notlariYukle(); });
       document.getElementById("btnNotKapat").addEventListener("click", notlariKapat);
       document.getElementById("btnNotTamam").addEventListener("click", notTamam);
+      pencere.addEventListener("keydown", (e) => {
+        if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-not-gecmis]")) {
+          e.preventDefault(); notGecmisAcik = !notGecmisAcik; notlariCiz();
+          document.querySelector("#notListe [data-not-gecmis]")?.focus();
+        }
+      });
       document.getElementById("notForm").addEventListener("submit", (e) => { e.preventDefault(); notEkle(); });
       pencere.addEventListener("click", (e) => {
         const sil = e.target.closest("[data-not-sil]");
         if (sil) notSil(Number(sil.dataset.notSil));
+        else if (e.target.closest("[data-not-gecmis]")) { notGecmisAcik = !notGecmisAcik; notlariCiz(); }
         else if (e.target === pencere && !document.getElementById("notMetin").value.trim()) notlariKapat();
       });
       document.addEventListener("visibilitychange", () => { if (!document.hidden && authSession) notlariGoster(true); });
@@ -12240,7 +12262,7 @@ function turAdimlari(bolum) {
       { hedef: "#btnLogout", sart: true, baslik: "Çıkış", metin: "Ortak bir cihazda işiniz bitince buradan çıkın." },
     ]),
     ...bolumle("Özet ve araçlar", [
-      { hedef: "#btnOpenNotlar", sart: true, baslik: "Notlar", metin: "Ekibe not bırakırsınız; uygulamayı açan herkes açılışta görür. Okuyup “Tamam” dediğinizde, onayınızla not yalnız sizin ekranınızdan silinir; okumayanlarda durur. Notu yazan ya da yönetici “Sil” ile herkesten kaldırır." },
+      { hedef: "#btnOpenNotlar", sart: true, baslik: "Notlar", metin: "Ekibe not bırakırsınız; uygulamayı açan herkes açılışta görür. Okuyup “Tamam” dediğinizde, onayınızla not yalnız sizin ekranınızdan silinir; okumayanlarda durur. Son mesaja dokunursanız geçmiş açılır. Notu yazan ya da yönetici “Sil” ile herkesten kaldırır." },
       { hedef: "[data-kpi-filter='all']", sonu: "[data-kpi-filter='deficit']", sart: true, baslik: "Sayaçlar", metin: "Toplam, eşit, fazla ve eksik kalem sayıları. Birine dokununca o liste süzülür." },
       { hedef: "#btnOpenDashboard", sart: true, baslik: "Özet", metin: "Üç deponun sayıları. Bir depoya dokununca yalnız onun son 30 günde en çok çıkanları sıralanır." },
       { hedef: "#btnOpenLabels", sart: true, baslik: "Toplu etiket", metin: "Birden çok malzemenin etiketini birlikte hazırlayıp basar. İçini az sonra göstereceğiz." },
