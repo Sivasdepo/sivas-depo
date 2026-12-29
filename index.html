@@ -1201,6 +1201,18 @@
               <input id="tsAlan" type="text" placeholder="Boş kalabilir" class="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px]" />
             </div>
             <div class="ts-yer">
+              <label for="tsServis" class="block font-semibold text-[11px] mb-1">Servis Müdürlüğü <span class="font-normal text-slate-500">(tutanak yazısına geçer)</span></label>
+              <select id="tsServis" class="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px]">
+                <option value="">Seçilmedi (elle yazılacak)</option>
+                <option value="İnsan Kaynakları ve Mali İşler">İnsan Kaynakları ve Mali İşler</option>
+                <option value="Yolcu">Yolcu</option>
+                <option value="Yük">Yük</option>
+                <option value="Araç Bakım">Araç Bakım</option>
+                <option value="Destek Hizmetleri">Destek Hizmetleri</option>
+                <option value="Satın Alma ve Stok Kontrol">Satın Alma ve Stok Kontrol</option>
+              </select>
+            </div>
+            <div class="ts-yer">
               <label for="tsYer" class="block font-semibold text-[11px] mb-1">Gönderilecek yer <span id="tsYerEtiket" class="font-normal text-slate-500"></span></label>
               <div class="flex gap-2">
                 <input id="tsYer" type="search" autocomplete="off" placeholder="Depo adı ya da kodu yazın" class="flex-1 min-w-0 h-9 px-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px]" />
@@ -8704,8 +8716,8 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
     // ---- MALZEME TESLİM TUTANAĞI ----
     const TESLIM_KEY = "sivas_depo_teslim";
     const TESLIM_SATIR = 25;
-    const TESLIM_BOSLUK = "………………………………";  // birim ve gönderilecek yer elle yazılır
-    const TESLIM_ALANLAR = { tsPlaka: "plaka", tsTarih: "tarih", tsEden: "eden", tsAlan: "alan", tsSiparis: "siparis" };
+    const TESLIM_BOSLUK = "………………………………";  // seçilmeyen birim ve yer elle yazılır
+    const TESLIM_ALANLAR = { tsPlaka: "plaka", tsTarih: "tarih", tsEden: "eden", tsAlan: "alan", tsSiparis: "siparis", tsServis: "servis" };
     let teslim = null;
 
     // ---- tutanakta gönderilecek yer: kurumun depo listesi (yalnız giriş yapana açık tabloda) ----
@@ -8996,7 +9008,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     }
-    function teslimBos() { return { plaka: "", tarih: bugunIso(), eden: "", alan: "", siparis: "", yer: null, satirlar: [] }; }
+    function teslimBos() { return { plaka: "", tarih: bugunIso(), eden: "", alan: "", siparis: "", servis: "", yer: null, satirlar: [] }; }
     function teslimSakla() { safeStorageSet("local", TESLIM_KEY, JSON.stringify(teslim)); }
 
     function teslimYukle() {
@@ -9238,7 +9250,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
         <div class="tutanak">
           <div class="ust"><span class="ust-zaman">${new Date().toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span><span class="depo-adi">${escapeHtml(activeDepotCode === "sat4" ? "Sat4" : getActiveDepot().ad)}</span><span></span></div>
           <h1>MALZEME TESLİM TUTANAĞI</h1>
-          <p class="metin">Aşağıda tasnifi, miktarı ve ismi yazılı <span class="duz">(${yaziylaSayi(satirlar.length)}</span>) kalem malzeme <span class="duz">${TESLIM_BOSLUK}</span> Servis Müdürlüğü işyerlerinden ${teslim.yer ? escapeHtml(yerCumle(teslim.yer)) : `<span class="duz">${TESLIM_BOSLUK}</span>`} gönderilmek üzere tam ve sağlam olarak teslim edilmiştir. İş bu tutanak bir sayfa ve iki nüsha olarak düzenlenmiştir.</p>
+          <p class="metin">Aşağıda tasnifi, miktarı ve ismi yazılı <span class="duz">(${yaziylaSayi(satirlar.length)}</span>) kalem malzeme ${teslim.servis ? escapeHtml(teslim.servis) : `<span class="duz">${TESLIM_BOSLUK}</span>`} Servis Müdürlüğü işyerlerinden ${teslim.yer ? escapeHtml(yerCumle(teslim.yer)) : `<span class="duz">${TESLIM_BOSLUK}</span>`} gönderilmek üzere tam ve sağlam olarak teslim edilmiştir. İş bu tutanak bir sayfa ve iki nüsha olarak düzenlenmiştir.</p>
           <div class="arac"><div><b>ARAÇ PLAKA/ VAGON NO:</b> <span class="plaka">${escapeHtml(teslim.plaka || "")}</span></div><div><b>Tarih:</b> ${tarih}</div></div>
           <div class="kisiler">${kisi("TESLİM EDEN:", teslim.eden)}${kisi("TESLİM ALAN:", teslim.alan)}</div>
           <table>
@@ -12666,7 +12678,7 @@ function turAdimlari(bolum) {
       { hedef: "#btnOpenTuketim", sart: true, baslik: "Tüketim raporu", metin: "Hangi malzemeden ay ay ne kadar verildiğini gösterir ve kritik seviye önerir. İçini az sonra göstereceğiz." },
       { hedef: "#btnOpenIstisnai", sart: true, baslik: "İstisnai liste", metin: "Bu depoda Düzenle’den eklediğiniz malzemeler burada; her deponun listesi ayrıdır. WhatsApp metni ya da Excel gönderin; malzemeyi çıkınca 🗑 ile silin. Listedekilerin kartında 📋 görünür." },
       { hedef: "#btnOpenHistory", sart: true, baslik: "Geçmiş", metin: "Kim, ne zaman, neyi değiştirdi. Excel'e de aktarılır." + (isAdmin ? " Silineni “Silme” satırındaki “↩ Geri Al” ile ya da “Silinenler” düğmesinden geri alırsınız. Silinen malzeme aynı tasnifle yeniden eklenirse fotoğrafı da gelir. İstemediğiniz kaydı “🗑 Sil” ile geçmişten kaldırabilirsiniz; sayılar değişmez." : "") },
-      { hedef: "#btnOpenPrintReport", sart: true, baslik: "Tutanaklar", metin: "Malzeme teslim tutanağı, sayım fark tutanağı, eksik ve kritik (sipariş) listesi hazırlayıp yazdırır. Teslim tutanağında “Listeden Seç” ile malzemeleri işaretleyip “Tutanağa Ekle” deyin; çıkış defterinden adetleriyle de alınır. “Gönderilecek yer”de depoyu adıyla ya da koduyla arayıp seçin: adı tutanak yazısına ve Nakil’e geçer. “Stok nakil sipariş no” kutusuna yazdığınız numara bütün satırlara geçer. Yazdırırken stoktan düşülsün mü diye sorar: “Düş ve Yazdır” fizikiden düşer; defterde Nakil’e yazar, Tahditsiz oradan “Düşüldü” deyince azalır. Defterden alınan ve daha önce düşülen miktar ikinci kez düşülmez. Karttaki “Tutanak” yazısı, “Düşüldü” deyince silinir." },
+      { hedef: "#btnOpenPrintReport", sart: true, baslik: "Tutanaklar", metin: "Malzeme teslim tutanağı, sayım fark tutanağı, eksik ve kritik (sipariş) listesi hazırlayıp yazdırır. Teslim tutanağında “Listeden Seç” ile malzemeleri işaretleyip “Tutanağa Ekle” deyin; çıkış defterinden adetleriyle de alınır. “Servis Müdürlüğü”nü listeden, “Gönderilecek yer”de depoyu adıyla ya da koduyla arayıp seçin: ikisi de tutanak yazısına geçer, yer Nakil’e de yazılır. “Stok nakil sipariş no” kutusuna yazdığınız numara bütün satırlara geçer. Yazdırırken stoktan düşülsün mü diye sorar: “Düş ve Yazdır” fizikiden düşer; defterde Nakil’e yazar, Tahditsiz oradan “Düşüldü” deyince azalır. Defterden alınan ve daha önce düşülen miktar ikinci kez düşülmez. Karttaki “Tutanak” yazısı, “Düşüldü” deyince silinir." },
       { hedef: "#countProgressWrap", sart: true, baslik: "Bugünkü sayım", metin: "Bugün rafta sayılıp işaretlenen malzeme oranını gösterir; ertesi gün sıfırdan başlar." },
     ]),
     ...bolumle("Arama ve süzme", [
