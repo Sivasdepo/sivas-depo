@@ -1045,7 +1045,7 @@
         <input id="defterEkleAdet" type="text" inputmode="decimal" autocomplete="off" class="mt-1 w-full h-12 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-center text-lg font-extrabold" /></label>
       <label class="block text-[11px] font-bold">Nereye verildi?
         <input id="defterEkleNereye" type="text" maxlength="120" autocomplete="off" class="mt-1 w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-sm" /></label>
-      <p id="defterEkleNot" class="text-[11px] text-slate-500 dark:text-slate-400">Bilmiyorsanız “Kalan” kalsın. Stok sayısı değişmez.</p>
+      <p id="defterEkleNot" class="text-[11px] text-slate-500 dark:text-slate-400">Yer, karttaki yazıdan gelir; yazı yoksa “Kalan” kalır. Stok sayısı değişmez.</p>
       <p id="defterEkleUyari" class="hidden text-xs font-bold text-center text-rose-600"></p>
       <div class="flex gap-2">
         <button id="defterEkleVazgec" type="button" class="flex-1 h-11 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-bold">Vazgeç</button>
@@ -8185,6 +8185,28 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         .sort((a, b) => String(a.it.tasnif_no).localeCompare(String(b.it.tasnif_no), "tr"));
     }
 
+    // karttaki makine yazısı → deftere yazılacak yer(ler). Adetli yazılanlar ayrı satır olur; yazı yoksa "Kalan"
+    function defterYerParcalari(it, acik) {
+      const yerler = parseMachineEntries(it.makine_no).filter((e) => e.key !== normTr("Kalan"));
+      // defterde o yere zaten bekleyen adet ikinci kez o yere yazılmaz
+      const yazili = (key) => defterSatirlar.filter((r) => String(r.malzeme_id) === String(it.id) && !r.dusuldu_zamani && normTr(r.nereye) === key)
+        .reduce((t, r) => t + cleanNum(r.miktar), 0);
+      const parcalar = [];
+      let kalan = acik;
+      for (const e of yerler.filter((x) => x.hasQty)) {
+        const adet = cleanNum(Math.min(cleanNum(e.qty - yazili(e.key)), kalan));
+        if (adet > 0) { parcalar.push({ nereye: e.label, miktar: adet }); kalan = cleanNum(kalan - adet); }
+      }
+      if (kalan > 0) parcalar.push({ nereye: yerler.filter((x) => !x.hasQty).map((x) => x.label).join(", ") || "Kalan", miktar: kalan });
+      return parcalar;
+    }
+    // yazılan yer(ler) kartta zaten var mı
+    function kartNotundaVar(not, nereye, yalnizAdetsiz = false) {
+      const kayitlar = parseMachineEntries(not).filter((e) => !yalnizAdetsiz || !e.hasQty);
+      const yerler = parseMachineEntries(nereye);
+      return yerler.length > 0 && yerler.every((p) => kayitlar.some((e) => e.key === p.key));
+    }
+
     const defterEksikSecili = new Set();   // topluca eklemek için işaretlenenler
     function defterEksikHtml() {
       const secim = canWrite();
@@ -8237,16 +8259,20 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       if (!navigator.onLine || isOfflineMode) { showToast("Deftere eklemek için internet gerekli.", true); return; }
       defterTopluMesgul = true;
       try {
-        if (!(await openConfirm("Deftere ekle", `${secilen.length} malzeme, her biri eksik adedi kadar ve yeri “Kalan” olarak deftere yazılsın mı? Stok sayıları değişmez.`, "Ekle", "Vazgeç", "warning"))) return;
+        if (!(await openConfirm("Deftere ekle", `${secilen.length} malzeme, her biri eksik adedi kadar deftere yazılsın mı? Yer olarak karttaki “${getActiveDepot().takipEtiketi}” yazısı, boşsa “Kalan” yazılır. Stok sayıları değişmez.`, "Ekle", "Vazgeç", "warning"))) return;
         await ensureValidSession();
         const dugme = els.defterBody.querySelector("[data-eksik-toplu]");
         let eklenen = 0;
         for (const [sira, { it, acik }] of secilen.entries()) {
           if (dugme) { dugme.disabled = true; dugme.textContent = `Ekleniyor ${sira + 1}/${secilen.length}`; }
-          const resp = await fetch(`${supabaseUrl}/rest/v1/rpc/defter_eksik_ekle`, {
-            method: "POST", headers: buildHeaders(true, false), body: JSON.stringify({ p_malzeme_id: Number(it.id), p_miktar: acik, p_nereye: "Kalan" }),
-          }).catch(() => null);
-          if (resp?.ok) { eklenen++; defterEksikSecili.delete(Number(it.id)); }
+          let oldu = true;
+          for (const p of defterYerParcalari(it, acik)) {
+            const resp = await fetch(`${supabaseUrl}/rest/v1/rpc/defter_eksik_ekle`, {
+              method: "POST", headers: buildHeaders(true, false), body: JSON.stringify({ p_malzeme_id: Number(it.id), p_miktar: p.miktar, p_nereye: p.nereye }),
+            }).catch(() => null);
+            if (!resp?.ok) { oldu = false; break; }
+          }
+          if (oldu) { eklenen++; defterEksikSecili.delete(Number(it.id)); }
         }
         if (eklenen) gunlukKaydet(`Defter: ${eklenen} malzeme topluca eklendi`);
         const olmayan = secilen.length - eklenen;
@@ -8275,7 +8301,9 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       document.getElementById("defterEkleBaslik").textContent = `${kayit.it.tasnif_no} ${kayit.it.sistem_adi}`;
       const adet = document.getElementById("defterEkleAdet");
       adet.value = String(kayit.acik).replace(".", ",");
-      document.getElementById("defterEkleNereye").value = "Kalan";
+      const parcalar = defterYerParcalari(kayit.it, kayit.acik);
+      document.getElementById("defterEkleNereye").value = parcalar.length === 1 ? parcalar[0].nereye
+        : parcalar.map((p) => p.nereye).filter((y) => y !== "Kalan").join(", ");
       defterEkleKontrol();
       document.getElementById("defterEkleModal").classList.remove("hidden");
     }
@@ -8291,7 +8319,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       const sis = cleanNum(defterEkleSecili.it.sistem_sayisi);
       document.getElementById("defterEkleNot").textContent = defterEkleSecili.dusulecek
         ? `Bu eksik defterde yazmıyor: deftere “düşüldü” olarak eklenir${gecerli ? `, Tahditsiz ${formatNum(sis)} → ${formatNum(cleanNum(sis - adet))} olur` : ""}. Sayım hatasıysa Vazgeç deyip sayıyı düzeltin.`
-        : "Bilmiyorsanız “Kalan” kalsın. Stok sayısı değişmez.";
+        : "Yer, karttaki yazıdan gelir; yazı yoksa “Kalan” kalır. Stok sayısı değişmez.";
     }
 
     function defterEkleKapat() {
@@ -8314,7 +8342,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         if (kayit.dusulecek) { await defterEkleyipDus(kayit, Number(await resp.json()), adet, nereye); return; }
         // makine yazıldıysa karttaki nota da işlenir; "Düşüldü" deyince oradan silinir
         gunlukKaydet(`Defter: ${String(kayit.it.sistem_adi || kayit.it.tasnif_no).slice(0, 40)} ${formatNum(adet)} adet eklendi`);
-        await defterTakipNotu({ kaynak: "eksik", depo_kodu: activeDepotCode, malzeme_id: kayit.it.id, tasnif_no: kayit.it.tasnif_no, nereye, miktar: adet }, false);
+        if (!kartNotundaVar(kayit.it.makine_no, nereye)) await defterTakipNotu({ kaynak: "eksik", depo_kodu: activeDepotCode, malzeme_id: kayit.it.id, tasnif_no: kayit.it.tasnif_no, nereye, miktar: adet }, false);
         await loadDefter();
         loadMaterials(false, true);
         showToast(`${kayit.it.tasnif_no} deftere eklendi.`);
@@ -8334,6 +8362,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       loadMaterials(false, true);
       if (!sonuc.length) { showToast("Deftere eklendi ama “Düşüldü” yapılamadı. Karttan yeniden basın.", true); return; }
       const satir = { id: Number(sonuc[0].id), depo_kodu: activeDepotCode, malzeme_id: kayit.it.id, tasnif_no: kayit.it.tasnif_no, ad: kayit.it.sistem_adi, miktar: adet, nereye, kaynak: "eksik" };
+      await defterTakipNotu(satir, true);
       gunlukKaydet(`Defter: ${String(satir.ad || satir.tasnif_no).slice(0, 40)} ${formatNum(adet)} adet düşüldü`);
       showToast(`${satir.tasnif_no}: ${formatNum(adet)} adet düşüldü.`, false,
         { label: "Geri Al", onClick: () => defterIsaretle(satir, false, false) });
@@ -8348,6 +8377,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         const kayit = resp.ok ? (await resp.json())[0] : null;
         if (!kayit) return;
         const mevcut = String(kayit.makine_no || "");
+        if (!dusuldu && kartNotundaVar(mevcut, satir.nereye, true)) return;
         const yeni = dusuldu ? takipNotundanDus(mevcut, satir.nereye, satir.miktar) : mergeMachineNo(mevcut, satir.nereye, cleanNum(satir.miktar));
         if (yeni === mevcut.trim()) return;
         await patchMaterialForDepot(satir.depo_kodu, satir.malzeme_id, { makine_no: yeni }, { makine_no: kayit.makine_no });
@@ -13067,7 +13097,7 @@ function turAdimlari(bolum) {
         { defterde: true, hedef: "#defterTurler", baslik: "Bölümler", metin: `${defterBolumleri().includes("siparis") ? "Karttan verdiğiniz “Sipariş”e düşer; verirken “Masraf yeri” seçerseniz oraya." : "Karttan verdiğiniz “Masraf yeri”ne düşer."} Teslim tutanağında “Düş ve Yazdır” dedikleriniz “Nakil”e düşer; orada bize bağlı depolar ile bağlı olmayanlar ayrı başlıkta durur. Her bölümde kurum sisteminden düşünce “Düşüldü”ye basın.` },
         { defterde: true, hedef: "#btnDefterBekleyen", sonu: "#btnDefterDusulen", baslik: "İki liste", metin: `“Düşülmemiş”: kurum sisteminden henüz çıkışı yapılmayanlar. “Düşülen”: yapılmış olanlar. Aynı gün aynı yere verilen aynı malzeme tek satırda toplanır. Alttaki kutudan ${activeDepotCode === "vagon" ? "vagon" : activeDepotCode === "sat4" ? "bölüm" : "makine"} ya da tasnif no arayın.` },
         { defterde: true, hedef: "#defterBody [data-defter-isaret]", baslik: "Düşüldü", metin: `Kurum sisteminden çıkışını yapınca satırdaki “Düşüldü”ye basıp kaç adet düştüğünü yazın; kalanı listede bekler. Tahditsiz de azalır (Excel'den zaten düştüyse ikinci kez azalmaz), karttaki ${activeDepotCode === "vagon" ? "vagon" : activeDepotCode === "sat4" ? "bölüm" : "makine"} yazısından o adet silinir. Yanlış bastıysanız “Geri al” deyin. Aynı düğme eksik (kırmızı) malzemenin kartında da vardır. Yanlış yazılmış satırı yalnız yönetici siler.` },
-        { defterde: true, atlaEger: !allItems.some((it) => cleanNum(it.sistem_sayisi) > cleanNum(it.fiziki_sayisi)), hedef: "#defterEksikBolum [data-defter-ekle]", baslik: "Yazmayan eksikler", metin: "Fiziki sayı Tahditsiz'den az olup defterde satırı olmayanlar listenin altında durur. “Deftere ekle” stoğu değiştirmez; sayım hatasıysa sayıyı düzeltin. Birkaçını birden eklemek için kutuları işaretleyip (ya da “Tümünü seç”) “Seçilenleri ekle”ye basın." },
+        { defterde: true, atlaEger: !allItems.some((it) => cleanNum(it.sistem_sayisi) > cleanNum(it.fiziki_sayisi)), hedef: "#defterEksikBolum [data-defter-ekle]", baslik: "Yazmayan eksikler", metin: "Fiziki sayı Tahditsiz'den az olup defterde satırı olmayanlar listenin altında durur. “Deftere ekle” stoğu değiştirmez; sayım hatasıysa sayıyı düzeltin. Yer olarak karttaki yazı, boşsa “Kalan” yazılır. Birkaçını birden eklemek için kutuları işaretleyip (ya da “Tümünü seç”) “Seçilenleri ekle”ye basın." },
         { defterde: true, hedef: "#btnDefterPaylas", baslik: "Birime gönderin", metin: "“Resim paylaş”, düşülmemiş satırları defter sayfası gibi resim yapar; WhatsApp'tan gönderebilirsiniz." },
     ]),
     ...bolumle("Etiket Baskısı", !turBul("#btnOpenLabels") ? [] : [
