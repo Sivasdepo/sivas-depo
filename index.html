@@ -114,6 +114,7 @@
     }
     /* teslim tutanağı: telefonda kart, bilgisayarda tek satır */
     .ts-ust { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #notModal { z-index: 45; }
     .ts-baslik { display: none; }
     .ts-nakil { grid-column: 1 / -1; }
     .ts-satir { display: grid; gap: 6px; align-items: center; grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr) 32px; grid-template-areas: "no tasnif tasnif tasnif sil" "ad ad ad ad ad" "miktar miktar birim siparis siparis" "stok stok stok stok stok"; }
@@ -539,6 +540,10 @@
       <!-- Hızlı Araçlar Çubuğu + Günlük Sayım İlerlemesi -->
       <section class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button id="btnOpenNotlar" type="button"
+            class="hidden shrink-0 h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 shadow-sm transition">
+            <span>📝</span><span id="notBtnText">Notlar</span>
+          </button>
           <button id="btnOpenDefter" type="button"
             class="shrink-0 h-9 px-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 hover:border-amber-500 text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5 transition">
             <span>📒</span><span>Çıkış Defteri</span>
@@ -942,7 +947,7 @@
       <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
         <div class="min-w-0">
           <h2 id="historyTitle" class="text-base font-extrabold text-slate-900 dark:text-white truncate">Hareket Geçmişi</h2>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">Kim, ne zaman, hangi sayıda değişiklik yaptı? (Son 200 kayıt)</p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Kim, ne zaman, hangi sayıda değişiklik yaptı? (Son 1000 kayıt)</p>
         </div>
         <button id="btnCloseHistory" type="button" aria-label="Kapat"
           class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none flex items-center justify-center">×</button>
@@ -1594,6 +1599,24 @@
           class="w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none flex items-center justify-center">×</button>
       </div>
       <div id="excelGeriBody" class="flex-1 overflow-y-auto p-3 space-y-2 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Ekip notları -->
+  <div id="notModal" class="hidden fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4">
+    <div class="w-full max-w-md max-h-[88vh] flex flex-col rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl text-xs text-slate-800 dark:text-slate-100">
+      <div class="flex items-center justify-between gap-2 px-5 pt-4 pb-2">
+        <h2 class="text-base font-extrabold">📝 Ekip Notları</h2>
+        <button id="btnNotKapat" type="button" aria-label="Kapat" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none">×</button>
+      </div>
+      <div id="notListe" class="flex-1 overflow-y-auto px-5 space-y-2"></div>
+      <form id="notForm" class="px-5 pt-3 pb-4 space-y-2">
+        <textarea id="notMetin" rows="2" maxlength="1000" placeholder="Ekibe not yazın…" aria-label="Yeni not" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none"></textarea>
+        <div class="flex gap-2">
+          <button id="btnNotEkle" type="submit" class="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">Notu Ekle</button>
+          <button id="btnNotTamam" type="button" class="h-10 px-5 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold">Tamam</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -8330,6 +8353,127 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
     const TESLIM_ALANLAR = { tsPlaka: "plaka", tsTarih: "tarih", tsEden: "eden", tsAlan: "alan", tsSiparis: "siparis" };
     let teslim = null;
 
+    // ---- Ekip notları: uygulamayı açan herkes görür ----
+    const NOT_TABLE = "ekip_notlari";
+    let notlar = [], notVar = false, notBekliyor = false, notEskiGorulen = 0, notMesgul = false;
+    const notAnahtari = () => `sivas_depo_not_gorulen:${String(authSession?.user?.email || "").toLowerCase()}`;
+    const notGorulen = () => Number(safeStorageGet("local", notAnahtari()) || 0);
+    const notEnYeni = () => notlar.reduce((m, n) => Math.max(m, Number(n.id)), 0);
+    const notAcikMi = () => !document.getElementById("notModal").classList.contains("hidden");
+
+    async function notlariYukle() {
+      if (!authSession || !navigator.onLine || isOfflineMode) return false;
+      try {
+        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${NOT_TABLE}?select=*&order=id.desc&limit=50`, { headers: buildHeaders(false) }, 8000);
+        const rows = resp.ok ? await resp.json() : null;
+        if (!Array.isArray(rows) || !authSession) return false;
+        notlar = rows; notVar = true;
+        notDugmesi();
+        if (notAcikMi()) notlariCiz();
+        return true;
+      } catch { return false; }
+    }
+
+    function notDugmesi() {
+      const dugme = document.getElementById("btnOpenNotlar");
+      dugme.classList.toggle("hidden", !notVar);
+      const yeni = notEnYeni() > notGorulen();
+      document.getElementById("notBtnText").textContent = `Notlar${notlar.length ? ` (${notlar.length})` : ""}${yeni ? " • yeni" : ""}`;
+    }
+
+    function notlariCiz() {
+      const ben = String(authSession?.user?.email || "").toLowerCase();
+      document.getElementById("notListe").innerHTML = notlar.length ? notlar.map((n) => `
+        <div class="rounded-2xl border ${Number(n.id) > notEskiGorulen ? "border-amber-400 bg-amber-50 dark:bg-amber-950/30" : "border-slate-200 dark:border-slate-700"} p-3 space-y-1.5">
+          <p class="text-sm whitespace-pre-wrap break-words">${escapeHtml(n.metin)}</p>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-500 dark:text-slate-400"><strong>${escapeHtml(shortUserLabel(n.yazan_email))}</strong> • ${formatDateTimeTr(n.created_at)}</span>
+            ${String(n.yazan_email).toLowerCase() === ben || adminDepots.length ? `<button type="button" data-not-sil="${Number(n.id)}" class="h-7 px-2 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-[11px] font-bold shrink-0">🗑 Sil</button>` : ""}
+          </div>
+        </div>`).join("") : '<p class="py-6 text-center text-slate-500">Henüz not yok.</p>';
+    }
+
+    function notlariAc() {
+      if (turDurumu) { notBekliyor = true; return; }
+      notEskiGorulen = notGorulen();
+      document.getElementById("notModal").classList.remove("hidden");
+      notlariCiz();
+      safeStorageSet("local", notAnahtari(), String(notEnYeni()));
+      notDugmesi();
+    }
+
+    function notlariKapat() {
+      if (!notAcikMi()) return;
+      document.getElementById("notModal").classList.add("hidden");
+      turOner(els.appShell.classList.contains("hidden") ? "ana" : "depo");
+    }
+
+    // uygulamaya girince: açılışta not varsa, arka plandan dönünce yalnız yeni not varsa açılır
+    async function notlariGoster(yalnizYeni) {
+      if (!(await notlariYukle()) || !notlar.length || notAcikMi()) return;
+      if (yalnizYeni && (notEnYeni() <= notGorulen() || document.querySelector('div[id$="Modal"]:not(.hidden)'))) return;
+      notlariAc();
+    }
+
+    function notlariSifirla() {
+      notlar = []; notVar = false; notBekliyor = false;
+      document.getElementById("notModal").classList.add("hidden");
+      document.getElementById("notMetin").value = "";
+      document.getElementById("btnOpenNotlar").classList.add("hidden");
+    }
+
+    async function notEkle() {
+      const kutu = document.getElementById("notMetin"), metin = kutu.value.trim();
+      if (!metin || notMesgul) return;
+      if (!navigator.onLine || isOfflineMode) { showToast("Not eklemek için internet gerekli.", true); return; }
+      notMesgul = true;
+      try {
+        await ensureValidSession();
+        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${NOT_TABLE}`, { method: "POST", headers: buildHeaders(true, true), body: JSON.stringify({ metin }) }, 15000);
+        if (!resp.ok) throw new Error("eklenemedi");
+        kutu.value = "";
+        await notlariYukle();
+        notEskiGorulen = notEnYeni();
+        safeStorageSet("local", notAnahtari(), String(notEnYeni()));
+        notlariCiz(); notDugmesi();
+        gunlukKaydet("Ekip notu eklendi");
+        showToast("Not eklendi.");
+      } catch {
+        showToast("Not eklenemedi. İnterneti kontrol edin.", true);
+      } finally { notMesgul = false; }
+    }
+
+    async function notSil(id) {
+      if (!navigator.onLine || isOfflineMode) { showToast("Silmek için internet gerekli.", true); return; }
+      const ok = await openConfirm("Notu Sil", "Bu not herkesten silinsin mi?", "Sil", "Vazgeç", "danger");
+      if (!ok) return;
+      try {
+        await ensureValidSession();
+        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${NOT_TABLE}?id=eq.${id}`, { method: "DELETE", headers: buildHeaders(true, true) }, 15000);
+        if (!resp.ok || !(await resp.json()).length) throw new Error("silinemedi");
+        await notlariYukle();
+        gunlukKaydet("Ekip notu silindi");
+        showToast("Not silindi.");
+      } catch {
+        showToast("Silinemedi. İnterneti ve yetkinizi kontrol edin.", true);
+      }
+    }
+
+    function notOlaylari() {
+      const pencere = document.getElementById("notModal");
+      document.getElementById("btnOpenNotlar").addEventListener("click", async () => { notlariAc(); await notlariYukle(); });
+      document.getElementById("btnNotKapat").addEventListener("click", notlariKapat);
+      document.getElementById("btnNotTamam").addEventListener("click", notlariKapat);
+      document.getElementById("notForm").addEventListener("submit", (e) => { e.preventDefault(); notEkle(); });
+      pencere.addEventListener("click", (e) => {
+        const sil = e.target.closest("[data-not-sil]");
+        if (sil) notSil(Number(sil.dataset.notSil));
+        else if (e.target === pencere && !document.getElementById("notMetin").value.trim()) notlariKapat();
+      });
+      document.addEventListener("visibilitychange", () => { if (!document.hidden && authSession) notlariGoster(true); });
+      setInterval(() => { if (!document.hidden && authSession) notlariYukle(); }, 60000);
+    }
+
     function bugunIso() {
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -10122,6 +10266,7 @@ async function excelRpc(ad, govde) {
     let tuketimIstek = 0;
     const tuketimSecili = new Set();
 
+    const SAT4_ESKI_KAYIT = Date.parse("2026-12-28T20:50:00+03:00");
     function tuketimCikislar(hareketler, defter, depo) {
       const liste = [];
       for (const m of hareketler) {
@@ -10136,8 +10281,9 @@ async function excelRpc(ad, govde) {
           continue;
         }
         let miktar = cleanNum(m.cikis_miktari);
-        // Sat4'te "nereye" isteğe bağlı: eksi düğmesi (ve eski Hızlı Çıkış kayıtları) her zaman çıkıştır
-        if (!(miktar > 0) && depo === "sat4" && (m.islem_turu === "inline_eksi" || m.islem_turu === "hizli_cikis")) miktar = -cleanNum(m.fark_fiziki);
+        // Sat4'te deftere geçmeden önceki kayıtlarda çıkış miktarı yazılmıyordu: o eski eksiltmeler de çıkıştır.
+        // Sonraki miktarsız eksiltme "Sayım düzeltmesi"dir, tüketime sayılmaz.
+        if (!(miktar > 0) && depo === "sat4" && t < SAT4_ESKI_KAYIT && (m.islem_turu === "inline_eksi" || m.islem_turu === "hizli_cikis")) miktar = -cleanNum(m.fark_fiziki);
         if (miktar > 0) liste.push({ malzeme_id: m.malzeme_id, tasnif: m.tasnif_no, ad: m.sistem_adi, miktar, t, kim: m.yapan_email, nereye: m.nereye });
       }
       // kısmi "Düşüldü" satırı böldüyse aynı gün, aynı yer tek çıkış sayılır
@@ -10863,6 +11009,7 @@ for (const it of allItems) { delete localMetaMap[String(it.id)]; photoCache.dele
       await showDepotSelectScreen();
       resumeNotifications();
       zilHazirla();
+      notlariGoster(false);
       if (offlineQueue.length > 0 && navigator.onLine) flushOfflineQueue(false);
       if (navigator.onLine) prefetchAllDepotsCache(false);
     }
@@ -10944,6 +11091,7 @@ async function updateOwnPassword(currentPassword, newPassword) {
       closeBarcode();
       closeScanner();
       serverItems = []; allItems = []; filteredItems = []; depotStats = {};
+      notlariSifirla();
       if (els.confirmModal && !els.confirmModal.classList.contains("hidden")) closeConfirm(false);
       [
         "changePasswordModal",
@@ -11476,6 +11624,7 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
         }
       });
       initLabelEvents();
+      notOlaylari();
       els.btnClosePrintReport.addEventListener("click", () => els.printReportModal.classList.add("hidden"));
       els.btnCancelPrintReport.addEventListener("click", () => els.printReportModal.classList.add("hidden"));
       els.btnDoPrintReport.addEventListener("click", executePrintReport);
@@ -11805,6 +11954,7 @@ if (!els.photoZoomModal.classList.contains("hidden")) {
         if (e.key !== "Escape") return;
         if (!els.confirmModal.classList.contains("hidden")) closeConfirm(false);
         else if (!els.photoZoomModal.classList.contains("hidden")) els.photoZoomModal.classList.add("hidden");
+        else if (notAcikMi()) notlariKapat();
 else if (document.getElementById("changePasswordModal")?.classList.contains("hidden") === false) document.getElementById("changePasswordModal").classList.add("hidden");
         else if (!els.offlineQueueModal.classList.contains("hidden")) els.offlineQueueModal.classList.add("hidden");
         else if (!els.clearAllModal.classList.contains("hidden")) els.clearAllModal.classList.add("hidden");
@@ -11959,6 +12109,7 @@ function turAdimlari(bolum) {
       { hedef: "#btnLogout", sart: true, baslik: "Çıkış", metin: "Ortak bir cihazda işiniz bitince buradan çıkın." },
     ]),
     ...bolumle("Özet ve araçlar", [
+      { hedef: "#btnOpenNotlar", sart: true, baslik: "Notlar", metin: "Ekibe not bırakırsınız; uygulamayı açan herkes açılışta görür. Notu yazan ya da yönetici “Sil” ile kaldırır." },
       { hedef: "[data-kpi-filter='all']", sonu: "[data-kpi-filter='deficit']", sart: true, baslik: "Sayaçlar", metin: "Toplam, eşit, fazla ve eksik kalem sayıları. Birine dokununca o liste süzülür." },
       { hedef: "#btnOpenDashboard", sart: true, baslik: "Özet", metin: "Üç deponun sayıları. Bir depoya dokununca yalnız onun son 30 günde en çok çıkanları sıralanır." },
       { hedef: "#btnOpenLabels", sart: true, baslik: "Toplu etiket", metin: "Birden çok malzemenin etiketini birlikte hazırlayıp basar. İçini az sonra göstereceğiz." },
@@ -12123,6 +12274,7 @@ function turKapat() {
   window.removeEventListener("scroll", turYerlestir, true);
   document.removeEventListener("keydown", turTus, true);
   t.kok.remove();
+  if (notBekliyor) { notBekliyor = false; setTimeout(notlariAc, 300); }
 }
 
 function turAtla() {
@@ -12140,7 +12292,7 @@ function turBaslat(bolum) {
   if (turDurumu) return;
   const ekran = bolum === "ana" ? els.depotSelectScreen : els.appShell;
   if (ekran.classList.contains("hidden") || document.getElementById("updateModal")) return;
-  const acikPencere = ["confirmModal", "settingsModal", "itemModal", "changePasswordModal", "barcodeModal", "defterModal", "labelModal", "tuketimModal"]
+  const acikPencere = ["confirmModal", "settingsModal", "itemModal", "changePasswordModal", "barcodeModal", "defterModal", "labelModal", "tuketimModal", "notModal"]
     .some((id) => { const m = document.getElementById(id); return m && !m.classList.contains("hidden"); });
   if (acikPencere) return;
   const adimlar = turAdimlari(bolum);
