@@ -146,7 +146,8 @@
     #printArea .tutanak th, #printArea .tutanak td { border: 1px solid #1e293b; text-align: left; }
     #printArea .tutanak th { padding: 4px 6px; }
     #printArea .tutanak .ust { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; font-family: Arial, Helvetica, sans-serif; }
-    #printArea .tutanak .ust-zaman { font-size: 8pt; }
+    #printArea .tutanak .alt-zaman { position: relative; height: 0; font-family: Arial, Helvetica, sans-serif; font-size: 8pt; }
+    #printArea .tutanak .alt-zaman span { position: absolute; right: 0; top: 1mm; }
     #printArea .tutanak .depo-adi { font-size: 12pt; font-weight: bold; }
     #printArea .tutanak h1 { margin: 2mm 0 4mm; text-align: center; font-size: 15pt; text-decoration: underline; }
     #printArea .tutanak .metin { margin: 0 0 5mm; text-indent: 9mm; font-size: 12pt; font-weight: bold; line-height: 1.7; }
@@ -1817,6 +1818,21 @@
         <button id="btnTsDusYazdir" type="button" class="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold disabled:opacity-40">Düş ve Yazdır</button>
         <button id="btnTsYalniz" type="button" class="w-full h-10 rounded-xl border border-slate-300 dark:border-slate-700 font-bold">Yalnız Yazdır (stok değişmesin)</button>
         <button id="btnTsDusVazgec" type="button" class="w-full h-9 rounded-xl text-slate-500 font-semibold">Vazgeç</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- iPhone: tutanak PDF olarak hazır -->
+  <div id="tsHazirModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-md max-h-[92vh] flex flex-col gap-3 rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-4 text-xs">
+      <div>
+        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Tutanak hazır</h3>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400">“Yazdır”a basın, açılan menüden yine “Yazdır”ı seçin.</p>
+      </div>
+      <div class="min-h-0 overflow-y-auto rounded-xl border border-slate-300 dark:border-slate-700 bg-white"><img id="tsHazirResim" alt="Tutanak önizlemesi" style="display:block;width:100%" /></div>
+      <div class="space-y-2">
+        <button id="btnTsHazirYazdir" type="button" class="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">Yazdır</button>
+        <button id="btnTsHazirKapat" type="button" class="w-full h-9 rounded-xl text-slate-500 font-semibold">Kapat</button>
       </div>
     </div>
   </div>
@@ -8714,6 +8730,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
 
     // ---- İMZA ALANLI FARK TUTANAĞI / YAZDIR ----
     function openPrintReportModal() {
+      if (ELMA_MOBIL) tutanakYaziTipi();
       try {
         const saved = JSON.parse(safeStorageGet("local", KEYS.signatures) || "null");
         if (saved) {
@@ -9375,7 +9392,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       const kisi = (baslik, ad) => `<div><span class="baslik">${baslik}</span><div class="isim">${escapeHtml(ad || "")}</div></div>`;
       return `
         <div class="tutanak">
-          <div class="ust"><span class="ust-zaman">${new Date().toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span><span class="depo-adi">${escapeHtml(activeDepotCode === "sat4" ? "Sat4" : getActiveDepot().ad)}</span><span></span></div>
+          <div class="ust"><span></span><span class="depo-adi">${escapeHtml(activeDepotCode === "sat4" ? "Sat4" : getActiveDepot().ad)}</span><span></span></div>
           <h1>MALZEME TESLİM TUTANAĞI</h1>
           <p class="metin">Aşağıda tasnifi, miktarı ve ismi yazılı <span class="duz">(${yaziylaSayi(satirlar.length)}</span>) kalem malzeme ${teslim.servis ? escapeHtml(teslim.servis) : `<span class="duz">${TESLIM_BOSLUK}</span>`} Servis Müdürlüğü işyerlerinden ${teslim.yer ? escapeHtml(yerCumle(teslim.yer)) : `<span class="duz">${TESLIM_BOSLUK}</span>`} gönderilmek üzere tam ve sağlam olarak teslim edilmiştir. İş bu tutanak bir sayfa ve iki nüsha olarak düzenlenmiştir.</p>
           <div class="arac"><div><b>ARAÇ PLAKA/ VAGON NO:</b> <span class="plaka">${escapeHtml(teslim.plaka || "")}</span></div><div><b>Tarih:</b> ${tarih}</div></div>
@@ -9384,6 +9401,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
             <thead><tr><th style="width:5%">Sıra</th><th style="width:17%">Tasnifi</th><th style="width:47%">Malzemenin Adı</th><th style="width:8%">Miktarı</th><th style="width:8%">Ölçü<br>Birimi</th><th style="width:15%">Stok Nakil Sipariş</th></tr></thead>
             <tbody>${govde}</tbody>
           </table>
+          <div class="alt-zaman"><span>${new Date().toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span></div>
         </div>`;
     }
 
@@ -9400,11 +9418,146 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       els.printArea.removeAttribute("style");
     }
 
+    // iPhone/iPad yazdırırken kendi kenar boşluğunu, site linkini ve sayfa numarasını ekliyor, yazıyı da dağıtıyor.
+    // Orada tutanak, bilgisayardaki yerleşimin aynısıyla A4 PDF olarak hazırlanır.
+    const ELMA_MOBIL = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const pdfPaylasilir = () => !!navigator.canShare && navigator.canShare({ files: [new File(["x"], "a.pdf", { type: "application/pdf" })] });
+
+    // Calibri iPhone'da yok; aynı ölçülerdeki Carlito indirilir
+    let yaziTipiSozu = null;
+    function tutanakYaziTipi() {
+      if (!yaziTipiSozu) yaziTipiSozu = new Promise((ok) => {
+        const l = document.createElement("link");
+        l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?family=Carlito:wght@400;700&display=swap";
+        l.onload = () => Promise.all(["400", "700"].map((w) => document.fonts.load(`${w} 14px Carlito`, "AaİışŞğĞçÖü0123"))).then(ok, ok);
+        l.onerror = () => { l.remove(); yaziTipiSozu = null; ok(); };
+        document.head.appendChild(l);
+      });
+      return Promise.race([yaziTipiSozu, new Promise((ok) => setTimeout(ok, 2500))]);
+    }
+
+    // Tutanağı ekran dışında A4 genişliğinde dizer, yazıları harf harf ve tablo çizgilerini resme aktarır
+    function tutanakSayfalari() {
+      const MM = 96 / 25.4, OLCEK = 200 / 96, GEN = 210 * MM, BOY = 297 * MM, KENAR = 9 * MM;
+      const kutu = els.printArea;
+      kutu.style.cssText = "display:block !important;position:absolute;left:-10000px;top:0;box-sizing:border-box;width:210mm;padding:9mm 12mm;color:#000;background:#fff;font-variant-ligatures:none;-webkit-text-size-adjust:none;";
+      try {
+        const t = kutu.querySelector(".tutanak"), taban = kutu.getBoundingClientRect();
+        const yer = (r) => ({ x: r.left - taban.left, y: r.top - taban.top, w: r.width, h: r.height });
+        const olcu = document.createElement("canvas").getContext("2d");
+        const tabanCizgi = (r, font) => {
+          olcu.font = font;
+          const o = olcu.measureText("Hg"), a = o.fontBoundingBoxAscent, d = o.fontBoundingBoxDescent;
+          return a ? r.y + (r.h - a - d) / 2 + a : r.y + r.h * 0.8;
+        };
+        const yaziTipi = (s) => `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+        const parcalar = [];
+        t.querySelectorAll("th, td").forEach((h) => {
+          const r = yer(h.getBoundingClientRect());
+          parcalar.push({ ...r, ust: !!h.closest("thead"), ciz: (g) => { g.lineWidth = 1; g.strokeStyle = "#1e293b"; g.strokeRect(r.x, r.y, r.w, r.h); } });
+        });
+        const aralik = document.createRange(), gez = document.createTreeWalker(t, NodeFilter.SHOW_TEXT);
+        for (let n = gez.nextNode(); n; n = gez.nextNode()) {
+          const el = n.parentElement, font = yaziTipi(getComputedStyle(el)), ust = !!el.closest("thead");
+          for (const m of n.data.matchAll(/\S/g)) {
+            aralik.setStart(n, m.index); aralik.setEnd(n, m.index + 1);
+            const kare = aralik.getClientRects()[0];
+            if (!kare || !kare.width) continue;
+            const r = yer(kare), y = tabanCizgi(r, font), harf = m[0];
+            parcalar.push({ ...r, ust, ciz: (g) => { g.font = font; g.fillStyle = "#000"; g.fillText(harf, r.x, y); } });
+          }
+        }
+        t.querySelectorAll("*").forEach((el) => {
+          const s = getComputedStyle(el);
+          if (!s.textDecorationLine.includes("underline")) return;
+          aralik.selectNodeContents(el);
+          for (const kare of aralik.getClientRects()) {
+            const r = yer(kare), punto = parseFloat(s.fontSize), y = tabanCizgi(r, yaziTipi(s)) + punto * 0.13;
+            parcalar.push({ ...r, ciz: (g) => g.fillRect(r.x, y, r.w, Math.max(1, punto / 16)) });
+          }
+        });
+
+        // sığmayan satırlar sonraki sayfaya, sütun başlıklarıyla birlikte geçer
+        const dip = yer(t.getBoundingClientRect()), baslik = yer(t.querySelector("thead").getBoundingClientRect());
+        const satirDipleri = [...t.querySelectorAll("tbody tr")].map((tr) => yer(tr.getBoundingClientRect())).map((r) => r.y + r.h);
+        const sayfalar = [];
+        let alinan = 0, kaydir = 0;
+        for (;;) {
+          let kes = Infinity;
+          if (dip.y + dip.h + kaydir > BOY - 2 * MM) kes = satirDipleri.filter((d) => d > alinan + 1 && d + kaydir <= BOY - KENAR).pop() ?? Infinity;
+          const tuval = document.createElement("canvas");
+          tuval.width = Math.round(GEN * OLCEK); tuval.height = Math.round(BOY * OLCEK);
+          const g = tuval.getContext("2d");
+          g.fillStyle = "#fff"; g.fillRect(0, 0, tuval.width, tuval.height);
+          g.scale(OLCEK, OLCEK); g.textBaseline = "alphabetic";
+          const ciz = (liste, k) => { g.save(); g.translate(0, k); liste.forEach((p) => { g.fillStyle = "#000"; p.ciz(g); }); g.restore(); };
+          if (sayfalar.length) ciz(parcalar.filter((p) => p.ust), KENAR - baslik.y);
+          ciz(parcalar.filter((p) => { const orta = p.y + p.h / 2; return orta > alinan && orta <= kes; }), kaydir);
+          sayfalar.push(tuval);
+          if (kes === Infinity) return sayfalar;
+          alinan = kes; kaydir = KENAR + baslik.h - kes;
+        }
+      } finally { kutu.removeAttribute("style"); }
+    }
+
+    function pdfYap(resimler, en, boy) {   // her sayfa tam boy bir JPEG olan A4 PDF
+      const kodla = new TextEncoder(), parcalar = [], yerler = [];
+      let uzunluk = 0;
+      const yaz = (x) => { const b = typeof x === "string" ? kodla.encode(x) : x; parcalar.push(b); uzunluk += b.length; };
+      const nesne = (no, govde, akis) => { yerler[no] = uzunluk; yaz(`${no} 0 obj\n${govde}\n`); if (akis) { yaz("stream\n"); yaz(akis); yaz("\nendstream\n"); } yaz("endobj\n"); };
+      const sayfaNo = (i) => 3 + i * 3, adet = 3 + resimler.length * 3;
+      yaz("%PDF-1.4\n");
+      nesne(1, "<< /Type /Catalog /Pages 2 0 R >>");
+      nesne(2, `<< /Type /Pages /Count ${resimler.length} /Kids [${resimler.map((_, i) => `${sayfaNo(i)} 0 R`).join(" ")}] >>`);
+      resimler.forEach((r, i) => {
+        const no = sayfaNo(i), icerik = "q 595.28 0 0 841.89 0 0 cm /R Do Q";
+        nesne(no, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /R ${no + 2} 0 R >> >> /Contents ${no + 1} 0 R >>`);
+        nesne(no + 1, `<< /Length ${icerik.length} >>`, icerik);
+        nesne(no + 2, `<< /Type /XObject /Subtype /Image /Width ${en} /Height ${boy} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${r.length} >>`, r);
+      });
+      const xref = uzunluk;
+      yaz(`xref\n0 ${adet}\n0000000000 65535 f \n`);
+      for (let i = 1; i < adet; i++) yaz(`${String(yerler[i]).padStart(10, "0")} 00000 n \n`);
+      yaz(`trailer\n<< /Size ${adet} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+      return new Blob(parcalar, { type: "application/pdf" });
+    }
+
+    let tutanakDosyasi = null, tutanakResimAdresi = "", tutanakHazirlaniyor = false;
+    const tsHazirKapat = () => document.getElementById("tsHazirModal").classList.add("hidden");
+    async function tutanakTelefonaHazirla() {
+      if (tutanakHazirlaniyor) return;
+      tutanakHazirlaniyor = true;
+      tutanakDosyasi = null;
+      try {
+        const html = teslimHtml();
+        await tutanakYaziTipi();
+        els.printArea.innerHTML = html;
+        tutanakSigdir();
+        const sayfalar = tutanakSayfalari();
+        const bloblar = await Promise.all(sayfalar.map((c) => new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.92))));
+        const resimler = await Promise.all(bloblar.map(async (b) => new Uint8Array(await b.arrayBuffer())));
+        tutanakDosyasi = new File([pdfYap(resimler, sayfalar[0].width, sayfalar[0].height)], `teslim_tutanagi_${teslim.tarih || bugunIso()}.pdf`, { type: "application/pdf" });
+        URL.revokeObjectURL(tutanakResimAdresi);
+        tutanakResimAdresi = URL.createObjectURL(bloblar[0]);
+        document.getElementById("tsHazirResim").src = tutanakResimAdresi;
+        document.getElementById("tsHazirModal").classList.remove("hidden");
+      } catch (err) {
+        console.error(err);
+        showToast("Tutanak hazırlanamadı. Tekrar deneyin.", true);
+      } finally { tutanakHazirlaniyor = false; }
+    }
+    async function tutanakPdfPaylas() {   // paylaşım penceresi yalnız parmak basınca açılır
+      if (!tutanakDosyasi) return;
+      try { await navigator.share({ files: [tutanakDosyasi] }); }
+      catch (err) { if (err?.name !== "AbortError") showToast("Yazdırma penceresi açılamadı.", true); }
+    }
+
     function teslimYazdir() {
       clearLabelPrint();
       els.printArea.innerHTML = teslimHtml();
       els.printReportModal.classList.add("hidden");
       tsDusKapat();
+      if (ELMA_MOBIL && pdfPaylasilir()) { tutanakTelefonaHazirla(); return; }
       tutanakSigdir();
       // kenar boşluğu 0 olunca tarayıcı tarih, başlık, link ve sayfa no basmaz; boşluğu sayfa içinden veriyoruz
       const sayfa = document.createElement("style");
@@ -11766,6 +11919,7 @@ async function updateOwnPassword(currentPassword, newPassword) {
         "printReportModal",
         "tsSecModal",
         "tsDusModal",
+        "tsHazirModal",
         "takipSummaryModal",
         "historyModal",
         "dashboardModal",
@@ -12305,6 +12459,8 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
           if (await teslimStoktanDus(secilen)) teslimYazdir();
         }
       });
+      document.getElementById("btnTsHazirYazdir").addEventListener("click", tutanakPdfPaylas);
+      document.getElementById("btnTsHazirKapat").addEventListener("click", tsHazirKapat);
       initLabelEvents();
       notOlaylari();
       els.btnClosePrintReport.addEventListener("click", () => els.printReportModal.classList.add("hidden"));
@@ -12655,6 +12811,7 @@ else if (document.getElementById("changePasswordModal")?.classList.contains("hid
         else if (!els.labelModal.classList.contains("hidden")) closeLabels();
         else if (!els.bulkMinModal.classList.contains("hidden")) closeBulkMin();
         else if (kullaniciAcikMi()) kullaniciKapat();
+        else if (!document.getElementById("tsHazirModal").classList.contains("hidden")) tsHazirKapat();
         else if (!document.getElementById("tsDusModal").classList.contains("hidden")) tsDusKapat();
         else if (!document.getElementById("tsSecModal").classList.contains("hidden")) tsSecKapat();
         else if (!els.printReportModal.classList.contains("hidden")) els.printReportModal.classList.add("hidden");
@@ -12813,7 +12970,7 @@ function turAdimlari(bolum) {
       { hedef: "#btnOpenTuketim", sart: true, baslik: "Tüketim raporu", metin: "Hangi malzemeden ay ay ne kadar verildiğini gösterir ve kritik seviye önerir. İçini az sonra göstereceğiz." },
       { hedef: "#btnOpenIstisnai", sart: true, baslik: "İstisnai liste", metin: "Bu depoda Düzenle’den eklediğiniz malzemeler burada; her deponun listesi ayrıdır. WhatsApp metni ya da Excel gönderin; malzemeyi çıkınca 🗑 ile silin. Listedekilerin kartında 📋 görünür." },
       { hedef: "#btnOpenHistory", sart: true, baslik: "Geçmiş", metin: "Kim, ne zaman, neyi değiştirdi. Excel'e de aktarılır." + (isAdmin ? " Silineni “Silme” satırındaki “↩ Geri Al” ile ya da “Silinenler” düğmesinden geri alırsınız. Silinen malzeme aynı tasnifle yeniden eklenirse fotoğrafı da gelir. İstemediğiniz kaydı “🗑 Sil” ile geçmişten kaldırabilirsiniz; sayılar değişmez." : "") },
-      { hedef: "#btnOpenPrintReport", sart: true, baslik: "Tutanaklar", metin: "Malzeme teslim tutanağı, sayım fark tutanağı, eksik ve kritik (sipariş) listesi hazırlayıp yazdırır. Teslim tutanağında “Listeden Seç” ile malzemeleri işaretleyip “Tutanağa Ekle” deyin; çıkış defterinden adetleriyle de alınır. “Servis Müdürlüğü”nü listeden, “Gönderilecek yer”de depoyu adıyla ya da koduyla arayıp seçin: ikisi de tutanak yazısına geçer, yer Nakil’e de yazılır. Listede olmayan yeri (ör. yatakhane) yandaki “+” ile ekleyin; eklediğiniz yer herkeste görünür. “Stok nakil sipariş no” kutusuna yazdığınız numara bütün satırlara geçer. Yazdırırken stoktan düşülsün mü diye sorar: “Düş ve Yazdır” fizikiden düşer; defterde Nakil’e yazar, Tahditsiz oradan “Düşüldü” deyince azalır. Defterden alınan ve daha önce düşülen miktar ikinci kez düşülmez. Karttaki “Tutanak” yazısı, “Düşüldü” deyince silinir." },
+      { hedef: "#btnOpenPrintReport", sart: true, baslik: "Tutanaklar", metin: "Malzeme teslim tutanağı, sayım fark tutanağı, eksik ve kritik (sipariş) listesi hazırlayıp yazdırır. Teslim tutanağında “Listeden Seç” ile malzemeleri işaretleyip “Tutanağa Ekle” deyin; çıkış defterinden adetleriyle de alınır. “Servis Müdürlüğü”nü listeden, “Gönderilecek yer”de depoyu adıyla ya da koduyla arayıp seçin: ikisi de tutanak yazısına geçer, yer Nakil’e de yazılır. Listede olmayan yeri (ör. yatakhane) yandaki “+” ile ekleyin; eklediğiniz yer herkeste görünür. “Stok nakil sipariş no” kutusuna yazdığınız numara bütün satırlara geçer. Yazdırırken stoktan düşülsün mü diye sorar: “Düş ve Yazdır” fizikiden düşer; defterde Nakil’e yazar, Tahditsiz oradan “Düşüldü” deyince azalır. Defterden alınan ve daha önce düşülen miktar ikinci kez düşülmez. Karttaki “Tutanak” yazısı, “Düşüldü” deyince silinir. iPhone’da tutanak önce ekranda hazır görünür: “Yazdır”a basıp açılan menüden yine “Yazdır”ı seçin." },
       { hedef: "#countProgressWrap", sart: true, baslik: "Bugünkü sayım", metin: "Bugün rafta sayılıp işaretlenen malzeme oranını gösterir; ertesi gün sıfırdan başlar." },
     ]),
     ...bolumle("Arama ve süzme", [
