@@ -9194,6 +9194,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
     async function notlariYukle() {
       if (!authSession || !navigator.onLine || isOfflineMode) return false;
       try {
+        await ensureValidSession();   // uzun süre arkada kalınca süresi dolan oturum önce yenilenir
         const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${NOT_TABLE}?select=*&order=id.desc&limit=200`, { headers: buildHeaders(false) }, 8000);
         const rows = resp.ok ? await resp.json() : null;
         if (!Array.isArray(rows) || !authSession) return false;
@@ -13505,7 +13506,7 @@ window.addEventListener("pageshow", bastan);
 }
 
 // ---- İlk açılış tanıtım turu ----
-const TUR_ANAHTARI = "sivas_depo_tur";
+const TUR_ANAHTARI = "sivas_depo_tur2";   // 29.12: kullanıma alınırken tur herkese bir kez daha gösterilsin
 let turDurumu = null;      // açık tur
 let turHafiza = {};        // depolama kapalıysa
 
