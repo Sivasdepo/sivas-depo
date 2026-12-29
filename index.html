@@ -672,8 +672,6 @@
             <button id="btnZeroFilter" type="button" data-status-filter="zero" class="px-3 py-1.5 rounded-full text-xs font-semibold transition border">Biten (0/0)</button>
           </div>
           <div class="flex items-center gap-2 ml-auto">
-            <button id="btnBulkMin" type="button"
-              class="hidden px-3 py-1.5 rounded-full text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition">Toplu Kritik Stok</button>
             <p id="resultInfo" class="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">0 sonuç</p>
           </div>
         </div>
@@ -1374,12 +1372,26 @@
   <div id="bulkMinModal" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="w-full sm:max-w-md max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl">
       <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-        <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Toplu Kritik Stok</h2>
+        <div class="min-w-0">
+          <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Toplu Kritik Stok</h2>
+          <p id="bulkMinDepo" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
+        </div>
         <button id="btnCloseBulkMin" type="button" aria-label="Kapat"
           class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none flex items-center justify-center">×</button>
       </div>
       <div class="p-5 space-y-3 text-xs text-slate-700 dark:text-slate-200">
-        <p>Ekrandaki liste: <strong id="bulkMinScope" class="text-slate-900 dark:text-white"></strong></p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <select id="bulkMinTasnif" aria-label="Tasnif grubu"
+            class="h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-white"></select>
+          <input id="bulkMinSearch" type="search" placeholder="Tasnif no ya da ad ara" aria-label="Malzeme ara" autocomplete="off"
+            class="h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-base sm:text-sm text-slate-900 dark:text-white" />
+        </div>
+        <div class="flex items-center justify-between gap-2 min-h-[2rem]">
+          <p id="bulkMinScope" class="font-bold text-slate-900 dark:text-white"></p>
+          <button id="btnBulkMinClearSel" type="button" class="hidden shrink-0 h-8 px-3 rounded-lg border border-slate-300 dark:border-slate-700 font-bold">Seçimi temizle</button>
+        </div>
+        <div id="bulkMinItems" class="max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 divide-y divide-slate-200 dark:divide-slate-800"></div>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400">Hiç işaretlemezseniz listedekilerin hepsine, işaretlerseniz yalnız işaretlediklerinize uygulanır.</p>
         <label class="block font-bold">Minimum miktar (0 = kaldır)
           <input id="bulkMinValue" type="number" min="0" step="any" inputmode="decimal"
             class="mt-1 w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-base font-bold text-slate-900 dark:text-white" />
@@ -1488,6 +1500,8 @@
               class="h-10 px-4 rounded-xl border border-amber-500 text-amber-700 dark:text-amber-300 text-xs font-bold transition">
               ↩ Excel Yüklemesini Geri Al
             </button>
+            <button id="btnBulkMin" type="button"
+              class="h-10 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition">Toplu Kritik Stok</button>
             <button id="btnClearAllTrigger" type="button"
               class="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition">
               Bu Depoyu Temizle (Şifreli)
@@ -2097,7 +2111,7 @@ let zoomIndex = 0;
         "btnScan", "scanModal", "btnCloseScan", "scanVideo", "scanStatus", "btnScanTorch", "scanAdded", "btnScanDone",
         "scanAsk", "scanAskCode", "scanAskName", "btnScanAddNo", "btnScanAddYes",
         "barcodeModal", "barcodePos", "btnCloseBarcode", "barcodeTasnif", "barcodeBox", "barcodeName", "barcodeLoc", "btnBarcodePrev", "btnBarcodeNext", "barcodePrintBox", "btnBarcodeLabel", "barcodePrintStatus",
-        "btnBulkMin", "bulkMinModal", "btnCloseBulkMin", "bulkMinScope", "bulkMinValue", "bulkMinOnlyEmpty", "bulkMinPreview", "btnBulkMinUndo", "btnBulkMinCancel", "btnBulkMinApply",
+        "btnBulkMin", "bulkMinModal", "bulkMinTasnif", "bulkMinSearch", "bulkMinItems", "btnBulkMinClearSel", "bulkMinDepo", "btnCloseBulkMin", "bulkMinScope", "bulkMinValue", "bulkMinOnlyEmpty", "bulkMinPreview", "btnBulkMinUndo", "btnBulkMinCancel", "btnBulkMinApply",
         "connSettingsDetails", "sSupabaseUrl", "sSupabaseKey", "btnSaveConnSettings", "btnResetConnSettings",
         "clearAllModal", "btnCloseClearAll", "clearAllDepotName", "clearAllCountText", "clearAllForm",
         "clearAllPassword", "clearAllConfirmWord", "clearAllError",
@@ -2648,7 +2662,7 @@ function getCachedPhoto(item) {
             : existingTxt
               ? `Mevcut: ${existingTxt} • Boş bırakırsanız değişmez. ${previewPart}`
               : `Boş bırakırsanız ${dep.takipNotuEtiketi} eklenmez. ${previewPart}`;
-          setTimeout(() => els.confirmMachineInput.focus(), 60);
+          setTimeout(() => { if (!dokunmatikCihaz()) els.confirmMachineInput.focus(); }, 60);
         } else if (confirmAskClearMachine) {
           adetKur(null);
           els.confirmMachineWrap.classList.add("hidden");
@@ -6236,6 +6250,9 @@ if (toNum(newVal) < 0) showToast("Fiziki sayı 0'ın altına düşemez.");
       }
     }
 
+    // dokunmatik cihazda (telefon, tablet) imleci kendiliğinden kutuya koymak klavyeyi açar
+    const dokunmatikCihaz = () => window.matchMedia("(pointer: coarse)").matches;
+
     async function openItemModal(item = null) {
       if (!item && !canWrite()) { warnNoWrite(); return; }
       const dep = getActiveDepot();
@@ -6337,7 +6354,7 @@ renderModalPhotoPreviews();
         else if (writable && el.dataset.saltOkuma) { el.disabled = false; delete el.dataset.saltOkuma; }
       });
       els.itemModal.classList.remove("hidden");
-      setTimeout(() => { if (writable) els.fTasnif.focus(); }, 60);
+      setTimeout(() => { if (writable && !dokunmatikCihaz()) els.fTasnif.focus(); }, 60);
     }
 
     function closeItemModal() {
@@ -6836,21 +6853,53 @@ if (id) loadMaterials(false, true);
       }
     }
 
-    // ---- TOPLU KRİTİK STOK (yalnız yönetici, ekrandaki süzülmüş liste) ----
+    // ---- TOPLU KRİTİK STOK (yalnız yönetici; Ayarlar'dan açılır, kendi süzgeci vardır) ----
     const BULK_MIN_KEY = "sivas_depo_toplu_min_son_";
-    let bulkMinList = [];   // pencere açıldığı andaki süzülmüş liste
+    let bulkMinList = [];   // pencere açıldığı andaki aktif liste (Biten 0/0 hariç)
     let bulkMinDepot = "";
+    const bulkMinSecili = new Set();
 
-    function describeCurrentFilter() {
+    function bulkMinGorunen() {
+      const grup = els.bulkMinTasnif.value;
+      const kelimeler = normTr(els.bulkMinSearch.value).split(/\s+/).filter(Boolean);
+      return bulkMinList.filter((it) => {
+        if (grup !== "all" && getTasnifPrefix(it.tasnif_no) !== grup) return false;
+        const metin = normTr(`${it.tasnif_no} ${it.sistem_adi}`);
+        return kelimeler.every((k) => metin.includes(k));
+      });
+    }
+
+    // işaretlenen varsa yalnız onlar (süzgeç sonradan değişse de), yoksa listedekilerin hepsi
+    function bulkMinKapsam() {
+      return bulkMinSecili.size ? bulkMinList.filter((it) => bulkMinSecili.has(String(it.id))) : bulkMinGorunen();
+    }
+
+    function describeBulkMin() {
+      if (bulkMinSecili.size) return "işaretlenen malzemeler";
       const parts = [];
-      if (statusFilter !== "all") {
-        const chip = document.querySelector(`[data-status-filter="${statusFilter}"]`);
-        parts.push((chip?.textContent || statusFilter).split("•")[0].trim());
-      }
-      if (tasnifFilter !== "all") parts.push(`Tasnif ${tasnifFilter}`);
-      if (regionFilter !== "all") parts.push(regionFilter);
-      if (String(searchQuery || "").trim()) parts.push(`Arama: "${String(searchQuery).trim()}"`);
+      if (els.bulkMinTasnif.value !== "all") parts.push(`Tasnif ${els.bulkMinTasnif.value}`);
+      const ara = String(els.bulkMinSearch.value || "").trim();
+      if (ara) parts.push(`Arama: "${ara}"`);
       return parts.join(" • ");
+    }
+
+    function bulkMinKapsamYaz() {
+      const n = bulkMinGorunen().length;
+      els.bulkMinScope.textContent = `${n} malzeme listeleniyor${bulkMinSecili.size ? ` • ${bulkMinSecili.size} işaretli` : ""}`;
+      els.btnBulkMinClearSel.classList.toggle("hidden", !bulkMinSecili.size);
+    }
+
+    function renderBulkMinList() {
+      els.bulkMinItems.innerHTML = bulkMinGorunen().map((it) => `
+        <label class="flex items-start gap-2.5 px-3 py-2 cursor-pointer">
+          <input type="checkbox" data-bulk-id="${escapeHtml(String(it.id))}" class="mt-0.5 w-4 h-4 shrink-0 rounded border-slate-300"${bulkMinSecili.has(String(it.id)) ? " checked" : ""} />
+          <span class="min-w-0 flex-1">
+            <span class="font-mono font-bold text-[11px]">${escapeHtml(it.tasnif_no || "-")}</span>
+            <span class="ml-1">${escapeHtml(it.sistem_adi || "")}</span>
+            <span class="block text-[11px] text-slate-500 dark:text-slate-400">Fiziki ${formatNum(it.fiziki_sayisi)} • Kritik ${cleanNum(it.min_stok) > 0 ? formatNum(it.min_stok) : "yok"}</span>
+          </span>
+        </label>`).join("") || `<p class="px-3 py-4 text-center text-slate-500">Bu süzgeçte malzeme yok.</p>`;
+      bulkMinKapsamYaz();
     }
 
     function readLastBulkMin(depotCode) {
@@ -6866,7 +6915,7 @@ if (id) loadMaterials(false, true);
 
     function bulkMinTargets(value) {
       const onlyEmpty = els.bulkMinOnlyEmpty.checked && value > 0;
-      return bulkMinList.filter((it) => {
+      return bulkMinKapsam().filter((it) => {
         const current = cleanNum(it.min_stok);
         if (onlyEmpty) return current <= 0;
         return Math.abs(current - value) > 1e-9;
@@ -6881,9 +6930,12 @@ if (id) loadMaterials(false, true);
         return;
       }
       const targets = bulkMinTargets(value);
+      const kapsam = bulkMinKapsam();
+      const atlanan = kapsam.length - targets.length;
       let text = value === 0
         ? `${targets.length} malzemenin minimumu kaldırılacak.`
         : `${targets.length} malzemenin minimumu ${formatNum(value)} yapılacak.`;
+      if (value > 0 && els.bulkMinOnlyEmpty.checked && atlanan) text += ` ${atlanan} tanesinde zaten minimum olduğu için dokunulmayacak (değiştirmek için üstteki işareti kaldırın).`;
       if (value > 0 && targets.length) {
         const crit = targets.filter((it) => cleanNum(it.fiziki_sayisi) <= value).length;
         const overwrite = targets.filter((it) => cleanNum(it.min_stok) > 0).length;
@@ -6896,12 +6948,20 @@ if (id) loadMaterials(false, true);
 
     function openBulkMin() {
       if (!isAdmin) return;
+      els.settingsModal.classList.add("hidden");
       bulkMinDepot = activeDepotCode;
-      bulkMinList = filteredItems.slice();
-      const filterText = describeCurrentFilter();
-      els.bulkMinScope.textContent = filterText
-        ? `${bulkMinList.length} malzeme (${filterText})`
-        : `${bulkMinList.length} malzeme — süzme yok, deponun tüm aktif listesi`;
+      bulkMinList = allItems.filter((it) => !isZeroedItem(it))
+        .sort((a, b) => String(a.tasnif_no || "").localeCompare(String(b.tasnif_no || ""), "tr", { numeric: true }));
+      bulkMinSecili.clear();
+      const gruplar = new Map();
+      for (const it of bulkMinList) {
+        const g = getTasnifPrefix(it.tasnif_no);
+        if (g) gruplar.set(g, (gruplar.get(g) || 0) + 1);
+      }
+      els.bulkMinTasnif.innerHTML = `<option value="all">Tüm tasnifler (${bulkMinList.length})</option>`
+        + [...gruplar.keys()].sort().map((g) => `<option value="${g}">${g} ile başlayanlar (${gruplar.get(g)})</option>`).join("");
+      els.bulkMinSearch.value = "";
+      els.bulkMinDepo.textContent = getActiveDepot().ad;
       els.bulkMinValue.value = "";
       els.bulkMinOnlyEmpty.checked = true;
       const last = readLastBulkMin(bulkMinDepot);
@@ -6909,6 +6969,7 @@ if (id) loadMaterials(false, true);
       if (last?.items?.length) {
         els.btnBulkMinUndo.textContent = `↩ Son toplu işlemi geri al (${last.items.length} malzeme, ${new Date(last.at).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" })})`;
       }
+      renderBulkMinList();
       updateBulkMinPreview();
       els.bulkMinModal.classList.remove("hidden");
     }
@@ -6944,12 +7005,12 @@ if (id) loadMaterials(false, true);
       if (value === null) return;
       const targets = bulkMinTargets(value);
       if (!targets.length) return;
-      const filterText = describeCurrentFilter();
+      const filterText = describeBulkMin();
       closeBulkMin();
       const ok = await openConfirm("Toplu Kritik Stok",
         `${getActiveDepot().ad}: ${targets.length} malzemenin minimumu ${value === 0 ? "kaldırılsın" : formatNum(value) + " yapılsın"} mı?${filterText ? ` (${filterText})` : " Süzme yapmadınız; deponun tüm aktif listesi değişecek."}`,
         "Uygula", "Vazgeç", "danger");
-      if (!ok) return;
+      if (!ok) { if (bulkMinDepot === activeDepotCode) els.bulkMinModal.classList.remove("hidden"); return; }
       const depotCode = bulkMinDepot;
       const ids = targets.map((it) => it.id);
       // Geri alabilmek için eski değerler yazmadan önce saklanır
@@ -6962,7 +7023,7 @@ if (id) loadMaterials(false, true);
         logMovement({ islem_turu: "toplu_min", not_aciklama: `Minimum ${value === 0 ? "kaldırıldı" : formatNum(value) + " yapıldı"}: ${written} malzeme (${filterText || "tüm liste"})` });
         await loadMaterials(false, true);
         hideProgress();
-        showToast(`${written} malzeme güncellendi. Geri almak için "Toplu Kritik Stok" düğmesine tekrar basın.`);
+        showToast(`${written} malzeme güncellendi. Geri almak için Ayarlar’dan "Toplu Kritik Stok"u tekrar açın.`);
       } catch (err) {
         await loadMaterials(false, true);
         hideProgress();
@@ -8361,13 +8422,49 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
     const notEnYeni = () => notlar.reduce((m, n) => Math.max(m, Number(n.id)), 0);
     const notAcikMi = () => !document.getElementById("notModal").classList.contains("hidden");
 
+    // "Tamam" denen not silinmez, yalnız bu hesabın ekranından kalkar (diğer cihazlarında da)
+    const NOT_OKUNAN_TABLE = "ekip_not_okunan";
+    let notOkunan = new Set(), notCizilen = new Set();
+    const notOkunanAnahtari = () => `sivas_depo_not_okunan:${String(authSession?.user?.email || "").toLowerCase()}`;
+    // sunucuya henüz yazılamayan işaretler cihazda bekler
+    function notBekleyenOku() {
+      try { return JSON.parse(safeStorageGet("local", notOkunanAnahtari()) || "[]").map(Number); } catch { return []; }
+    }
+    const notBekleyenYaz = (ids) => safeStorageSet("local", notOkunanAnahtari(), JSON.stringify(ids));
+    const notOkunmamis = () => notlar.filter((n) => !notOkunan.has(Number(n.id)));
+
+    async function notOkunanGonder(ids) {
+      const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${NOT_OKUNAN_TABLE}?on_conflict=not_id,email`, {
+        method: "POST",
+        headers: { ...buildHeaders(true), Prefer: "resolution=ignore-duplicates,return=minimal" },
+        body: JSON.stringify(ids.map((id) => ({ not_id: id }))),
+      }, 10000);
+      return resp.ok;
+    }
+
+    async function notOkunanYukle() {
+      try {
+        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${NOT_OKUNAN_TABLE}?select=not_id&order=not_id.desc&limit=1000`, { headers: buildHeaders(false) }, 8000);
+        const rows = resp.ok ? await resp.json() : null;
+        if (!Array.isArray(rows) || !authSession) return;
+        rows.forEach((r) => notOkunan.add(Number(r.not_id)));
+        const sunucuda = new Set(rows.map((r) => Number(r.not_id)));
+        const bekleyen = notBekleyenOku().filter((id) => !sunucuda.has(id) && notlar.some((n) => Number(n.id) === id));
+        notBekleyenYaz(bekleyen);
+        if (bekleyen.length && await notOkunanGonder(bekleyen)) notBekleyenYaz(notBekleyenOku().filter((x) => !bekleyen.includes(x)));
+      } catch {}
+    }
+
     async function notlariYukle() {
       if (!authSession || !navigator.onLine || isOfflineMode) return false;
       try {
-        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${NOT_TABLE}?select=*&order=id.desc&limit=50`, { headers: buildHeaders(false) }, 8000);
+        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${NOT_TABLE}?select=*&order=id.desc&limit=200`, { headers: buildHeaders(false) }, 8000);
         const rows = resp.ok ? await resp.json() : null;
         if (!Array.isArray(rows) || !authSession) return false;
         notlar = rows; notVar = true;
+        notBekleyenOku().forEach((id) => notOkunan.add(id));
+        await notOkunanYukle();
+        if (!authSession) return false;
         notDugmesi();
         if (notAcikMi()) notlariCiz();
         return true;
@@ -8377,20 +8474,22 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
     function notDugmesi() {
       const dugme = document.getElementById("btnOpenNotlar");
       dugme.classList.toggle("hidden", !notVar);
-      const yeni = notEnYeni() > notGorulen();
-      document.getElementById("notBtnText").textContent = `Notlar${notlar.length ? ` (${notlar.length})` : ""}${yeni ? " • yeni" : ""}`;
+      const n = notOkunmamis().length;
+      document.getElementById("notBtnText").textContent = `Notlar${n ? ` (${n})` : ""}`;
     }
 
     function notlariCiz() {
       const ben = String(authSession?.user?.email || "").toLowerCase();
-      document.getElementById("notListe").innerHTML = notlar.length ? notlar.map((n) => `
-        <div class="rounded-2xl border ${Number(n.id) > notEskiGorulen ? "border-amber-400 bg-amber-50 dark:bg-amber-950/30" : "border-slate-200 dark:border-slate-700"} p-3 space-y-1.5">
+      const yeni = notOkunmamis();
+      document.getElementById("notListe").innerHTML = yeni.length ? yeni.map((n) => `
+        <div data-not class="rounded-2xl border ${Number(n.id) > notEskiGorulen ? "border-amber-400 bg-amber-50 dark:bg-amber-950/30" : "border-slate-200 dark:border-slate-700"} p-3 space-y-1.5">
           <p class="text-sm whitespace-pre-wrap break-words">${escapeHtml(n.metin)}</p>
           <div class="flex items-center justify-between gap-2">
             <span class="text-[11px] text-slate-500 dark:text-slate-400"><strong>${escapeHtml(shortUserLabel(n.yazan_email))}</strong> • ${formatDateTimeTr(n.created_at)}</span>
-            ${String(n.yazan_email).toLowerCase() === ben || adminDepots.length ? `<button type="button" data-not-sil="${Number(n.id)}" class="h-7 px-2 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-[11px] font-bold shrink-0">🗑 Sil</button>` : ""}
+            ${String(n.yazan_email).toLowerCase() === ben || adminDepots.length ? `<button type="button" data-not-sil="${Number(n.id)}" class="h-7 px-2 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-[11px] font-bold">🗑 Sil</button>` : ""}
           </div>
-        </div>`).join("") : '<p class="py-6 text-center text-slate-500">Henüz not yok.</p>';
+        </div>`).join("") : '<p class="py-6 text-center text-slate-500">Not yok.</p>';
+      notCizilen = new Set(yeni.map((n) => Number(n.id)));
     }
 
     function notlariAc() {
@@ -8402,21 +8501,41 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       notDugmesi();
     }
 
+    // ekranda gördüğü notlar, onay verince yalnız bu hesaptan silinir
+    async function notTamam() {
+      const ids = notOkunmamis().map((n) => Number(n.id)).filter((id) => notCizilen.has(id));
+      if (!ids.length) { notlariKapat(); return; }
+      const onay = await openConfirm(ids.length > 1 ? "Notlar Silinsin mi?" : "Not Silinsin mi?",
+        `${ids.length > 1 ? `${ids.length} not` : "Not"} silinecek, emin misiniz? Yalnız sizin ekranınızdan silinir; henüz okumayanlarda durur.`, "Evet, sil", "Vazgeç", "danger");
+      if (!onay || !authSession) return;
+      notlariKapat();
+      ids.forEach((id) => notOkunan.add(id));
+      notBekleyenYaz([...new Set([...notBekleyenOku(), ...ids])]);
+      notDugmesi();
+      if (!navigator.onLine || isOfflineMode) return;
+      try {
+        await ensureValidSession();
+        if (await notOkunanGonder(ids)) notBekleyenYaz(notBekleyenOku().filter((x) => !ids.includes(x)));
+      } catch {}
+    }
+
     function notlariKapat() {
       if (!notAcikMi()) return;
       document.getElementById("notModal").classList.add("hidden");
       turOner(els.appShell.classList.contains("hidden") ? "ana" : "depo");
     }
 
-    // uygulamaya girince: açılışta not varsa, arka plandan dönünce yalnız yeni not varsa açılır
+    // uygulamaya girince okunmamış not varsa, arka plandan dönünce yalnız yeni gelen varsa açılır
     async function notlariGoster(yalnizYeni) {
-      if (!(await notlariYukle()) || !notlar.length || notAcikMi()) return;
-      if (yalnizYeni && (notEnYeni() <= notGorulen() || document.querySelector('div[id$="Modal"]:not(.hidden)'))) return;
+      if (!(await notlariYukle()) || notAcikMi()) return;
+      const okunmamis = notOkunmamis();
+      if (!okunmamis.length) return;
+      if (yalnizYeni && (!okunmamis.some((n) => Number(n.id) > notGorulen()) || document.querySelector('div[id$="Modal"]:not(.hidden)'))) return;
       notlariAc();
     }
 
     function notlariSifirla() {
-      notlar = []; notVar = false; notBekliyor = false;
+      notlar = []; notVar = false; notBekliyor = false; notOkunan = new Set(); notCizilen = new Set();
       document.getElementById("notModal").classList.add("hidden");
       document.getElementById("notMetin").value = "";
       document.getElementById("btnOpenNotlar").classList.add("hidden");
@@ -8463,7 +8582,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       const pencere = document.getElementById("notModal");
       document.getElementById("btnOpenNotlar").addEventListener("click", async () => { notlariAc(); await notlariYukle(); });
       document.getElementById("btnNotKapat").addEventListener("click", notlariKapat);
-      document.getElementById("btnNotTamam").addEventListener("click", notlariKapat);
+      document.getElementById("btnNotTamam").addEventListener("click", notTamam);
       document.getElementById("notForm").addEventListener("submit", (e) => { e.preventDefault(); notEkle(); });
       pencere.addEventListener("click", (e) => {
         const sil = e.target.closest("[data-not-sil]");
@@ -11703,6 +11822,17 @@ updateOfflineCacheStatusUI();
       els.barcodeModal.addEventListener("click", (e) => { if (e.target === els.barcodeModal) closeBarcode(); });
       window.addEventListener("resize", () => { if (!els.barcodeModal.classList.contains("hidden")) renderBarcode(); });
       els.btnBulkMinCancel.addEventListener("click", closeBulkMin);
+      for (const [el, olay] of [[els.bulkMinTasnif, "change"], [els.bulkMinSearch, "input"]]) {
+        el.addEventListener(olay, () => { renderBulkMinList(); updateBulkMinPreview(); });
+      }
+      els.bulkMinItems.addEventListener("change", (e) => {
+        const kutu = e.target.closest("[data-bulk-id]");
+        if (!kutu) return;
+        if (kutu.checked) bulkMinSecili.add(kutu.dataset.bulkId); else bulkMinSecili.delete(kutu.dataset.bulkId);
+        bulkMinKapsamYaz();
+        updateBulkMinPreview();
+      });
+      els.btnBulkMinClearSel.addEventListener("click", () => { bulkMinSecili.clear(); renderBulkMinList(); updateBulkMinPreview(); });
       els.bulkMinModal.addEventListener("click", (e) => { if (e.target === els.bulkMinModal) closeBulkMin(); });
       els.bulkMinValue.addEventListener("input", updateBulkMinPreview);
       els.bulkMinOnlyEmpty.addEventListener("change", updateBulkMinPreview);
@@ -11959,6 +12089,7 @@ else if (document.getElementById("changePasswordModal")?.classList.contains("hid
         else if (!els.offlineQueueModal.classList.contains("hidden")) els.offlineQueueModal.classList.add("hidden");
         else if (!els.clearAllModal.classList.contains("hidden")) els.clearAllModal.classList.add("hidden");
         else if (!els.labelModal.classList.contains("hidden")) closeLabels();
+        else if (!els.bulkMinModal.classList.contains("hidden")) closeBulkMin();
         else if (!document.getElementById("tsDusModal").classList.contains("hidden")) tsDusKapat();
         else if (!document.getElementById("tsSecModal").classList.contains("hidden")) tsSecKapat();
         else if (!els.printReportModal.classList.contains("hidden")) els.printReportModal.classList.add("hidden");
@@ -12109,7 +12240,7 @@ function turAdimlari(bolum) {
       { hedef: "#btnLogout", sart: true, baslik: "Çıkış", metin: "Ortak bir cihazda işiniz bitince buradan çıkın." },
     ]),
     ...bolumle("Özet ve araçlar", [
-      { hedef: "#btnOpenNotlar", sart: true, baslik: "Notlar", metin: "Ekibe not bırakırsınız; uygulamayı açan herkes açılışta görür. Notu yazan ya da yönetici “Sil” ile kaldırır." },
+      { hedef: "#btnOpenNotlar", sart: true, baslik: "Notlar", metin: "Ekibe not bırakırsınız; uygulamayı açan herkes açılışta görür. Okuyup “Tamam” dediğinizde, onayınızla not yalnız sizin ekranınızdan silinir; okumayanlarda durur. Notu yazan ya da yönetici “Sil” ile herkesten kaldırır." },
       { hedef: "[data-kpi-filter='all']", sonu: "[data-kpi-filter='deficit']", sart: true, baslik: "Sayaçlar", metin: "Toplam, eşit, fazla ve eksik kalem sayıları. Birine dokununca o liste süzülür." },
       { hedef: "#btnOpenDashboard", sart: true, baslik: "Özet", metin: "Üç deponun sayıları. Bir depoya dokununca yalnız onun son 30 günde en çok çıkanları sıralanır." },
       { hedef: "#btnOpenLabels", sart: true, baslik: "Toplu etiket", metin: "Birden çok malzemenin etiketini birlikte hazırlayıp basar. İçini az sonra göstereceğiz." },
@@ -12126,7 +12257,6 @@ function turAdimlari(bolum) {
       { hedef: "#regionFilter", sonu: "#sortSelect", baslik: "Bölge, tasnif, sıralama", metin: "Listeyi bölgeye ya da tasnife göre daraltın, sıralamayı değiştirin." },
       { hedef: "#btnViewCards", sonu: "#btnViewTable", baslik: "Kart ya da tablo", metin: "Listenin görünüşünü buradan seçin." },
       { hedef: "#statusFilterBar", baslik: "Süzgeçler", metin: `Eşit, fazla, eksik, fotoğraflı, “${notSuzgeci}”, kritik, bugün sayılan, sayılmayan${activeDepotCode === "sat4" ? ", son kullanma tarihi yaklaşan" : ""} ya da biten (0/0) malzemeleri listeleyin.` },
-      { hedef: "#btnBulkMin", sart: true, baslik: "Toplu kritik stok", metin: "Süzülmüş listedeki bütün malzemelere aynı minimumu yazar. Dikkat: 0 yazmak minimumları siler." },
     ]),
     ...bolumle("Malzeme kartı", [
       { hedef: "#cardsGrid article", sart: true, baslik: "Renkler", metin: `Yeşil: sayı tutuyor. Sarı: fazla. Kırmızı: eksik. “Tahditsiz” sistemdeki sayı, kutudaki raftaki sayıdır. Kartta “${notOrnek}” gibi bir yazı varsa o malzemeden ${kime} kaç verildiğini gösterir.` },
@@ -12171,6 +12301,7 @@ function turAdimlari(bolum) {
       { ayarda: true, hedef: "#offlineCacheStatusBox .gonderim-gunlugu", sart: true, baslik: "Gönderim günlüğü", metin: "Yapılan işlemleri saat, kullanıcı ve cihazla yazar. İnternetsiz yapılan işlemin ne zaman gittiği de burada görünür. " + (adminDepots.length ? "Yöneticiler herkesinkini görür." : "Siz kendi kayıtlarınızı görürsünüz.") },
       { ayarda: true, hedef: "#adminToolsBox > div", sart: true, baslik: "Excel yükleme", metin: activeDepotCode === "vagon" ? "Sistemden indirdiğiniz listeyi olduğu gibi yükleyin; fiziki sayı listeye eşitlenir (yeşil). Verilip listede henüz düşmemiş olanlar kırmızı kalır; listede düşünce yeşile döner, defterde de “Düşüldü” olur. Önce depoyu temizlemeyin: “Depoyu Temizle” bütün depoyu siler." : "Sistemden inen Excel'i bu depoya yükler. “Depoyu Temizle” bütün depoyu siler ve şifre ister." },
       { ayarda: true, hedef: "#btnExcelGeri", sart: true, baslik: "Yüklemeyi geri alma", metin: "Yanlış Excel yüklediyseniz buradan geri alırsınız. Sonradan elle değiştirdiklerinize dokunulmaz." },
+      { ayarda: true, hedef: "#btnBulkMin", sart: true, baslik: "Toplu kritik stok", metin: "Tasnif grubunu seçin ya da arayın; listedekilerin hepsine, ya da yalnız işaretlediklerinize aynı kritik seviyeyi yazar. Dikkat: 0 yazmak seviyeleri siler. Yalnız yöneticide görünür." },
       { ayarda: true, hedef: "#btnDownloadXlsxBackup", sonu: "#btnDownloadJsonBackup", sart: true, baslik: "Tam yedek", metin: "Üç deponun yedeği. Excel okumak için, .json sistemi geri kurmak içindir. İstediğiniz an alabilirsiniz." },
       { ayarda: true, hedef: "#haftalikYedekBolum", sart: true, baslik: "Haftalık yedek", metin: "Her Pazar 23:59'da yedek kendiliğinden alınır. Klasörü açın, tarihe göre Excel ya da .json indirin." },
       { ayarda: true, hedef: "#sNotifyBox", sart: true, baslik: "Bildirimler", metin: "“Bildirimleri Aç” deyin; stok giriş-çıkışı ve kritik seviye telefonunuza gelir. iPhone'da önce ana ekrana ekleyin." },
@@ -12292,7 +12423,7 @@ function turBaslat(bolum) {
   if (turDurumu) return;
   const ekran = bolum === "ana" ? els.depotSelectScreen : els.appShell;
   if (ekran.classList.contains("hidden") || document.getElementById("updateModal")) return;
-  const acikPencere = ["confirmModal", "settingsModal", "itemModal", "changePasswordModal", "barcodeModal", "defterModal", "labelModal", "tuketimModal", "notModal"]
+  const acikPencere = ["confirmModal", "settingsModal", "itemModal", "changePasswordModal", "barcodeModal", "defterModal", "labelModal", "tuketimModal", "bulkMinModal", "notModal"]
     .some((id) => { const m = document.getElementById(id); return m && !m.classList.contains("hidden"); });
   if (acikPencere) return;
   const adimlar = turAdimlari(bolum);
