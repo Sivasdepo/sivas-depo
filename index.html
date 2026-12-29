@@ -115,6 +115,7 @@
     /* teslim tutanağı: telefonda kart, bilgisayarda tek satır */
     .ts-ust { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .ts-baslik { display: none; }
+    .ts-nakil { grid-column: 1 / -1; }
     .ts-satir { display: grid; gap: 6px; align-items: center; grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr) 32px; grid-template-areas: "no tasnif tasnif tasnif sil" "ad ad ad ad ad" "miktar miktar birim siparis siparis" "stok stok stok stok stok"; }
     .ts-satir > [data-alan="no"] { grid-area: no; }
     .ts-satir > [data-alan="tasnif"] { grid-area: tasnif; }
@@ -127,6 +128,7 @@
     .ts-satir > [data-alan="stok"]:empty { display: none; }
     @media (min-width: 640px) {
       .ts-ust { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .ts-nakil input { max-width: 20rem; }
       .ts-baslik, .ts-satir { grid-template-columns: 20px 130px minmax(0, 1fr) 64px 52px 112px 32px; }
       .ts-baslik { display: grid; gap: 6px; padding: 0 9px; }
       .ts-satir { grid-template-areas: "no tasnif ad miktar birim siparis sil" ". . stok stok stok stok ."; }
@@ -137,12 +139,15 @@
     #printArea .tutanak table { width: 100%; border-collapse: collapse; }
     #printArea .tutanak th, #printArea .tutanak td { border: 1px solid #1e293b; text-align: left; }
     #printArea .tutanak th { padding: 4px 6px; }
-    #printArea .tutanak h1 { margin: 2mm 0 6mm; text-align: center; font-size: 15pt; text-decoration: underline; }
-    #printArea .tutanak .metin { margin: 0 0 6mm; text-indent: 9mm; font-size: 12pt; font-weight: bold; line-height: 1.9; }
+    #printArea .tutanak .ust { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; font-family: Arial, Helvetica, sans-serif; }
+    #printArea .tutanak .ust-zaman { font-size: 8pt; }
+    #printArea .tutanak .depo-adi { font-size: 12pt; font-weight: bold; }
+    #printArea .tutanak h1 { margin: 2mm 0 4mm; text-align: center; font-size: 15pt; text-decoration: underline; }
+    #printArea .tutanak .metin { margin: 0 0 5mm; text-indent: 9mm; font-size: 12pt; font-weight: bold; line-height: 1.7; }
     #printArea .tutanak .duz { font-weight: normal; }
-    #printArea .tutanak .arac { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7mm; font-size: 10pt; }
+    #printArea .tutanak .arac { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5mm; font-size: 10pt; }
     #printArea .tutanak .plaka { font: 13pt Calibri, Carlito, Arial, sans-serif; }
-    #printArea .tutanak .kisiler { display: flex; justify-content: space-between; min-height: 19mm; padding: 0 6mm; font-size: 12pt; }
+    #printArea .tutanak .kisiler { display: flex; justify-content: space-between; min-height: 44mm; padding: 0 6mm; font-size: 12pt; }
     #printArea .tutanak .kisiler > div { min-width: 45mm; }
     #printArea .tutanak .baslik { font-weight: bold; text-decoration: underline; }
     #printArea .tutanak .isim { margin-top: 2mm; }
@@ -156,7 +161,6 @@
     #printArea .tutanak.sik1 h1 { margin: 0 0 4mm; }
     #printArea .tutanak.sik1 .metin { margin-bottom: 4mm; line-height: 1.55; }
     #printArea .tutanak.sik1 .arac { margin-bottom: 4mm; }
-    #printArea .tutanak.sik1 .kisiler { min-height: 16mm; }
     #printArea .tutanak.sik1 td { height: 6mm; line-height: 1.08; }
     #printArea .tutanak.sik1 td.ad { font-size: 9pt; }
     #printArea .tutanak.sik2 .metin { font-size: 11pt; line-height: 1.45; }
@@ -1188,10 +1192,14 @@
               <label for="tsAlan" class="block font-semibold text-[11px] mb-1">Teslim alan</label>
               <input id="tsAlan" type="text" placeholder="Boş kalabilir" class="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px]" />
             </div>
+            <div class="ts-nakil">
+              <label for="tsSiparis" class="block font-semibold text-[11px] mb-1">Stok nakil sipariş no <span class="font-normal text-slate-500">(yazınca bütün satırlara geçer)</span></label>
+              <input id="tsSiparis" type="text" inputmode="numeric" autocomplete="off" placeholder="Sipariş numarasını yazın" class="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px]" />
+            </div>
           </div>
           <div>
             <div class="flex items-center justify-between gap-2 mb-1.5">
-              <label for="tsAra" class="font-semibold text-[11px]">Malzeme ekle <span id="tsSayi" class="text-slate-500">0 / 20</span></label>
+              <label for="tsAra" class="font-semibold text-[11px]">Malzeme ekle <span id="tsSayi" class="text-slate-500">0 / 25</span></label>
               <button id="btnTsSec" type="button" class="h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold">☑ Listeden Seç</button>
             </div>
             <input id="tsAra" type="search" autocomplete="off" placeholder="Tasnif no ya da ad yazın" class="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px]" />
@@ -8134,7 +8142,10 @@ if (list.length === 0) {
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${meta.cls}">${escapeHtml(meta.label)}</span>
                 <span class="font-mono font-bold text-slate-900 dark:text-white">${escapeHtml(m.tasnif_no || "-")}</span>
               </div>
-              <span class="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">${formatDateTimeTr(m.created_at)} • <strong>${escapeHtml(shortUserLabel(m.yapan_email))}</strong></span>
+              <span class="flex items-center gap-2 ml-auto">
+                <span class="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">${formatDateTimeTr(m.created_at)} • <strong>${escapeHtml(shortUserLabel(m.yapan_email))}</strong></span>
+                ${isAdmin ? `<button type="button" data-gecmis-sil="${Number(m.id)}" aria-label="Kaydı geçmişten sil" class="h-7 px-2 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-[11px] font-bold shrink-0">🗑 Sil</button>` : ""}
+              </span>
             </div>
             <p class="font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(m.sistem_adi || "")}</p>
             ${gecmisSilinen.has(m.id) ? `<div class="flex items-center justify-end gap-2">${gecmisSilinen.get(m.id).foto ? '<span class="text-[11px] text-slate-500 dark:text-slate-400">📷 Fotoğraflı</span>' : ""}${geriAlDugmesi(gecmisSilinen.get(m.id), m.tasnif_no, m.sistem_adi)}</div>` : ""}
@@ -8147,6 +8158,26 @@ if (list.length === 0) {
           </div>
         `;
       }).join("");
+    }
+
+    // İsteğe bağlı: yönetici tek bir kaydı geçmişten kaldırır (sayılar ve defter aynı kalır)
+    async function gecmisKaydiSil(id) {
+      const depo = activeDepotCode, m = historyCache.find((x) => Number(x.id) === id);
+      if (!m || !isAdmin) return;
+      if (!navigator.onLine || isOfflineMode) { showToast("Silmek için internet gerekli.", true); return; }
+      const ok = await openConfirm("Geçmiş Kaydını Sil", `${m.tasnif_no || ""} ${m.sistem_adi || ""} (${formatDateTimeTr(m.created_at)}) kaydı silinsin mi? Stok sayıları ve defter değişmez; kayıt raporlardan da çıkar. Geri getirilemez.`, "Sil", "Vazgeç", "danger");
+      if (!ok || depo !== activeDepotCode) return;
+      try {
+        await ensureValidSession();
+        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${MOVEMENTS_TABLE}?id=eq.${id}&depo_kodu=eq.${encodeURIComponent(depo)}`, { method: "DELETE", headers: buildHeaders(true, true) }, 20000);
+        if (!resp.ok || !(await resp.json()).length) throw new Error("silinemedi");
+        historyCache = historyCache.filter((x) => Number(x.id) !== id);
+        renderHistoryList();
+        gunlukKaydet(`Geçmiş kaydı silindi: ${String(m.sistem_adi || m.tasnif_no).slice(0, 40)}`);
+        showToast("Kayıt geçmişten silindi.");
+      } catch {
+        showToast("Silinemedi. İnterneti ve yetkinizi kontrol edin.", true);
+      }
     }
 
     async function exportHistoryExcel() {
@@ -8294,16 +8325,16 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
 
     // ---- MALZEME TESLİM TUTANAĞI ----
     const TESLIM_KEY = "sivas_depo_teslim";
-    const TESLIM_SATIR = 20;
+    const TESLIM_SATIR = 25;
     const TESLIM_BOSLUK = "………………………………";  // birim ve gönderilecek yer elle yazılır
-    const TESLIM_ALANLAR = { tsPlaka: "plaka", tsTarih: "tarih", tsEden: "eden", tsAlan: "alan" };
+    const TESLIM_ALANLAR = { tsPlaka: "plaka", tsTarih: "tarih", tsEden: "eden", tsAlan: "alan", tsSiparis: "siparis" };
     let teslim = null;
 
     function bugunIso() {
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     }
-    function teslimBos() { return { plaka: "", tarih: bugunIso(), eden: "", alan: "", satirlar: [] }; }
+    function teslimBos() { return { plaka: "", tarih: bugunIso(), eden: "", alan: "", siparis: "", satirlar: [] }; }
     function teslimSakla() { safeStorageSet("local", TESLIM_KEY, JSON.stringify(teslim)); }
 
     function teslimYukle() {
@@ -8485,7 +8516,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       }
       if (!grup.size) return;
       teslim.satirlar = teslim.satirlar.filter((r) => r.tasnif || r.ad || r.miktar);
-      const siparis = teslim.satirlar[teslim.satirlar.length - 1]?.siparis || "";
+      const siparis = teslim.siparis || teslim.satirlar[teslim.satirlar.length - 1]?.siparis || "";
       for (const a of grup.values()) teslim.satirlar.push({ tasnif: a.tasnif, ad: a.ad, miktar: a.miktar, birim: a.birim, siparis, mid: a.mid ?? null, depo: a.depo, defterAdet: a.defterAdet });
       teslimSakla();
       teslimCiz();
@@ -8501,7 +8532,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
         ad: it?.sistem_adi || "",
         miktar: "",
         birim: String(it?.birim || "ADT").toUpperCase(),
-        siparis: onceki?.siparis || "",
+        siparis: teslim.siparis || onceki?.siparis || "",
         mid: it?.id ?? null,
         depo: it ? (it.depo_kodu || activeDepotCode) : null,
       });
@@ -8525,7 +8556,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       const s = ["", "Bir", "İki", "Üç", "Dört", "Beş", "Altı", "Yedi", "Sekiz", "Dokuz", "On"];
       if (!n) return "……";
       if (n <= 10) return s[n];
-      return n === 20 ? "Yirmi" : `On ${s[n - 10]}`;
+      return `${n < 20 ? "On" : "Yirmi"} ${s[n % 10]}`.trim();
     }
 
     function teslimHtml() {
@@ -8540,19 +8571,20 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       const kisi = (baslik, ad) => `<div><span class="baslik">${baslik}</span><div class="isim">${escapeHtml(ad || "")}</div></div>`;
       return `
         <div class="tutanak">
+          <div class="ust"><span class="ust-zaman">${new Date().toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span><span class="depo-adi">${escapeHtml(activeDepotCode === "sat4" ? "Sat4" : getActiveDepot().ad)}</span><span></span></div>
           <h1>MALZEME TESLİM TUTANAĞI</h1>
           <p class="metin">Aşağıda tasnifi, miktarı ve ismi yazılı <span class="duz">(${yaziylaSayi(satirlar.length)}</span>) kalem malzeme <span class="duz">${TESLIM_BOSLUK}</span> Servis Müdürlüğü işyerlerinden <span class="duz">${TESLIM_BOSLUK}</span> gönderilmek üzere tam ve sağlam olarak teslim edilmiştir. İş bu tutanak bir sayfa ve iki nüsha olarak düzenlenmiştir.</p>
           <div class="arac"><div><b>ARAÇ PLAKA/ VAGON NO:</b> <span class="plaka">${escapeHtml(teslim.plaka || "")}</span></div><div><b>Tarih:</b> ${tarih}</div></div>
           <div class="kisiler">${kisi("TESLİM EDEN:", teslim.eden)}${kisi("TESLİM ALAN:", teslim.alan)}</div>
           <table>
-            <thead><tr><th style="width:6%">Sıra</th><th style="width:18%">Tasnifi</th><th style="width:40%">Malzemenin Adı</th><th style="width:9%">Miktarı</th><th style="width:11%">Ölçü<br>Birimi</th><th style="width:16%">Stok Nakil Sipariş</th></tr></thead>
+            <thead><tr><th style="width:5%">Sıra</th><th style="width:17%">Tasnifi</th><th style="width:47%">Malzemenin Adı</th><th style="width:8%">Miktarı</th><th style="width:8%">Ölçü<br>Birimi</th><th style="width:15%">Stok Nakil Sipariş</th></tr></thead>
             <tbody>${govde}</tbody>
           </table>
         </div>`;
     }
 
-    // 20 satır tek sayfaya sığmalı: A4 (ve biraz daha kısa olan Letter) için sınır 250 mm
-    const TUTANAK_SINIR = 250 * 96 / 25.4;
+    // 25 satır ve kaşe yeri tek A4 sayfaya sığmalı: 297 mm - 2×9 mm iç boşluk, 2 mm pay
+    const TUTANAK_SINIR = 277 * 96 / 25.4;
     function tutanakSigdir() {
       const t = els.printArea.querySelector(".tutanak");
       if (!t) return;
@@ -8570,6 +8602,11 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       els.printReportModal.classList.add("hidden");
       tsDusKapat();
       tutanakSigdir();
+      // kenar boşluğu 0 olunca tarayıcı tarih, başlık, link ve sayfa no basmaz; boşluğu sayfa içinden veriyoruz
+      const sayfa = document.createElement("style");
+      sayfa.id = "tutanakPageStyle";
+      sayfa.textContent = "@media print { @page { size: A4 portrait; margin: 0; } html, body { margin: 0 !important; padding: 0 !important; } #printArea { box-sizing: border-box; padding: 9mm 12mm !important; } }";
+      document.head.appendChild(sayfa);
       setTimeout(() => window.print(), 150);
     }
 
@@ -8656,11 +8693,14 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
     }
 
     // fark eksi ise düşer, artı ise geri ekler; dönen kayıt geçmişe (ve veritabanında deftere) yazılır
-    async function teslimFizikiYaz(depo, item, fark, nereye) {
+    // Fazladan verilen kısmın kurumdan çıkışı olmaz, "Düşüldü"sü de gelmez: nota yalnız bekleyecek adet yazılır.
+    const teslimBekleyecek = (item, adet) => Math.max(0, cleanNum(adet - Math.max(0, cleanNum(item.fiziki_sayisi) - cleanNum(item.sistem_sayisi))));
+
+    async function teslimFizikiYaz(depo, item, fark, nereye, notAdet) {
       const eskiF = cleanNum(item.fiziki_sayisi), yeniF = cleanNum(eskiF + fark), sis = cleanNum(item.sistem_sayisi);
       if (yeniF < 0) throw new Error("Fiziki sayı 0'ın altına düşemez.");
       const eskiNot = String(item.makine_no || "");
-      const yeniNot = fark < 0 ? mergeMachineNo(eskiNot, nereye, -fark) : takipNotundanDus(eskiNot, nereye, fark);
+      const yeniNot = !(notAdet > 0) ? eskiNot : fark < 0 ? mergeMachineNo(eskiNot, nereye, notAdet) : takipNotundanDus(eskiNot, nereye, notAdet);
       const patch = { fiziki_sayisi: yeniF };
       if (detectedColumns.has("makine_no")) patch.makine_no = yeniNot;
       if (detectedColumns.has("son_islem_zamani")) patch.son_islem_zamani = new Date().toISOString();
@@ -8713,8 +8753,9 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
           await ensureValidSession();
           const item = depo === activeDepotCode && allItems.find((x) => String(x.id) === String(it.id));
           if (!item) throw new Error("Liste değişti; tekrar deneyin.");
-          kayitlar.push(await teslimFizikiYaz(depo, item, -adet, nereye));
-          r.dusumler = [...(r.dusumler || []), { adet, nereye }];
+          const notAdet = teslimBekleyecek(item, adet);
+          kayitlar.push(await teslimFizikiYaz(depo, item, -adet, nereye, notAdet));
+          r.dusumler = [...(r.dusumler || []), { adet, nereye, notAdet }];
           r.mid = item.id; r.depo = depo;
           teslimSakla();
         } catch (e) { hata = `${r.tasnif || r.ad}: ${e.message}`; break; }
@@ -8740,7 +8781,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
           await ensureValidSession();
           while (r.dusumler.length) {
             const d = r.dusumler[r.dusumler.length - 1];
-            kayitlar.push(await teslimFizikiYaz(depo, item, d.adet, d.nereye));
+            kayitlar.push(await teslimFizikiYaz(depo, item, d.adet, d.nereye, d.notAdet ?? d.adet));
             r.dusumler.pop();
             teslimSakla();
           }
@@ -9137,6 +9178,7 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
     function clearLabelPrint() {
       document.body.classList.remove("printing-labels");
       document.getElementById("labelPageStyle")?.remove();
+      document.getElementById("tutanakPageStyle")?.remove();
       els.labelPrintArea.innerHTML = "";
     }
 
@@ -9235,6 +9277,7 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
 
     function printLabels() {
       if (!labelQueue.length) return;
+      document.getElementById("tutanakPageStyle")?.remove();
       const { paper, width, height } = labelSize();
       // A4'te yan yana iki etiket sığsın
       const w = paper === "a4" ? Math.min(width, 98) : width;
@@ -11329,6 +11372,8 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
       els.historySearchInput.addEventListener("input", renderHistoryList);
       els.historyTypeFilter.addEventListener("change", renderHistoryList);
       els.historyBody.addEventListener("click", (e) => {
+        const sil = e.target.closest("[data-gecmis-sil]");
+        if (sil) { gecmisKaydiSil(Number(sil.dataset.gecmisSil)); return; }
         const btn = e.target.closest("[data-restore-id]");
         if (btn) handleRestoreOne(null, btn);
       });
@@ -11348,6 +11393,10 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
           if (t.dataset.ts === "ad") teslim.satirlar[i].oto = false;
         }
         else return;
+        if (t.id === "tsSiparis") teslim.satirlar.forEach((r, i) => {
+          r.siparis = t.value;
+          tsKutu.querySelector(`input[data-ts="siparis"][data-i="${i}"]`).value = t.value;
+        });
         teslimSakla();
       });
       tsKutu.addEventListener("keydown", (e) => {
@@ -11916,8 +11965,8 @@ function turAdimlari(bolum) {
       { hedef: "#btnOpenTakipSummary", sart: true, baslik: takipDugmesi, metin: `“${takip}” yazılmış, düşülmeyi bekleyen malzemeleri toplu gösterir. Excel'e de aktarılır.` },
       { hedef: "#btnOpenTuketim", sart: true, baslik: "Tüketim raporu", metin: "Hangi malzemeden ay ay ne kadar verildiğini gösterir ve kritik seviye önerir. İçini az sonra göstereceğiz." },
       { hedef: "#btnOpenIstisnai", sart: true, baslik: "İstisnai liste", metin: "Bu depoda Düzenle’den eklediğiniz malzemeler burada; her deponun listesi ayrıdır. WhatsApp metni ya da Excel gönderin; malzemeyi çıkınca 🗑 ile silin. Listedekilerin kartında 📋 görünür." },
-      { hedef: "#btnOpenHistory", sart: true, baslik: "Geçmiş", metin: "Kim, ne zaman, neyi değiştirdi. Excel'e de aktarılır." + (isAdmin ? " Silineni “Silme” satırındaki “↩ Geri Al” ile ya da “Silinenler” düğmesinden geri alırsınız. Silinen malzeme aynı tasnifle yeniden eklenirse fotoğrafı da gelir." : "") },
-      { hedef: "#btnOpenPrintReport", sart: true, baslik: "Tutanaklar", metin: "Malzeme teslim tutanağı, sayım fark tutanağı, eksik ve kritik (sipariş) listesi hazırlayıp yazdırır. Teslim tutanağında “Listeden Seç” ile malzemeleri işaretleyip “Tutanağa Ekle” deyin; çıkış defterinden adetleriyle de alınır. Yazdırırken stoktan düşülsün mü diye sorar: “Düş ve Yazdır” fizikiden düşer; defterde Nakil’e yazar, Tahditsiz oradan “Düşüldü” deyince azalır. Defterden alınan ve daha önce düşülen miktar ikinci kez düşülmez." },
+      { hedef: "#btnOpenHistory", sart: true, baslik: "Geçmiş", metin: "Kim, ne zaman, neyi değiştirdi. Excel'e de aktarılır." + (isAdmin ? " Silineni “Silme” satırındaki “↩ Geri Al” ile ya da “Silinenler” düğmesinden geri alırsınız. Silinen malzeme aynı tasnifle yeniden eklenirse fotoğrafı da gelir. İstemediğiniz kaydı “🗑 Sil” ile geçmişten kaldırabilirsiniz; sayılar değişmez." : "") },
+      { hedef: "#btnOpenPrintReport", sart: true, baslik: "Tutanaklar", metin: "Malzeme teslim tutanağı, sayım fark tutanağı, eksik ve kritik (sipariş) listesi hazırlayıp yazdırır. Teslim tutanağında “Listeden Seç” ile malzemeleri işaretleyip “Tutanağa Ekle” deyin; çıkış defterinden adetleriyle de alınır. “Stok nakil sipariş no” kutusuna yazdığınız numara bütün satırlara geçer. Yazdırırken stoktan düşülsün mü diye sorar: “Düş ve Yazdır” fizikiden düşer; defterde Nakil’e yazar, Tahditsiz oradan “Düşüldü” deyince azalır. Defterden alınan ve daha önce düşülen miktar ikinci kez düşülmez. Karttaki “Tutanak” yazısı, “Düşüldü” deyince silinir." },
       { hedef: "#countProgressWrap", sart: true, baslik: "Bugünkü sayım", metin: "Bugün rafta sayılıp işaretlenen malzeme oranını gösterir; ertesi gün sıfırdan başlar." },
     ]),
     ...bolumle("Arama ve süzme", [
