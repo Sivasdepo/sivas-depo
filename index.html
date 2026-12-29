@@ -227,6 +227,7 @@
     #tur .tur-metin { margin: 0 0 14px; font-size: 14px; line-height: 1.45; }
     #tur .tur-dugmeler { display: flex; align-items: center; gap: 8px; }
     #tur button { font: inherit; font-size: 14px; font-weight: 700; height: 44px; border-radius: 12px; border: 1px solid #cbd5e1; background: transparent; color: inherit; padding: 0 16px; cursor: pointer; }
+    #talepBody img.talep-buyuk { width: 200%; max-width: none; }
     #tur button[data-tur="atla"] { margin-right: auto; border-color: transparent; color: #64748b; padding: 0 8px; }
     #tur button[data-tur="ileri"] { background: #0ea5e9; border-color: #0ea5e9; color: #020617; font-weight: 800; min-width: 104px; }
     .dark #tur .tur-kart { background: #0f172a; color: #f1f5f9; border: 1px solid #334155; }
@@ -969,6 +970,7 @@
           <option value="yeni_kayit">Yeni Kayıt</option>
           <option value="excel_esitleme">Excel Eşitleme</option>
           <option value="excel_geri_al">Excel Geri Alma</option>
+          <option value="talep_formu">Talep Formu</option>
           <option value="sayim_dogrulama">Sayım Doğrulandı</option>
           <option value="silme">Silme</option>
           <option value="geri_getirme">Geri Getirme</option>
@@ -1098,12 +1100,33 @@
         </div>
         <input id="defterSearch" type="search" placeholder="Makine no, tasnif no ya da malzeme ara..."
           class="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+        <button id="btnOpenTalep" type="button"
+          class="hidden w-full h-10 rounded-xl border border-violet-400 dark:border-violet-700 bg-violet-50 dark:bg-violet-950/40 hover:border-violet-600 text-xs font-extrabold text-violet-900 dark:text-violet-200 transition">📄 Talep Formu okut</button>
       </div>
       <div id="defterBody" class="flex-1 overflow-y-auto p-3 space-y-2 text-xs"></div>
     </div>
   </div>
 
   <!-- ===================== TÜKETİM RAPORU ===================== -->
+  <div id="talepModal" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full sm:max-w-2xl h-[92vh] sm:h-[88vh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h2 class="text-base font-extrabold text-slate-900 dark:text-white truncate">Malzeme Talep Formu</h2>
+          <p id="talepAlt" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
+        </div>
+        <button id="btnCloseTalep" type="button" aria-label="Kapat"
+          class="w-9 h-9 shrink-0 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 text-xl leading-none flex items-center justify-center">×</button>
+      </div>
+      <div id="talepBody" class="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs text-slate-700 dark:text-slate-200"></div>
+      <div id="talepAlan" class="hidden px-3 py-2.5 border-t border-slate-200 dark:border-slate-800">
+        <button id="btnTalepKaydet" type="button" class="w-full h-12 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-sm font-extrabold transition"></button>
+      </div>
+      <input id="talepKamera" type="file" accept="image/*" capture="environment" class="hidden" />
+      <input id="talepDosya" type="file" accept="image/*,application/pdf,.pdf" class="hidden" />
+    </div>
+  </div>
+
   <div id="tuketimModal" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="w-full sm:max-w-2xl h-[92vh] sm:h-[85vh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
       <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
@@ -1998,6 +2021,7 @@
       duzenleme: { label: "Düzenleme", cls: "bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300" },
       yeni_kayit: { label: "Yeni Kayıt", cls: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300" },
       excel_esitleme: { label: "Excel Eşitleme", cls: "bg-teal-100 text-teal-800 dark:bg-teal-950/70 dark:text-teal-300" },
+      talep_formu: { label: "Talep Formu", cls: "bg-violet-100 text-violet-800 dark:bg-violet-950/70 dark:text-violet-300" },
       sayim_dogrulama: { label: "Sayım Doğrulandı", cls: "bg-lime-100 text-lime-800 dark:bg-lime-950/70 dark:text-lime-300" },
       takip_temizle: { label: "Takip Temizlendi", cls: "bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300" },
       silme: { label: "Silme", cls: "bg-rose-600 text-white" },
@@ -8073,6 +8097,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       const kap = document.getElementById("defterTurler");
       kap.classList.toggle("grid-cols-3", bolumler.length === 3);
       kap.classList.toggle("grid-cols-2", bolumler.length === 2);
+      document.getElementById("btnOpenTalep").classList.toggle("hidden", defterSekme !== "masraf");
       for (const b of document.querySelectorAll("#defterTurler [data-defter-tur]")) {
         const tur = b.dataset.defterTur, secili = tur === defterSekme;
         const n = bekleyen ? defterGrupla(defterGorunen(tur)).length : 0;
@@ -8157,7 +8182,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         sonGun = gun;
         const fazladan = r.kaynak === "fazla";
         const alt = [
-          defterBirlesik(r.satirlar.map((x) => (x.kaynak === "defter" ? "elle tutulan defterden" : x.kaynak === "eksik" ? `eksikten eklendi: ${shortUserLabel(x.yapan_email)}` : shortUserLabel(x.yapan_email)))),
+          defterBirlesik(r.satirlar.map((x) => (x.kaynak === "defter" ? "elle tutulan defterden" : x.talep_id ? `talep formu: ${shortUserLabel(x.yapan_email)}` : x.kaynak === "eksik" ? `eksikten eklendi: ${shortUserLabel(x.yapan_email)}` : shortUserLabel(x.yapan_email)))),
           bekleyen ? "" : `çıkış ${defterTarih(r.tarih)}`,
           fazladan ? "fazladan verildi, sistemden düşülmeyecek" : bekleyen ? "" : `düşen: ${defterBirlesik(r.satirlar.map((x) => shortUserLabel(x.dusen_email)))}`,
         ].filter(Boolean).join(" · ");
@@ -8370,6 +8395,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
 
     // Kurumdan düşülünce malzemedeki makine notundan o adet silinir; işaret geri alınınca geri yazılır.
     async function defterTakipNotu(satir, dusuldu) {
+      if (satir.talep_id) return;   // talep formunda "nereye" bir kişi adıdır, karta yazılmaz
       // eski defterdeki "Kalan" bir yer adı değildir, nota yazılmaz
       if ((satir.kaynak !== "site" && normTr(satir.nereye) === normTr("Kalan")) || !satir.malzeme_id || !satir.nereye || !detectedColumns.has("makine_no")) return;
       try {
@@ -10342,6 +10368,353 @@ if (scope === "diff") return Math.abs(diff) >= 1e-9;
       }`;
       document.body.classList.add("printing-labels");
       setTimeout(() => window.print(), 150);
+    }
+
+    // ---------- Malzeme Talep Formu: okut → kontrol et → depoya ve deftere ----------
+    const TALEP_BIRIMLER = ["ADT", "KG", "M", "L", "PAK", "TK", "RL", "M2", "ÇFT"];
+    const TALEP_ADLAR = "sivas_depo_talep_edenler";
+    const TASNIF_BICIMI = /^\d{2}\.\d{2}\.\d{3}\.\d{4}$/;
+    let talep = null; // { satirlar, eden, okunuyor, durum, formlar }
+
+    function talepAdlari() {
+      let a = [];
+      try { a = JSON.parse(safeStorageGet("local", TALEP_ADLAR) || "[]"); } catch {}
+      const sunucudan = (talep?.formlar || []).map((f) => f.talep_eden);
+      return [...new Set([...(Array.isArray(a) ? a : []), ...sunucudan])].filter(Boolean).slice(0, 8);
+    }
+    function talepAdiSakla(ad) {
+      safeStorageSet("local", TALEP_ADLAR, JSON.stringify([ad, ...talepAdlari().filter((x) => x !== ad)].slice(0, 8)));
+    }
+    function talepOkuyucuYukle() {
+      if (window.TalepOkuma) return Promise.resolve();
+      return new Promise((ok, no) => {
+        const el = document.createElement("script");
+        el.src = "./talep-okuma.js?v=1";
+        el.onload = () => ok();
+        el.onerror = () => { el.remove(); no(new Error("KUTUPHANE")); };
+        document.head.appendChild(el);
+      });
+    }
+    async function openTalepModal() {
+      if (!defterVar()) return;
+      if (!canWrite()) { warnNoWrite(); return; }
+      if (!talep || talep.depo !== activeDepotCode) talep = { depo: activeDepotCode, satirlar: [], eden: "", formlar: [] };
+      document.getElementById("talepModal").classList.remove("hidden");
+      document.getElementById("talepAlt").textContent = `${getActiveDepot().ad} • depoya Tahditsiz olarak eklenir, defterde “Masraf yeri”ne düşülmemiş yazılır`;
+      talepCiz();
+      await talepFormlariYukle();
+    }
+    function talepKapat() {
+      document.getElementById("talepModal").classList.add("hidden");
+    }
+    async function talepFormlariYukle() {
+      const t = talep;
+      if (!t || !navigator.onLine) return;
+      try {
+        if (!(await ensureValidSession())) return;
+        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/talep_formlari?select=id,created_at,talep_eden,satirlar&depo_kodu=eq.${encodeURIComponent(t.depo)}&geri_alindi_zamani=is.null&order=id.desc&limit=5`, { headers: buildHeaders(false) }, 8000);
+        if (!resp.ok) return;
+        const l = await resp.json();
+        if (talep !== t || !Array.isArray(l)) return;
+        t.formlar = l;
+        if (!t.satirlar.length && !t.okunuyor) talepCiz();
+      } catch {}
+    }
+    const talepKart = (kod) => allItems.find((x) => String(x.tasnif_no || "").trim() === kod) || null;
+    const talepSayi = (v) => {
+      const n = Number(String(v ?? "").trim().replace(",", "."));
+      return Number.isFinite(n) && n > 0 && n <= 100000 ? Math.round(n * 1000) / 1000 : 0;
+    };
+    // okunan tasnif depoda yoksa: bir iki rakamı farklı, adı benzeyen kart önerilir
+    function talepBenzer(kod, ad) {
+      if (!TASNIF_BICIMI.test(kod) || talepKart(kod)) return null;
+      const ikili = (x) => { const t = normTr(x).replace(/[^a-z0-9]/g, ""), s = new Set(); for (let i = 0; i + 1 < t.length; i++) s.add(t.slice(i, i + 2)); return s; };
+      const a = ikili(ad);
+      if (a.size < 3) return null;
+      let en = null, enPuan = 0.62;
+      for (const it of allItems) {
+        const k = String(it.tasnif_no || "");
+        if (k.length !== kod.length) continue;
+        let fark = 0;
+        for (let i = 0; i < k.length && fark <= 2; i++) if (k[i] !== kod[i]) fark++;
+        if (fark > 2) continue;
+        const b = ikili(it.sistem_adi);
+        let ortak = 0;
+        for (const x of a) if (b.has(x)) ortak++;
+        const puan = (2 * ortak) / (a.size + b.size || 1);
+        if (puan > enPuan) { en = it; enPuan = puan; }
+      }
+      return en;
+    }
+    function talepSatirBilgisi(r, i) {
+      const kod = r.tasnif_no.trim(), kart = talepKart(kod), q = talepSayi(r.miktar);
+      const uyari = [];
+      if (!TASNIF_BICIMI.test(kod)) uyari.push("Tasnif no’yu yazın (00.00.000.0000)");
+      else if (r.supheli.kod) uyari.push("Tasnif no’yu kâğıtla karşılaştırın");
+      if (!q) uyari.push("Miktarı yazın");
+      else if (r.supheli.miktar) uyari.push("Miktarı kâğıtla karşılaştırın");
+      if (kart && r.birim && formatUnitWord(r.birim) !== formatUnitWord(kart.birim)) uyari.push(`Formda ${r.birim}, depoda ${kart.birim}`);
+      if (TASNIF_BICIMI.test(kod) && talep.satirlar.some((x, j) => j !== i && x.sec && x.tasnif_no.trim() === kod)) uyari.push("Listede iki kez var, toplanır");
+      let durum = "";
+      if (kart) {
+        const sis = cleanNum(kart.sistem_sayisi);
+        durum = `<p class="font-bold text-slate-900 dark:text-white">${escapeHtml(kart.sistem_adi)}</p><p class="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold">Depoda var · Tahditsiz ${formatNum(sis)} → ${formatNum(Math.round((sis + q) * 1000) / 1000)} · Fiziki ${formatNum(kart.fiziki_sayisi)} (değişmez)</p>`;
+      } else if (TASNIF_BICIMI.test(kod)) {
+        const b = talepBenzer(kod, r.ad);
+        durum = `<p class="text-[11px] text-sky-700 dark:text-sky-400 font-bold">Yeni malzeme · Tahditsiz ${formatNum(q)} · Fiziki 0</p>` +
+          (b ? `<button type="button" data-talep-benzer="${escapeHtml(b.tasnif_no)}" class="mt-1 w-full text-left rounded-lg border border-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-1.5 text-[11px]">Depoda benzeri var: <span class="font-mono font-bold">${escapeHtml(b.tasnif_no)}</span> ${escapeHtml(b.sistem_adi)} — <b>bunu kullan</b></button>` : "");
+      }
+      return { kart, uyari, durum };
+    }
+    function talepSatirHtml(r, i) {
+      const { kart, uyari, durum } = talepSatirBilgisi(r, i);
+      const kutu = "h-10 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none";
+      const birimler = r.birim && !TALEP_BIRIMLER.includes(r.birim) ? [r.birim, ...TALEP_BIRIMLER] : TALEP_BIRIMLER;
+      return `<div data-talep-satir="${i}" class="${talepSatirSinifi(r, uyari)}">
+        <div class="flex items-center justify-between gap-2">
+          <label class="flex items-center gap-2 font-extrabold text-slate-900 dark:text-white"><input type="checkbox" data-talep-alan="sec" ${r.sec ? "checked" : ""} class="w-5 h-5 accent-emerald-600" /> ${i + 1}. kalem</label>
+          <span data-talep-uyari class="text-[11px] font-bold text-amber-700 dark:text-amber-300 text-right">${uyari.map(escapeHtml).join(" · ")}</span>
+        </div>
+        ${r.resim ? `<img src="${r.resim}" alt="Formdaki satır" data-talep-resim class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white" />` : ""}
+        <div class="flex gap-1.5">
+          <input data-talep-alan="tasnif_no" value="${escapeHtml(r.tasnif_no)}" inputmode="decimal" autocomplete="off" placeholder="Tasnif no" aria-label="Tasnif no" class="${kutu} flex-1 min-w-0 font-mono font-bold text-[13px]" />
+          <input data-talep-alan="miktar" value="${escapeHtml(r.miktar)}" inputmode="decimal" autocomplete="off" placeholder="Miktar" aria-label="Miktar" class="${kutu} w-16 text-right font-extrabold" />
+          <span data-talep-birim class="h-10 w-16 shrink-0 flex items-center justify-center font-bold ${kart ? "" : "hidden"}">${escapeHtml(kart?.birim || "ADT")}</span>
+          <select data-talep-alan="birim" aria-label="Birim" class="${kutu} w-16 shrink-0 !px-1 ${kart ? "hidden" : ""}">${birimler.map((b) => `<option ${b === (r.birim || "ADT") ? "selected" : ""}>${escapeHtml(b)}</option>`).join("")}</select>
+        </div>
+        <input data-talep-alan="ad" value="${escapeHtml(r.ad)}" autocomplete="off" placeholder="Malzeme adı" aria-label="Malzeme adı" class="${kutu} w-full ${kart ? "hidden" : ""}" />
+        <div data-talep-durum>${durum}</div>
+      </div>`;
+    }
+    const talepSatirSinifi = (r, uyari) => "rounded-2xl border p-2.5 space-y-1.5 " + (!r.sec ? "opacity-50 border-slate-200 dark:border-slate-700"
+      : uyari.length ? "border-amber-400 bg-amber-50/60 dark:bg-amber-950/20" : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50");
+    function talepOzet() {
+      const kontrol = talep.satirlar.filter((r, i) => r.sec && talepSatirBilgisi(r, i).uyari.length).length;
+      return `${talep.satirlar.length} kalem${kontrol ? ` · <span class="text-amber-700 dark:text-amber-300">${kontrol} tanesine bakın</span>` : ""}`;
+    }
+    function talepCiz() {
+      const govde = document.getElementById("talepBody"), alan = document.getElementById("talepAlan");
+      const t = talep;
+      if (!t) return;
+      alan.classList.toggle("hidden", !t.satirlar.length || !!t.okunuyor);
+      const kaydirma = govde.scrollTop;
+      if (t.okunuyor) {
+        govde.innerHTML = `<div class="py-16 text-center space-y-3"><div class="mx-auto w-10 h-10 rounded-full border-4 border-slate-300 border-t-violet-600 animate-spin"></div><p id="talepDurum" class="text-sm font-bold">${escapeHtml(t.durum || "Okunuyor…")}</p><p class="text-[11px] text-slate-500">Bu pencereyi kapatmayın.</p></div>`;
+        return;
+      }
+      const secim = `<div class="grid ${dokunmatikCihaz() ? "grid-cols-2" : "grid-cols-1"} gap-2">
+        ${dokunmatikCihaz() ? `<button type="button" data-talep="kamera" class="h-14 rounded-2xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-extrabold">📷 Fotoğraf çek</button>` : ""}
+        <button type="button" data-talep="dosya" class="h-14 rounded-2xl ${dokunmatikCihaz() ? "border border-violet-500 text-violet-700 dark:text-violet-300" : "bg-violet-600 hover:bg-violet-500 text-white"} text-sm font-extrabold">📁 ${dokunmatikCihaz() ? "Dosya seç" : "Taranan dosyayı seç"}</button>
+      </div>`;
+      if (!t.satirlar.length) {
+        const formlar = t.formlar.map((f) => `<div class="flex items-center gap-2 rounded-2xl border border-slate-200 dark:border-slate-700 p-2.5">
+            <div class="min-w-0 flex-1"><p class="font-extrabold text-slate-900 dark:text-white">${escapeHtml(f.talep_eden)} · ${(f.satirlar || []).length} kalem</p><p class="text-[11px] text-slate-500">${escapeHtml(formatDateTimeTr(f.created_at))}</p></div>
+            <button type="button" data-talep-geri="${Number(f.id)}" class="shrink-0 h-10 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold">Geri al</button>
+          </div>`).join("");
+        govde.innerHTML = `${secim}
+          <p class="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">Her formu ayrı okutun; kâğıt ekranı doldursun, düz ve aydınlık olsun. Bilgisayarda Epson Scan 2 ile JPEG ya da PDF tarayın. Belge cihazınızdan dışarı gönderilmez. İlk okumada okuma paketi internetten iner.</p>
+          <button type="button" data-talep="elle" class="w-full h-10 rounded-xl border border-slate-300 dark:border-slate-600 font-bold">✏️ Okutmadan elle gir</button>
+          ${formlar ? `<p class="pt-2 font-extrabold text-slate-900 dark:text-white">Son eklenen formlar</p>${formlar}` : ""}`;
+        return;
+      }
+      govde.innerHTML = `
+        <p data-talep-ozet class="font-extrabold text-sm text-slate-900 dark:text-white">${talepOzet()}</p>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400">Kalem sayısını ve adetleri kâğıtla karşılaştırın. Yanlış olanı düzeltin, eklenmeyecek olanın işaretini kaldırın.</p>
+        <div class="space-y-1">
+          <label class="font-extrabold text-slate-900 dark:text-white" for="talepEden">Talep eden</label>
+          ${t.edenSupheli ? `<span data-talep-eden-uyari class="ml-2 text-[11px] font-bold text-amber-700 dark:text-amber-300">Kâğıtla karşılaştırın</span>` : ""}
+          <input id="talepEden" value="${escapeHtml(t.eden)}" autocomplete="off" placeholder="Ad SOYAD" class="w-full h-10 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-sm font-bold focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+          <div class="flex flex-wrap gap-1.5">${talepAdlari().filter((a) => a !== t.eden).map((a) => `<button type="button" data-talep-ad="${escapeHtml(a)}" class="h-8 px-3 rounded-full border border-slate-300 dark:border-slate-600 text-[11px] font-bold">${escapeHtml(a)}</button>`).join("")}</div>
+        </div>
+        ${t.satirlar.map(talepSatirHtml).join("")}
+        <button type="button" data-talep="satir" class="w-full h-10 rounded-xl border border-dashed border-slate-400 font-bold">+ Satır ekle</button>
+        <p class="pt-1 text-[11px] text-slate-500">İkinci sayfa ya da başka form (aynı talep eden):</p>
+        ${secim}
+        <button type="button" data-talep="bosalt" class="w-full h-10 rounded-xl text-rose-700 dark:text-rose-400 font-bold">Listeyi boşalt</button>`;
+      govde.scrollTop = kaydirma;
+      talepDugme();
+    }
+    function talepDugme() {
+      const n = talep.satirlar.filter((r) => r.sec).length;
+      const b = document.getElementById("btnTalepKaydet");
+      b.disabled = !n || !!talep.kaydediyor;
+      b.textContent = talep.kaydediyor ? "Ekleniyor…" : `Depoya ekle ve deftere yaz (${n} kalem)`;
+    }
+    // yazarken imleç kaybolmasın: satırlar yeniden çizilmez, yalnız yazıları güncellenir
+    function talepYenile() {
+      talep.satirlar.forEach((r, i) => {
+        const kutu = document.querySelector(`#talepBody [data-talep-satir="${i}"]`);
+        if (!kutu) return;
+        const { kart, uyari, durum } = talepSatirBilgisi(r, i);
+        kutu.className = talepSatirSinifi(r, uyari);
+        kutu.querySelector("[data-talep-uyari]").textContent = uyari.join(" · ");
+        const d = kutu.querySelector("[data-talep-durum]");
+        if (d.innerHTML !== durum) d.innerHTML = durum;
+        const birim = kutu.querySelector("[data-talep-birim]");
+        birim.textContent = kart?.birim || "ADT";
+        birim.classList.toggle("hidden", !kart);
+        kutu.querySelector('[data-talep-alan="birim"]').classList.toggle("hidden", !!kart);
+        kutu.querySelector('[data-talep-alan="ad"]').classList.toggle("hidden", !!kart);
+      });
+      const ozet = document.querySelector("#talepBody [data-talep-ozet]");
+      if (ozet) ozet.innerHTML = talepOzet();
+      talepDugme();
+    }
+    const talepBosSatir = () => ({ tasnif_no: "", ad: "", miktar: "", birim: "", supheli: {}, resim: "", sec: true });
+    async function talepDosyaOku(dosya) {
+      const t = talep;
+      if (!dosya || !t || t.okunuyor) return;
+      t.okunuyor = true;
+      t.durum = "Okuyucu hazırlanıyor…";
+      talepCiz();
+      const durum = (m) => { t.durum = m; const el = document.getElementById("talepDurum"); if (el) el.textContent = m; };
+      let sonuc = null, hata = "";
+      try {
+        await talepOkuyucuYukle();
+        sonuc = await window.TalepOkuma.oku(dosya, { durum, bilinenAdlar: talepAdlari() });
+      } catch (err) {
+        console.error(err);
+        hata = String(err?.message || "") === "KUTUPHANE" || !navigator.onLine
+          ? "Okuma paketi indirilemedi. İnternet bağlantısını kontrol edip yeniden deneyin."
+          : "Belge okunamadı. Daha yakından, düz ve aydınlık bir fotoğrafla yeniden deneyin.";
+      }
+      t.okunuyor = false;
+      if (talep !== t) return;
+      if (hata) showToast(hata, true);
+      else if (!sonuc.satirlar.length) showToast("Bu görüntüde tasnif numarası bulunamadı. Formu daha yakından ve düz çekin.", true);
+      else {
+        t.satirlar.push(...sonuc.satirlar.map((r) => ({ tasnif_no: r.tasnif_no || "", ad: r.ad || "", miktar: r.miktar || "", birim: r.birim || "", supheli: { ...r.supheli }, resim: r.resim || "", sec: true })));
+        if (!t.eden && sonuc.talepEden) { t.eden = sonuc.talepEden; t.edenSupheli = !sonuc.talepEdenEmin; }
+      }
+      talepCiz();
+    }
+    async function talepRpc(ad, govde) {
+      if (!navigator.onLine) throw new Error("İnternet yok; bağlanınca yeniden deneyin.");
+      if (!(await ensureValidSession())) throw new Error("Oturum süresi doldu; yeniden giriş yapın.");
+      const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/rpc/${ad}`, { method: "POST", headers: buildHeaders(true, true), body: JSON.stringify(govde) }, 45000);
+      const j = await resp.json().catch(() => null);
+      if (!resp.ok) throw new Error(String(j?.message || `HTTP ${resp.status}`));
+      return j;
+    }
+    async function talepKaydet() {
+      const t = talep;
+      if (!t || t.kaydediyor || t.okunuyor) return;
+      if (!canWrite(t.depo)) { warnNoWrite(t.depo); return; }
+      const secili = t.satirlar.map((r, i) => ({ r, i })).filter((x) => x.r.sec);
+      if (!secili.length) return;
+      const eden = t.eden.trim();
+      const hatali = secili.find(({ r }) => !TASNIF_BICIMI.test(r.tasnif_no.trim()) || !talepSayi(r.miktar) || (!talepKart(r.tasnif_no.trim()) && !r.ad.trim()));
+      if (hatali) {
+        showToast(`${hatali.i + 1}. kalemde tasnif no, miktar ya da ad eksik.`, true);
+        document.querySelector(`#talepBody [data-talep-satir="${hatali.i}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+        return;
+      }
+      if (!eden) {
+        showToast("Talep eden adını yazın.", true);
+        const el = document.getElementById("talepEden");
+        el?.scrollIntoView({ block: "center", behavior: "smooth" });
+        el?.focus();
+        return;
+      }
+      const bakilacak = secili.filter(({ r }) => r.supheli.kod || r.supheli.miktar).length;
+      const yeni = new Set(secili.map(({ r }) => r.tasnif_no.trim()).filter((k) => !talepKart(k))).size;
+      const onay = await openConfirm("Depoya eklensin mi?",
+        `${secili.length} kalem ${getActiveDepot().ad} listesine Tahditsiz olarak eklenecek${yeni ? ` (${yeni} tanesi yeni malzeme, Fiziki 0)` : ""} ve Çıkış Defteri’nde “Masraf yeri”ne ${eden} adıyla düşülmemiş yazılacak.${bakilacak ? ` Dikkat: ${bakilacak} kalemde “kâğıtla karşılaştırın” uyarısı duruyor.` : ""}`,
+        "Ekle", "Vazgeç", "primary");
+      if (!onay || talep !== t) return;
+      const govde = { p_depo: t.depo, p_talep_eden: eden, p_satirlar: secili.map(({ r }) => ({ tasnif_no: r.tasnif_no.trim(), ad: r.ad.trim(), miktar: talepSayi(r.miktar), birim: r.birim || "ADT" })) };
+      t.kaydediyor = true;
+      talepDugme();
+      let sonuc = null;
+      try {
+        try {
+          sonuc = await talepRpc("talep_formu_ekle", govde);
+        } catch (err) {
+          if (!String(err.message).includes("AYNI_FORM")) throw err;
+          if (await openConfirm("Bu form daha önce eklenmiş", "Aynı kalemler aynı adetlerle zaten eklenmiş. Bir daha eklerseniz sayılar iki katına çıkar. Yine de eklensin mi?", "Yine de ekle", "Vazgeç", "warning")) {
+            sonuc = await talepRpc("talep_formu_ekle", { ...govde, p_tekrar: true });
+          }
+        }
+      } catch (err) {
+        const m = String(err.message);
+        showToast(m.includes("YETKI_YOK") ? "Bu depoda işlem yetkiniz yok." : /abort|timeout|fetch/i.test(m) ? "Sunucudan yanıt gelmedi. Yeniden basmadan önce Çıkış Defteri’ni kontrol edin." : `Eklenemedi: ${m}`, true);
+      }
+      t.kaydediyor = false;
+      if (!sonuc) { if (talep === t) talepDugme(); return; }
+      talepAdiSakla(eden);
+      gunlukKaydet(`Talep formu: ${sonuc.kalem} kalem (${eden})`);
+      talep = null;
+      talepKapat();
+      await loadMaterials(false, true);
+      defterSekme = "masraf";
+      defterGorunum = "bekleyen";
+      await loadDefter();
+      await openConfirm("✓ Eklendi", `${sonuc.kalem} kalem eklendi${sonuc.yeni ? `, ${sonuc.yeni} tanesi yeni malzeme` : ""}. “Masraf yeri”nde duruyor; kurum sisteminden düşünce “Düşüldü”ye basın.`, "Tamam", "", "primary");
+    }
+    async function talepGeriAl(id) {
+      const f = talep?.formlar.find((x) => Number(x.id) === id);
+      if (!f) return;
+      if (!(await openConfirm("Geri alınsın mı?", `${f.talep_eden} · ${(f.satirlar || []).length} kalem (${formatDateTimeTr(f.created_at)}): eklenen adetler Tahditsiz’den çıkarılır ve defterdeki satırları silinir. “Düşüldü” dediğiniz kalemlere dokunulmaz.`, "Geri al", "Vazgeç", "warning"))) return;
+      try {
+        const s = await talepRpc("talep_formu_geri_al", { p_id: id });
+        const atlanan = (s?.atlanan || []).length;
+        gunlukKaydet(`Talep formu geri alındı: ${s?.geri || 0} kalem`);
+        showToast(`${s?.geri || 0} kalem geri alındı${atlanan ? `; ${atlanan} kalem düşülmüş ya da değişmiş olduğu için bırakıldı` : ""}.`);
+        await loadMaterials(false, true);
+        await loadDefter();
+      } catch (err) {
+        showToast(String(err.message).includes("ZATEN_GERI_ALINDI") ? "Bu form zaten geri alınmış." : `Geri alınamadı: ${err.message}`, true);
+      }
+      await talepFormlariYukle();
+    }
+    function initTalepEvents() {
+      const govde = document.getElementById("talepBody");
+      document.getElementById("btnOpenTalep").addEventListener("click", openTalepModal);
+      document.getElementById("btnCloseTalep").addEventListener("click", talepKapat);
+      document.getElementById("btnTalepKaydet").addEventListener("click", talepKaydet);
+      for (const id of ["talepKamera", "talepDosya"]) {
+        document.getElementById(id).addEventListener("change", (e) => {
+          const dosya = e.target.files && e.target.files[0];
+          e.target.value = "";
+          talepDosyaOku(dosya);
+        });
+      }
+      const alanDegisti = (e) => {
+        if (!talep) return;
+        if (e.target.id === "talepEden") { talep.eden = e.target.value; talep.edenSupheli = false; govde.querySelector("[data-talep-eden-uyari]")?.remove(); return; }
+        const alan = e.target.dataset.talepAlan, kutu = e.target.closest("[data-talep-satir]");
+        if (!alan || !kutu) return;
+        const r = talep.satirlar[Number(kutu.dataset.talepSatir)];
+        if (alan === "sec") { r.sec = e.target.checked; talepYenile(); return; }
+        r[alan] = e.target.value;
+        // elle düzeltilen alanın uyarısı kalkar
+        if (alan === "tasnif_no") delete r.supheli.kod;
+        if (alan === "miktar") delete r.supheli.miktar;
+        talepYenile();
+      };
+      govde.addEventListener("input", alanDegisti);
+      govde.addEventListener("change", alanDegisti);
+      govde.addEventListener("click", async (e) => {
+        if (!talep) return;
+        const is = e.target.closest("[data-talep]")?.dataset.talep;
+        const benzer = e.target.closest("[data-talep-benzer]");
+        const ad = e.target.closest("[data-talep-ad]");
+        const geri = e.target.closest("[data-talep-geri]");
+        const resim = e.target.closest("[data-talep-resim]");
+        if (is === "kamera") document.getElementById("talepKamera").click();
+        else if (is === "dosya") document.getElementById("talepDosya").click();
+        else if (is === "elle" || is === "satir") { talep.satirlar.push(talepBosSatir()); talepCiz(); }
+        else if (is === "bosalt") {
+          if (await openConfirm("Liste boşaltılsın mı?", "Okunan kalemler silinir; depoda bir şey değişmez.", "Boşalt", "Vazgeç", "warning")) { talep.satirlar = []; talep.eden = ""; talepCiz(); }
+        } else if (benzer) {
+          const i = Number(benzer.closest("[data-talep-satir]").dataset.talepSatir), r = talep.satirlar[i];
+          r.tasnif_no = benzer.dataset.talepBenzer;
+          delete r.supheli.kod;
+          talepCiz();
+        } else if (ad) { talep.eden = ad.dataset.talepAd; talep.edenSupheli = false; talepCiz(); }
+        else if (geri) talepGeriAl(Number(geri.dataset.talepGeri));
+        else if (resim) { resim.classList.toggle("talep-buyuk"); resim.parentElement.classList.toggle("overflow-x-auto"); }
+      });
     }
 
     function initLabelEvents() {
@@ -12560,6 +12933,7 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
         }
         if (e.cancelable) e.preventDefault();
       }, { passive: false });
+      initTalepEvents();
       initLabelEvents();
       notOlaylari();
       els.btnClosePrintReport.addEventListener("click", () => els.printReportModal.classList.add("hidden"));
@@ -12914,6 +13288,7 @@ else if (document.getElementById("changePasswordModal")?.classList.contains("hid
         else if (!document.getElementById("tsDusModal").classList.contains("hidden")) tsDusKapat();
         else if (!document.getElementById("tsSecModal").classList.contains("hidden")) tsSecKapat();
         else if (!els.printReportModal.classList.contains("hidden")) els.printReportModal.classList.add("hidden");
+        else if (!document.getElementById("talepModal").classList.contains("hidden")) talepKapat();
         else if (!els.takipSummaryModal.classList.contains("hidden")) els.takipSummaryModal.classList.add("hidden");
         else if (!els.historyModal.classList.contains("hidden")) els.historyModal.classList.add("hidden");
         else if (!els.dashboardModal.classList.contains("hidden")) els.dashboardModal.classList.add("hidden");
@@ -13099,6 +13474,7 @@ function turAdimlari(bolum) {
         { defterde: true, hedef: "#defterBody [data-defter-isaret]", baslik: "Düşüldü", metin: `Kurum sisteminden çıkışını yapınca satırdaki “Düşüldü”ye basıp kaç adet düştüğünü yazın; kalanı listede bekler. Tahditsiz de azalır (Excel'den zaten düştüyse ikinci kez azalmaz), karttaki ${activeDepotCode === "vagon" ? "vagon" : activeDepotCode === "sat4" ? "bölüm" : "makine"} yazısından o adet silinir. Yanlış bastıysanız “Geri al” deyin. Aynı düğme eksik (kırmızı) malzemenin kartında da vardır. Yanlış yazılmış satırı yalnız yönetici siler.` },
         { defterde: true, atlaEger: !allItems.some((it) => cleanNum(it.sistem_sayisi) > cleanNum(it.fiziki_sayisi)), hedef: "#defterEksikBolum [data-defter-ekle]", baslik: "Yazmayan eksikler", metin: "Fiziki sayı Tahditsiz'den az olup defterde satırı olmayanlar listenin altında durur. “Deftere ekle” stoğu değiştirmez; sayım hatasıysa sayıyı düzeltin. Yer olarak karttaki yazı, boşsa “Kalan” yazılır. Birkaçını birden eklemek için kutuları işaretleyip (ya da “Tümünü seç”) “Seçilenleri ekle”ye basın." },
         { defterde: true, hedef: "#btnDefterPaylas", baslik: "Birime gönderin", metin: "“Resim paylaş”, düşülmemiş satırları defter sayfası gibi resim yapar; WhatsApp'tan gönderebilirsiniz." },
+        { defterde: true, defterBolum: "masraf", atlaEger: !yazabilir, hedef: "#btnOpenTalep", baslik: "Talep Formu", metin: "“Masraf yeri” bölümündeki “Talep Formu okut” ile Malzeme Talep Formu’nun fotoğrafını çekin (bilgisayarda taranan dosyayı seçin). Listeyi kâğıtla karşılaştırıp onaylayınca adetler Tahditsiz’e eklenir ve buraya düşülmemiş yazılır. Depoda olmayan malzeme Fiziki 0 ile açılır. Yanlış eklediyseniz aynı pencereden “Geri al”." },
     ]),
     ...bolumle("Etiket Baskısı", !turBul("#btnOpenLabels") ? [] : [
         { etikette: true, hedef: "#btnLabelScan", sonu: "#labelSearch", baslik: "Tek tek ekleyin", metin: "Tasnif no ya da ad yazıp seçin; “📷 Okut” ile raftaki etiketleri art arda okutarak da eklersiniz: kamera açık kalır, bitince “Bitti”ye basın. Ad bu depoda yoksa diğer depoların listesinden, hiçbirinde yoksa etiketin kare kodundan alınır." },
@@ -13203,7 +13579,10 @@ function turGoster() {
   const t = turDurumu;
   const adim = t.adimlar[t.sira];
   const son = t.sira === t.adimlar.length - 1;
-  if (t.bolum === "depo") { turPencere(!!adim.ayarda); turDefter(!!adim.defterde); turEtiket(!!adim.etikette); turTuketim(!!adim.tuketimde); }
+  if (t.bolum === "depo") { turPencere(!!adim.ayarda); turDefter(!!adim.defterde); turEtiket(!!adim.etikette); turTuketim(!!adim.tuketimde);
+    const defterdeki = adim.defterBolum || defterBolumleri()[0];
+    if (adim.defterde && defterSekme !== defterdeki) { defterSekme = defterdeki; renderDefter(); }
+  }
   t.kok.querySelector(".tur-sayac").textContent = `${adim.grup ? adim.grup + " · " : ""}${t.sira + 1} / ${t.adimlar.length}`;
   t.kok.querySelector(".tur-baslik").textContent = adim.baslik;
   t.kok.querySelector(".tur-metin").textContent = adim.metin;
@@ -13245,7 +13624,7 @@ function turBaslat(bolum) {
   if (turDurumu) return;
   const ekran = bolum === "ana" ? els.depotSelectScreen : els.appShell;
   if (ekran.classList.contains("hidden") || document.getElementById("updateModal")) return;
-  const acikPencere = ["confirmModal", "settingsModal", "itemModal", "changePasswordModal", "barcodeModal", "defterModal", "labelModal", "tuketimModal", "bulkMinModal", "notModal"]
+  const acikPencere = ["talepModal", "confirmModal", "settingsModal", "itemModal", "changePasswordModal", "barcodeModal", "defterModal", "labelModal", "tuketimModal", "bulkMinModal", "notModal"]
     .some((id) => { const m = document.getElementById(id); return m && !m.classList.contains("hidden"); });
   if (acikPencere) return;
   const adimlar = turAdimlari(bolum);
