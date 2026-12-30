@@ -117,6 +117,8 @@
     #notModal { z-index: 45; }
     /* pencere açıkken parmak arkadaki sayfayı kaydırmasın (yazdırmayı etkilemesin diye yalnız ekranda) */
     @media screen {
+      /* bu kutuların kendi × düğmesi var: tarayıcınınki gizlenir, iki tane görünmesin */
+      #searchInput::-webkit-search-cancel-button, #tsYer::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
       html:has(div[id$="Modal"]:not(.hidden)), html:has(div[id$="Modal"]:not(.hidden)) body { overflow: hidden; }
       div[id$="Modal"] .overflow-y-auto, div[id$="Modal"] .overflow-auto { overscroll-behavior: contain; }
       /* iPhone, overflow:hidden olan sayfayı yine kaydırıyor: dokunmatik cihazda sayfa olduğu yere sabitlenir */
@@ -846,10 +848,16 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="fRegion" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Depo Bölgesi</label>
-            <select id="fRegion"
-              class="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm focus:ring-2 focus:ring-depot-600 focus:outline-none">
-              <option value="">— Seçiniz —</option>
-            </select>
+            <div class="flex items-center gap-2">
+              <select id="fRegion"
+                class="flex-1 min-w-0 h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm focus:ring-2 focus:ring-depot-600 focus:outline-none">
+                <option value="">— Boş —</option>
+              </select>
+              <button id="btnClearRegion" type="button" aria-label="Depo bölgesini sil"
+                class="h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-400 text-xs font-semibold transition shrink-0">
+                Sil
+              </button>
+            </div>
             <input id="fRegionCustom" type="text" placeholder="Yeni bölge adı yazın..."
               class="hidden mt-2 w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-sky-400 dark:border-sky-600 text-xs sm:text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
           </div>
@@ -1780,10 +1788,21 @@
         <p id="confirmToplam" class="hidden text-sm font-extrabold text-indigo-950 dark:text-white tabular-nums"></p>
         <div id="confirmTurWrap" class="hidden space-y-1 pt-1">
           <span class="block text-xs font-bold text-indigo-900 dark:text-indigo-200">Defterde nereye yazılsın?</span>
-          <div class="grid grid-cols-2 gap-1.5">
+          <div class="grid grid-cols-3 gap-1.5">
             <button type="button" data-dtur="siparis"></button>
             <button type="button" data-dtur="masraf"></button>
+            <button type="button" data-dtur="nakil"></button>
           </div>
+        </div>
+        <div id="confirmNakilWrap" class="hidden space-y-1 pt-1">
+          <p id="confirmUyari" class="hidden rounded-xl border border-amber-500 bg-amber-50 dark:bg-amber-950/40 p-2.5 text-xs font-bold leading-snug text-amber-800 dark:text-amber-300"></p>
+          <label for="confirmNakilYer" class="block text-xs font-bold text-indigo-900 dark:text-indigo-200">Gönderilecek yer <span class="font-normal opacity-80">(isteğe bağlı)</span></label>
+          <input id="confirmNakilYer" type="search" autocomplete="off" maxlength="120" placeholder="Depo adı ya da kodu yazın" class="w-full h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-sm font-semibold text-slate-900 dark:text-white placeholder:font-normal placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          <div id="confirmNakilKutu" class="hidden rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 overflow-hidden">
+            <button id="btnConfirmNakilKapat" type="button" class="w-full h-9 bg-slate-200 dark:bg-slate-700 text-xs font-extrabold text-slate-800 dark:text-slate-100">Listeyi kapat ✕</button>
+            <div id="confirmNakilListe" class="max-h-44 overflow-y-auto"></div>
+          </div>
+          <p class="text-[11px] leading-snug text-indigo-800/90 dark:text-indigo-300/90">Defterde “Nakil”e yazılır.</p>
         </div>
         <div id="confirmCorrectionWrap" class="hidden pt-1">
           <label class="flex items-center gap-2.5 cursor-pointer select-none">
@@ -2232,7 +2251,7 @@ let zoomIndex = 0;
         "fTasnif", "fSystemName", "fUnit", "fSystemQty", "fPhysicalQty",
         "fDiffPreview", "fMinStock", "fSktWrap", "fSktDate",
         
-        "fRegion", "fRegionCustom", "fShelf", "fNote", "fMakineNoLabel", "fMakineNo", "btnClearMakineNo", "fMakineDbHint",
+        "fRegion", "fRegionCustom", "btnClearRegion", "fShelf", "fNote", "fMakineNoLabel", "fMakineNo", "btnClearMakineNo", "fMakineDbHint",
         "fPhotoInput", "fPhotoAddLabel", "fPhotoCountLabel", "fPhotoPreviewWrap", "fPhotoDbHint",
         "btnDeleteItem", "btnCancelItemModal", "btnSaveItem",
         "takipSummaryModal", "takipSummaryTitle", "takipSummarySub", "btnCloseTakipSummary",
@@ -2688,10 +2707,12 @@ function getCachedPhoto(item) {
     // Toplamı ve üstteki açıklamayı tazeler (kutuları yeniden çizmez; yazarken odak kaybolmasın)
     function adetToplam() {
       if (!confirmAdet) return;
-      const duz = adetDuzeltme();
-      const satirlar = duz ? confirmAdet.satirlar.slice(0, 1) : confirmAdet.satirlar;
+      const nakil = confirmNakilSecili();
+      const satirlar = adetDuzeltme() || nakil ? confirmAdet.satirlar.slice(0, 1) : confirmAdet.satirlar;
       const toplam = cleanNum(satirlar.reduce((t, r) => t + Math.max(0, cleanNum(r.q)), 0));
-      els.confirmMessage.textContent = confirmAdet.mesaj(Math.min(toplam, confirmAdet.enFazla));
+      const mesaj = confirmAdet.mesaj(Math.min(toplam, confirmAdet.enFazla));
+      els.confirmMessage.textContent = !nakil ? mesaj : mesaj.replace("deftere yazılmayacak.", "kurumdan düşülmeyecek.")
+        .replace(/deftere ([\d.,]+) yazılacak\./, "kurumdan $1 adet düşülecek.");
       const fazla = toplam > confirmAdet.enFazla + 1e-9;
       els.confirmToplam.classList.toggle("hidden", !(satirlar.length > 1 || fazla));
       els.confirmToplam.textContent = fazla ? `Toplam ${formatNum(toplam)}: rafta yalnız ${formatNum(confirmAdet.enFazla)} var.` : `Toplam: ${formatNum(toplam)}`;
@@ -2704,7 +2725,8 @@ function getCachedPhoto(item) {
       const duz = adetDuzeltme();
       els.confirmAdet0.innerHTML = adetSecici(0);
       const kod = activeDepotCode;
-      els.confirmEkSatirlar.innerHTML = duz ? "" : confirmAdet.satirlar.slice(1).map((r, k) => {
+      const tek = duz || confirmNakilSecili();   // nakilde tek yer seçilir
+      els.confirmEkSatirlar.innerHTML = tek ? "" : confirmAdet.satirlar.slice(1).map((r, k) => {
         const i = k + 1;
         return `<div class="space-y-1 pt-2 border-t border-indigo-200 dark:border-indigo-800">
             <div class="flex items-center justify-between gap-1.5">
@@ -2716,7 +2738,7 @@ function getCachedPhoto(item) {
           </div>`;
       }).join("");
       els.btnConfirmEkle.textContent = `+ Başka ${kod === "vagon" ? "vagona" : kod === "sat4" ? "bölüme" : "makineye"} de ver`;
-      els.btnConfirmEkle.classList.toggle("hidden", duz);
+      els.btnConfirmEkle.classList.toggle("hidden", tek);
       adetToplam();
     }
 
@@ -2769,12 +2791,67 @@ function getCachedPhoto(item) {
     // çıkışın defterde yazılacağı bölüm (her soruşta Sipariş ile açılır)
     let confirmTur = "siparis";
     function confirmTurCiz() {
+      const bolumler = defterBolumleri();
       for (const b of document.querySelectorAll("#confirmTurWrap [data-dtur]")) {
         const secili = b.dataset.dtur === confirmTur;
-        b.textContent = (secili ? "✓ " : "") + (b.dataset.dtur === "masraf" ? "Masraf yeri" : "Sipariş");
+        b.textContent = (secili ? "✓ " : "") + DEFTER_TURLERI[b.dataset.dtur];
         b.setAttribute("aria-pressed", secili);
         b.className = `h-10 rounded-xl border text-xs font-extrabold ${secili ? "bg-indigo-600 border-indigo-600 text-white" : "bg-white dark:bg-slate-900 border-indigo-300 dark:border-indigo-700 text-slate-900 dark:text-white"}`;
+        b.classList.toggle("hidden", !bolumler.includes(b.dataset.dtur));
+        b.parentElement.classList.toggle("grid-cols-3", bolumler.length === 3);
+        b.parentElement.classList.toggle("grid-cols-2", bolumler.length === 2);
       }
+    }
+    // karttan verirken “Nakil”: gönderilecek yer listeden seçilir, listede yoksa yazılan kaydedilir
+    let confirmNakilSecilen = "";
+    const confirmNakilSecili = () => confirmTur === "nakil" && !document.getElementById("confirmTurWrap").classList.contains("hidden") && !adetDuzeltme();
+    const confirmNakilKapat = () => document.getElementById("confirmNakilKutu").classList.add("hidden");
+    function confirmNakilListeCiz() {
+      const kutu = document.getElementById("confirmNakilListe"), yazi = document.getElementById("confirmNakilYer").value;
+      const not = (m) => `<p class="p-2 text-[11px] text-slate-500">${m}</p>`;
+      if (!depoYerleri) { kutu.innerHTML = not(depoYerHata ? "Liste alınamadı. Yeri elle yazabilirsiniz." : "Liste yükleniyor…"); return; }
+      const kelimeler = yazi === confirmNakilSecilen ? [] : normTr(yazi).split(/\s+/).filter(Boolean);
+      const satir = (deger, ic) => `<button type="button" data-nakil="${escapeHtml(deger)}" class="block w-full text-left px-2 py-2 border-t border-slate-200 dark:border-slate-700 text-[11px] text-slate-900 dark:text-white">${ic}</button>`;
+      const grup = (baslik, liste) => (liste.length ? `<p class="sticky top-0 px-2 py-1 text-[10px] font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${baslik} (${liste.length})</p>` + liste.join("") : "");
+      const depolar = depoYerleri.filter((x) => yerEslesir(x, kelimeler));
+      const depoSatiri = (x) => satir(yerTemiz(`${yerAdi(x)} ${x.y}/${x.k}`), `<span class="font-mono font-bold">${escapeHtml(`${x.y}/${x.k}`)}</span> ${escapeHtml(x.ad)}`);
+      const ekler = (ekYerler || []).filter((x) => !x.gizli && kelimeler.every((k) => normTr(x.ad).includes(k))).sort((a, b) => a.ad.localeCompare(b.ad, "tr"));
+      kutu.innerHTML = grup("Elle eklenenler", ekler.map((x) => satir(yerTemiz(x.ad), `<span class="font-bold">${escapeHtml(x.ad)}</span> <span class="text-slate-500">${x.bagli ? "bize bağlı" : "bağlı olmayan"}</span>`)))
+        + grup("Bize bağlı", depolar.filter((x) => yerBagli(x.y)).map(depoSatiri))
+        + grup("Bağlı olmayan", depolar.filter((x) => !yerBagli(x.y)).map(depoSatiri))
+        || not("Listede yok. Yazdığınız gibi kaydedilir.");
+    }
+    function confirmNakilAc() {
+      document.getElementById("confirmNakilKutu").classList.remove("hidden");
+      confirmNakilListeCiz();
+      Promise.all([depoYerleriYukle(), ekYerleriYukle()]).then(confirmNakilListeCiz);
+    }
+    // Nakil seçiliyken üstteki “nereye” kutusu yerine gönderilecek yer görünür
+    function confirmNakilCiz() {
+      const n = confirmNakilSecili();
+      document.getElementById("confirmNakilWrap").classList.toggle("hidden", !n);
+      for (const el of [els.confirmMachineLabel, els.confirmMachineInput, els.confirmMachineHint]) el.classList.toggle("hidden", n);
+      if (!n) confirmNakilKapat();
+      adetCiz();
+    }
+    function initNakilOlaylari() {
+      const kutu = document.getElementById("confirmNakilYer");
+      kutu.addEventListener("focus", () => { kutu.select(); confirmNakilAc(); });
+      kutu.addEventListener("input", confirmNakilAc);
+      kutu.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); document.querySelector("#confirmNakilListe [data-nakil]")?.click(); }
+      });
+      let basilan = null;
+      els.confirmModal.addEventListener("pointerdown", (e) => { basilan = e.target; });
+      els.confirmModal.addEventListener("click", (e) => {
+        const ilk = basilan || e.target;
+        basilan = null;
+        if (!e.target.isConnected) return;
+        const sec = e.target.closest("[data-nakil]");
+        if (sec) { kutu.value = confirmNakilSecilen = sec.dataset.nakil; confirmNakilKapat(); kutu.blur(); return; }
+        if (e.target.closest("#btnConfirmNakilKapat")) { confirmNakilKapat(); kutu.blur(); return; }
+        if (!ilk.closest("#confirmNakilWrap, [data-dtur]")) confirmNakilKapat();
+      });
     }
     function openConfirm(title, message, okLabel = "Onayla", cancelLabel = "Vazgeç", tone = "danger", opts = null) {
       return new Promise((resolve) => {
@@ -2784,6 +2861,9 @@ function getCachedPhoto(item) {
         confirmAskClearMachine = !confirmAskMachine && Boolean(opts && opts.askClearMachine);
         els.confirmTitle.textContent = title;
         els.confirmMessage.textContent = message;
+        const uyari = document.getElementById("confirmUyari");
+        uyari.textContent = (opts && opts.uyari) || "";
+        uyari.classList.toggle("hidden", !uyari.textContent);
         els.btnConfirmOk.textContent = okLabel;
         els.btnConfirmCancel.textContent = cancelLabel;
         els.btnConfirmCancel.classList.toggle("hidden", !cancelLabel);
@@ -2810,7 +2890,10 @@ function getCachedPhoto(item) {
           els.confirmCorrectionCheck.checked = false;
           confirmTur = defterBolumleri()[0];
           confirmTurCiz();
-          document.getElementById("confirmTurWrap").classList.toggle("hidden", !(opts.duzeltmeSecenegi && defterVar() && defterBolumleri().includes("siparis")));
+          document.getElementById("confirmTurWrap").classList.toggle("hidden", !(opts.duzeltmeSecenegi && defterVar()));
+          document.getElementById("confirmNakilYer").value = confirmNakilSecilen = "";
+          confirmNakilKapat();
+          confirmNakilCiz();
           els.confirmMachineInput.disabled = false;
           els.confirmMachineInput.placeholder = dep.takipPlaceholder;
           els.confirmMachineInput.value = String(opts.initialMachine || "");
@@ -2866,12 +2949,13 @@ function getCachedPhoto(item) {
       const askMachine = confirmAskMachine;
       const askClearMachine = confirmAskClearMachine;
       const duzeltme = askMachine && !els.confirmCorrectionWrap.classList.contains("hidden") && els.confirmCorrectionCheck.checked;
-      const typedMachine = askMachine && !duzeltme ? els.confirmMachineInput.value.trim() : "";
-      const defterTuru = askMachine && !duzeltme && defterVar() && confirmTur === "masraf" ? "masraf" : "";
+      const nakil = askMachine && !duzeltme && defterVar() && confirmNakilSecili();
+      const typedMachine = !askMachine || duzeltme ? "" : nakil ? yerTemiz(document.getElementById("confirmNakilYer").value).slice(0, 120).trim() : els.confirmMachineInput.value.trim();
+      const defterTuru = askMachine && !duzeltme && defterVar() && confirmTur === "masraf" ? "masraf" : nakil ? "nakil" : "";
       let parcalar = [];
       if (ok && askMachine && confirmAdet) {
         const hata = (metin, kutu) => { els.confirmMachineError.textContent = metin; els.confirmMachineError.classList.remove("hidden"); kutu?.focus(); };
-        const satirlar = duzeltme ? confirmAdet.satirlar.slice(0, 1) : confirmAdet.satirlar;
+        const satirlar = duzeltme || nakil ? confirmAdet.satirlar.slice(0, 1) : confirmAdet.satirlar;
         for (let i = 0; i < satirlar.length; i++) {
           const yer = duzeltme ? "" : (i === 0 ? typedMachine : String(satirlar[i].yer || "").trim());
           const adet = cleanNum(satirlar[i].q);
@@ -4491,7 +4575,7 @@ function getTasnifPrefix(val) {
       else { regionFilter = "all"; els.regionFilter.value = "all"; }
 
       const prevModalReg = els.fRegion.value;
-      els.fRegion.innerHTML = `<option value="">— Seçiniz —</option>` +
+      els.fRegion.innerHTML = `<option value="">— Boş —</option>` +
         regions.map((r) => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("") +
         `<option value="__CUSTOM__">+ Yeni Bölge Ekle...</option>`;
       if (prevModalReg && (prevModalReg === "__CUSTOM__" || regions.includes(prevModalReg))) els.fRegion.value = prevModalReg;
@@ -6335,7 +6419,7 @@ if (toNum(newVal) < 0) showToast("Fiziki sayı 0'ın altına düşemez.");
           "Stok Düşme Onayı",
           mesaj(Math.abs(diff)),
           "Evet", "Hayır", "warning",
-          { askMachine: true, zorunlu: true, duzeltmeSecenegi: true, existingMachine: String(item.makine_no || "").trim(), decreaseQty: Math.abs(diff),
+          { askMachine: true, zorunlu: true, duzeltmeSecenegi: true, uyari: tutanakDustuUyarisi(item.id), existingMachine: String(item.makine_no || "").trim(), decreaseQty: Math.abs(diff),
             adet: { ilk: Math.abs(diff), enFazla: oldVal, mesaj } }
         );
         if (!res.ok) { if (inputEl) inputEl.value = oldVal; return; }
@@ -6500,6 +6584,7 @@ renderModalPhotoPreviews();
       els.btnCancelItemModal.textContent = writable ? "İptal" : "Kapat";
       els.fPhotoAddLabel.classList.toggle("hidden", !writable);
       document.getElementById("btnClearMakineNo")?.classList.toggle("hidden", !writable);
+      document.getElementById("btnClearRegion")?.classList.toggle("hidden", !writable);
       if (!writable) {
         els.itemModalTitle.textContent = "🔒 Yetkiniz yok — sadece bakabilirsiniz";
         els.btnDeleteItem.classList.add("hidden");
@@ -6709,7 +6794,7 @@ function stepPhotoZoom(delta) {
 
             if (isDecrease) {
               const decQty = isFizDec ? cleanNum(prevFiz - fizQty) : cleanNum(prevSys - sysQty);
-              const res = await openConfirm("Stok Düşme Onayı", `${tasnif} (${name}) için ${changes.join(" ve ")}.${zeroWarn}${isFizDec ? defterFazlaNotu(prevSys, prevFiz, cleanNum(prevFiz - fizQty)) : ""} Emin misiniz?`, "Evet", "Hayır", "warning", { askMachine: true, zorunlu: isFizDec, duzeltmeSecenegi: isFizDec, existingMachine: makineVal, decreaseQty: decQty });
+              const res = await openConfirm("Stok Düşme Onayı", `${tasnif} (${name}) için ${changes.join(" ve ")}.${zeroWarn}${isFizDec ? defterFazlaNotu(prevSys, prevFiz, cleanNum(prevFiz - fizQty)) : ""} Emin misiniz?`, "Evet", "Hayır", "warning", { askMachine: true, zorunlu: isFizDec, duzeltmeSecenegi: isFizDec, uyari: isFizDec ? tutanakDustuUyarisi(id) : "", existingMachine: makineVal, decreaseQty: decQty });
               if (!res.ok) return;
               if (res.machineNo) makineVal = mergeMachineNo(makineVal, res.machineNo, decQty);
               if (isFizDec && !res.duzeltme) modalCikis = { nereye: res.machineNo, miktar: cleanNum(prevFiz - fizQty), tur: res.defterTuru };
@@ -7989,6 +8074,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
     async function loadDefterBekleyen() {
       const depo = activeDepotCode, no = ++defterBekleyenNo;
       if (!defterliDepo(depo)) return;
+      sonNakilYukle();
       let rows;
       try {
         const resp = await fetch(`${supabaseUrl}/rest/v1/${DEFTER_TABLE}?select=*&depo_kodu=eq.${encodeURIComponent(depo)}&dusuldu_zamani=is.null&order=tarih.asc,id.asc&limit=1000`, { headers: buildHeaders(false) });
@@ -8006,6 +8092,36 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         defterBekleyenHarita.get(k).push(r);
       }
       applyFiltersAndRender();
+    }
+    // Son 7 günün Nakil satırları (düşülenler de): aynı gönderi karttan ve tutanaktan iki kez düşülmesin diye uyarılır
+    let sonNakil = { depo: "", rows: [] };
+    const tutanakSatiri = (r) => /^Tutanak\b/.test(String(r.nereye || ""));
+    async function sonNakilYukle() {
+      const depo = activeDepotCode;
+      if (!defterliDepo(depo) || !navigator.onLine) return;
+      const d = new Date();
+      d.setDate(d.getDate() - 7);
+      const ilk = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      try {
+        const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${DEFTER_TABLE}?select=id,depo_kodu,malzeme_id,miktar,birim,nereye,tarih,tur&depo_kodu=eq.${encodeURIComponent(depo)}&tur=eq.nakil&tarih=gte.${ilk}&order=id.desc&limit=500`, { headers: buildHeaders(false) }, 8000);
+        if (!resp.ok) return;
+        const rows = await resp.json();
+        if (Array.isArray(rows)) sonNakil = { depo, rows: rows.filter((r) => r.tur === "nakil" && String(r.tarih).slice(0, 10) >= ilk) };
+      } catch { /* bağlantı yoksa eldeki kalır */ }
+    }
+    const sonNakiller = (id) => (sonNakil.depo === activeDepotCode ? sonNakil.rows.filter((r) => String(r.malzeme_id) === String(id)) : []);
+    const kartNakilleri = (id) => sonNakiller(id).filter((r) => !tutanakSatiri(r));   // karttan “Nakil” diye verilenler
+    // ör. "2 ADT • 30.12 Kayseri Amb 2004/052F"
+    function nakilOzet(rows) {
+      if (!rows.length) return "";
+      const son = rows.reduce((a, b) => (Number(b.id) > Number(a.id) ? b : a)), g = String(son.tarih || "").split("-");
+      const yer = String(son.nereye || "").replace(/^Tutanak( |$)/, "");
+      return [`${formatNum(cleanNum(rows.reduce((t, r) => t + cleanNum(r.miktar), 0)))} ${String(son.birim || "ADT").toUpperCase()}`, [g.length === 3 ? `${g[2].slice(0, 2)}.${g[1]}` : "", yer].filter(Boolean).join(" ")].filter(Boolean).join(" • ");
+    }
+    // karttan verirken: bugün tutanakla düşülmüşse söyler
+    function tutanakDustuUyarisi(id) {
+      const bugun = bugunIso(), rows = sonNakiller(id).filter((r) => tutanakSatiri(r) && String(r.tarih).slice(0, 10) === bugun);
+      return rows.length ? `⚠ Bu malzeme bugün tutanakla zaten düşülmüş: ${nakilOzet(rows)}. Aynı gönderiyse “Hayır” deyin, yoksa iki kez düşer.` : "";
     }
     const defterBekleyenToplam = (rows) => cleanNum(rows.reduce((t, r) => t + cleanNum(r.miktar), 0));
 
@@ -8168,7 +8284,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       if (bekleyen) els.btnDefterBekleyen.textContent = `Düşülmemiş (${defterGrupla(bolum).length})`;
       const liste = defterGrupla(defterGorunen());
       const eksikBolumu = bekleyen && defterSekme === defterBolumleri()[0] ? defterEksikHtml() : "";
-      const bosYazi = defterSekme === "nakil" ? "Nakil yok. Teslim tutanağında “Düş ve Yazdır” deyince buraya düşer."
+      const bosYazi = defterSekme === "nakil" ? "Nakil yok. Malzeme verirken “Nakil” seçilince ya da teslim tutanağında “Düş ve Yazdır” deyince buraya düşer."
         : defterSekme === "masraf" ? `Masraf yeri çıkışı yok. ${defterBolumleri().includes("siparis") ? "Malzeme verirken “Masraf yeri” seçilince" : "Malzeme verince"} buraya düşer.`
         : "Düşülmemiş çıkış yok.";
       if (!liste.length) {
@@ -8990,8 +9106,8 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       const m = /(?:^|\s)(\d{4})\/[0-9A-Z]{4}(?=\s|$)/.exec(String(nereye || ""));
       if (m) return yerBagli(m[1]);
       // elle eklenen yerlerde kod yoktur: adından bulunur (en uzun ad, sonra en yeni kayıt)
-      const s = String(nereye || "");
-      const ek = (ekYerler || []).filter((x) => { const a = `Tutanak ${yerTemiz(x.ad)}`; return s === a || s.startsWith(`${a} `); })
+      const s = String(nereye || "").replace(/^Tutanak /, "");
+      const ek = (ekYerler || []).filter((x) => { const a = yerTemiz(x.ad); return s === a || s.startsWith(`${a} `); })
         .sort((a, b) => yerTemiz(b.ad).length - yerTemiz(a.ad).length || b.id - a.id)[0];
       return ek ? !!ek.bagli : null;
     }
@@ -9106,21 +9222,24 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
         : sec ? (yerBizde(sec) ? "(bize bağlı)" : "(bağlı olmayan)") : "(tutanak yazısına ve Nakil’e geçer)";
     }
 
+    function yerEslesir(x, kelimeler) {
+      const metin = normTr(`${x.y}/${x.k} ${x.ad}${/Vgn/i.test(x.ad) ? " vagon" : ""}${/Amb/i.test(x.ad) ? " ambar" : ""}${/Lok/i.test(x.ad) ? " loko" : ""}`);
+      return kelimeler.every((k) => metin.includes(k));
+    }
+
     function yerListeCiz() {
       const kutu = document.getElementById("tsYerListe"), yazi = document.getElementById("tsYer").value;
       const not = (m) => `<p class="p-2 text-[11px] text-slate-500">${m}</p>`;
-      if (!depoYerleri) { kutu.innerHTML = not(depoYerHata ? "Liste alınamadı. İnternet bağlantısını kontrol edin." : "Liste yükleniyor…"); return; }
+      const kapat = `<button type="button" data-yer-kapat class="sticky top-0 z-10 block w-full h-9 bg-slate-200 dark:bg-slate-700 text-[11px] font-extrabold">Listeyi kapat ✕</button>`;
+      if (!depoYerleri) { kutu.innerHTML = kapat + not(depoYerHata ? "Liste alınamadı. İnternet bağlantısını kontrol edin." : "Liste yükleniyor…"); return; }
       // seçili yerin yazısı süzgeç sayılmaz: kutuya dokununca bütün liste görünür
       const kelimeler = teslim.yer && yazi === yerYazi(teslim.yer) ? [] : normTr(yazi).split(/\s+/).filter(Boolean);
-      const uyan = depoYerleri.filter((x) => {
-        const metin = normTr(`${x.y}/${x.k} ${x.ad}${/Vgn/i.test(x.ad) ? " vagon" : ""}${/Amb/i.test(x.ad) ? " ambar" : ""}${/Lok/i.test(x.ad) ? " loko" : ""}`);
-        return kelimeler.every((k) => metin.includes(k));
-      });
-      const grup = (baslik, liste) => (liste.length ? `<p class="sticky top-0 px-2 py-1 text-[10px] font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${baslik} (${liste.length})</p>` + liste.map((x) => `<button type="button" data-yer="${escapeHtml(`${x.y}/${x.k}`)}" class="block w-full text-left px-2 py-2 border-t border-slate-200 dark:border-slate-700 text-[11px] hover:bg-slate-50 dark:hover:bg-slate-800"><span class="font-mono font-bold">${escapeHtml(`${x.y}/${x.k}`)}</span> ${escapeHtml(x.ad)}</button>`).join("") : "");
+      const uyan = depoYerleri.filter((x) => yerEslesir(x, kelimeler));
+      const grup = (baslik, liste) => (liste.length ? `<p class="sticky top-9 px-2 py-1 text-[10px] font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${baslik} (${liste.length})</p>` + liste.map((x) => `<button type="button" data-yer="${escapeHtml(`${x.y}/${x.k}`)}" class="block w-full text-left px-2 py-2 border-t border-slate-200 dark:border-slate-700 text-[11px] hover:bg-slate-50 dark:hover:bg-slate-800"><span class="font-mono font-bold">${escapeHtml(`${x.y}/${x.k}`)}</span> ${escapeHtml(x.ad)}</button>`).join("") : "");
       const ben = String(authSession?.user?.email || "").toLowerCase();
       const ekler = (ekYerler || []).filter((x) => !x.gizli && kelimeler.every((k) => normTr(x.ad).includes(k))).sort((a, b) => a.ad.localeCompare(b.ad, "tr"));
-      const ekGrup = ekler.length ? `<p class="sticky top-0 px-2 py-1 text-[10px] font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Elle eklenenler (${ekler.length})</p>` + ekler.map((x) => `<div class="flex items-stretch border-t border-slate-200 dark:border-slate-700"><button type="button" data-ek="${Number(x.id)}" class="flex-1 min-w-0 text-left px-2 py-2 text-[11px] hover:bg-slate-50 dark:hover:bg-slate-800"><span class="font-bold">${escapeHtml(x.ad)}</span> <span class="text-slate-500">${x.bagli ? "bize bağlı" : "bağlı olmayan"}</span></button>${String(x.ekleyen_email).toLowerCase() === ben || adminDepots.length ? `<button type="button" data-ek-sil="${Number(x.id)}" aria-label="${escapeHtml(x.ad)} yerini sil" class="shrink-0 px-3 text-rose-600 text-[12px]">🗑</button>` : ""}</div>`).join("") : "";
-      kutu.innerHTML = ekGrup + grup("Bize bağlı", uyan.filter((x) => yerBagli(x.y))) + grup("Bağlı olmayan", uyan.filter((x) => !yerBagli(x.y))) || not("Bulunamadı. Listede olmayan yeri yandaki + ile ekleyin.");
+      const ekGrup = ekler.length ? `<p class="sticky top-9 px-2 py-1 text-[10px] font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Elle eklenenler (${ekler.length})</p>` + ekler.map((x) => `<div class="flex items-stretch border-t border-slate-200 dark:border-slate-700"><button type="button" data-ek="${Number(x.id)}" class="flex-1 min-w-0 text-left px-2 py-2 text-[11px] hover:bg-slate-50 dark:hover:bg-slate-800"><span class="font-bold">${escapeHtml(x.ad)}</span> <span class="text-slate-500">${x.bagli ? "bize bağlı" : "bağlı olmayan"}</span></button>${String(x.ekleyen_email).toLowerCase() === ben || adminDepots.length ? `<button type="button" data-ek-sil="${Number(x.id)}" aria-label="${escapeHtml(x.ad)} yerini sil" class="shrink-0 px-3 text-rose-600 text-[12px]">🗑</button>` : ""}</div>`).join("") : "";
+      kutu.innerHTML = kapat + (ekGrup + grup("Bize bağlı", uyan.filter((x) => yerBagli(x.y))) + grup("Bağlı olmayan", uyan.filter((x) => !yerBagli(x.y))) || not("Bulunamadı. Listede olmayan yeri yandaki + ile ekleyin."));
     }
 
     function yerAc() {
@@ -9446,6 +9565,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       document.getElementById("tsKaynak").classList.toggle("hidden", !defterliDepo(activeDepotCode));
       document.getElementById("tsSecModal").classList.remove("hidden");
       tsSecCiz();
+      if (defterVar()) sonNakilYukle().then(() => { if (sonNakil.rows.length && !document.getElementById("tsSecModal").classList.contains("hidden") && !tsSecim.size) tsSecCiz(); });
     }
     const tsSecKapat = () => document.getElementById("tsSecModal").classList.add("hidden");
 
@@ -9459,7 +9579,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
         }).filter((a) => !q || normTr(`${a.tasnif} ${a.ad} ${a.bilgi}`).includes(q));
       }
       return allItems.filter((it) => !q || normTr(`${it.tasnif_no} ${it.sistem_adi}`).includes(q))
-        .map((it) => ({ key: "d" + it.id, tasnif: it.tasnif_no || "", ad: it.sistem_adi || "", birim: String(it.birim || "ADT").toUpperCase(), miktar: "", bilgi: teslimStokYazi(it), mid: it.id, depo: it.depo_kodu || activeDepotCode }));
+        .map((it) => ({ key: "d" + it.id, tasnif: it.tasnif_no || "", ad: it.sistem_adi || "", birim: String(it.birim || "ADT").toUpperCase(), miktar: "", bilgi: teslimStokYazi(it), mid: it.id, depo: it.depo_kodu || activeDepotCode, uyari: kartNakilleri(it.id).length ? `⚠ Nakil’de zaten var: ${nakilOzet(kartNakilleri(it.id))}` : "" }));
     }
 
     // tutanakta kaç satır olacak (aynı malzemenin defter satırları tek satırda toplanır)
@@ -9483,6 +9603,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
               <span class="font-mono font-bold text-slate-900 dark:text-white">${escapeHtml(a.tasnif || "-")}</span>
               <span class="block break-words">${escapeHtml(a.ad)}</span>
               <span class="block text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(a.bilgi)}${var_ ? " • ✓ tutanakta" : ""}</span>
+              ${a.uyari ? `<span class="block text-[11px] font-bold text-amber-700 dark:text-amber-400">${escapeHtml(a.uyari)}</span>` : ""}
             </span>
             ${a.sabit || var_ ? "" : `<input data-ts-adet="${escapeHtml(a.key)}" value="${escapeHtml(secili?.miktar || "")}" inputmode="decimal" placeholder="Miktar" aria-label="Miktar" class="w-20 h-9 px-2 shrink-0 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px]" />`}
           </label>`;
@@ -9526,7 +9647,8 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
         if (!resp.ok) throw new Error();
         const rows = await resp.json();
         if (no !== tsDefterNo || depo !== activeDepotCode) return;
-        tsDefter = rows.filter((r) => r.tur !== "nakil" && r.kaynak !== "fazla");
+        // tutanağın kendi yazdığı satırlar gelmez; karttan yapılan nakil gelir
+        tsDefter = rows.filter((r) => (r.tur === "nakil" ? !/^Tutanak\b/.test(String(r.nereye || "")) : r.kaynak !== "fazla"));
         tsSecCiz();
       } catch {
         if (no === tsDefterNo) document.getElementById("tsSecListe").innerHTML = '<p class="text-rose-600 py-6 text-center">Defter okunamadı. İnternet bağlantısını kontrol edin.</p>';
@@ -9547,11 +9669,13 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       teslimSakla();
       teslimCiz();
       tsSecKapat();
-      showToast(`${grup.size} malzeme tutanağa eklendi.`);
+      const nakilde = [...grup.values()].filter((a) => !a.sabit && a.uyari).length;
+      showToast(nakilde ? `${grup.size} malzeme eklendi. Dikkat: ${nakilde} tanesi Nakil’de zaten kayıtlı; yazdırırken işaretsiz gelir.` : `${grup.size} malzeme tutanağa eklendi.`, nakilde > 0);
     }
 
     function teslimSatirEkle(it) {
       if (teslim.satirlar.length >= TESLIM_SATIR) { showToast(`Bir tutanağa en çok ${TESLIM_SATIR} satır sığar.`, true); return; }
+      if (it && kartNakilleri(it.id).length) showToast(`Dikkat, Nakil’de zaten var: ${nakilOzet(kartNakilleri(it.id))}. Yazdırırken işaretsiz gelir.`, true);
       const onceki = teslim.satirlar[teslim.satirlar.length - 1];
       teslim.satirlar.push({
         tasnif: it?.tasnif_no || "",
@@ -9803,9 +9927,12 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
         // karttan eksiyle düşülmüş olabilir: bugünkü defter satırı varsa işaretsiz gelir
         if (!p.neden && defterVar()) {
           // başka bir tutanağın Nakil satırı uyarı sebebi değildir
-          const yazili = cleanNum(defterBekleyenler(it.id).filter((x) => String(x.tarih).slice(0, 10) === bugun && (x.tur !== "nakil" || x.nereye === teslimNereye()))
-            .reduce((t, x) => t + cleanNum(x.miktar), 0) - defterden - onceki);
-          if (yazili > 0) p.uyari = `Bugün deftere bundan ${formatNum(yazili)} yazılmış. Aynı verilişse işaretlemeyin.`;
+          const toplam = (l) => cleanNum(l.reduce((t, x) => t + cleanNum(x.miktar), 0));
+          const kart = kartNakilleri(it.id), kartToplam = toplam(kart);
+          const diger = toplam(defterBekleyenler(it.id).filter((x) => String(x.tarih).slice(0, 10) === bugun && (x.tur !== "nakil" || x.nereye === teslimNereye())));
+          const yazili = cleanNum(diger - Math.max(0, cleanNum(defterden - kartToplam)) - onceki);
+          if (cleanNum(kartToplam - defterden) > 0) p.uyari = `Nakil’de zaten kayıtlı: ${nakilOzet(kart)} (fizikiden düşülmüş). Aynı gönderiyse işaretlemeyin.`;
+          else if (yazili > 0) p.uyari = `Bugün deftere bundan ${formatNum(yazili)} yazılmış. Aynı verilişse işaretlemeyin.`;
         }
         return p;
       });
@@ -9845,7 +9972,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
       if (teslimMesgul) return;
       teslimMesgul = true;
       try {
-        if (navigator.onLine && defterVar()) await loadDefterBekleyen();
+        if (navigator.onLine && defterVar()) { await loadDefterBekleyen(); await sonNakilYukle(); }
         tsDusPlan = teslimDusPlani();
         if (tsDusPlan.every((p) => p.tamam)) {
           if (tsDusPlan.some((p) => p.neden === "Daha önce düşüldü")) showToast("Bu satırlar daha önce stoktan düşülmüştü. Yeni teslimatta önce Temizle deyin.");
@@ -11456,13 +11583,16 @@ function planExcelImport(rows, items, dep, regionList) {
         if (raf) record.raf_adresi = raf;
       } else { text(cRegion, "depo_bolgesi"); text(cShelf, "raf_adresi"); }
     }
+    const esitMi = (x, y) => Math.abs(cleanNum(x) - cleanNum(y)) < 1e-9;
     const all = byTasnif.get(normTr(tasnif)) || [];
     // sitede birkaç rafta ayrı kayıtlıysa toplam sayı bölünemez
     if (raw && all.length > 1) { several++; continue; }
     const free = all.filter((x) => !used.has(x.id));
     const matched = free.find((x) => String(x.sistem_adi || "").trim() === name) || free.find((x) => normTr(x.sistem_adi) === normTr(name)) || (all.length === 1 ? free[0] : undefined);
     if (!matched) {
-      inserts.push({ sistem_sayisi: 0, fiziki_sayisi: listeEsas && sys !== null ? sys : 0, ...record, tasnif_no: tasnif || name, sistem_adi: name || tasnif });
+      const yeni = { sistem_sayisi: 0, fiziki_sayisi: listeEsas && sys !== null ? sys : 0, ...record, tasnif_no: tasnif || name, sistem_adi: name || tasnif };
+      if (esitMi(yeni.sistem_sayisi, yeni.fiziki_sayisi)) delete yeni.makine_no;   // sayılar eşitse bekleyen verme yoktur
+      inserts.push(yeni);
       continue;
     }
     used.add(matched.id);
@@ -11480,6 +11610,11 @@ function planExcelImport(rows, items, dep, regionList) {
       if (record.birim === String(matched.birim || "").toUpperCase()) delete record.birim;
       if (!Object.keys(record).length) { unchanged++; continue; }
       if (record.sistem_adi) renamed++;
+    }
+    // sayılar eşitse Excel'deki eski not alınmaz; bu yüklemeyle eşitlendiyse sitedeki not da silinir
+    if (!raw && has("makine_no") && esitMi(record.sistem_sayisi ?? matched.sistem_sayisi, record.fiziki_sayisi ?? matched.fiziki_sayisi)) {
+      delete record.makine_no;
+      if (String(matched.makine_no || "").trim() && !esitMi(matched.sistem_sayisi, matched.fiziki_sayisi)) record.makine_no = "";
     }
     updates.push({ id: matched.id, patch: record });
   }
@@ -12901,16 +13036,22 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
       });
       document.getElementById("confirmTurWrap").addEventListener("click", (e) => {
         const b = e.target.closest("[data-dtur]");
-        if (b) { confirmTur = b.dataset.dtur; confirmTurCiz(); }
+        if (!b) return;
+        confirmTur = b.dataset.dtur;
+        confirmTurCiz();
+        els.confirmMachineError.classList.add("hidden");
+        confirmNakilCiz();
+        if (confirmNakilSecili()) { confirmNakilAc(); document.getElementById("confirmNakilWrap").scrollIntoView({ block: "nearest" }); }
       });
       els.confirmCorrectionCheck.addEventListener("change", () => {
         document.getElementById("confirmTurWrap").classList.toggle("hidden", els.confirmCorrectionCheck.checked);
         els.confirmMachineInput.disabled = els.confirmCorrectionCheck.checked;
         els.confirmMachineError.classList.add("hidden");
-        adetCiz();
+        confirmNakilCiz();
       });
       els.confirmMachineInput.addEventListener("input", () => els.confirmMachineError.classList.add("hidden"));
       initAdetOlaylari();
+      initNakilOlaylari();
       initIstisnaiOlaylari();
       els.btnOpenHistory.addEventListener("click", openHistoryModal);
       els.btnCloseHistory.addEventListener("click", () => els.historyModal.classList.add("hidden"));
@@ -12946,6 +13087,14 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
           tsKutu.querySelector(`input[data-ts="siparis"][data-i="${i}"]`).value = t.value;
         });
         teslimSakla();
+      });
+      // pencerede listenin dışına dokununca (başlık, boşluk, karartı) liste kapanır
+      let tsBasilan = null;
+      els.printReportModal.addEventListener("pointerdown", (e) => { tsBasilan = e.target; });
+      els.printReportModal.addEventListener("click", (e) => {
+        const ilk = tsBasilan || e.target;
+        tsBasilan = null;
+        if (ilk.isConnected && !ilk.closest(".ts-yer")) yerKapat();
       });
       tsKutu.addEventListener("focusin", (e) => {
         if (e.target.id === "tsYer") yerAc();
@@ -12995,6 +13144,7 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
       tsKutu.addEventListener("click", async (e) => {
         const ekle = e.target.closest("[data-ts-ekle]"), sil = e.target.closest("[data-ts-sil]"), yer = e.target.closest("[data-yer]");
         if (yer) { yerSec(yer.dataset.yer); return; }
+        if (e.target.closest("[data-yer-kapat]")) { document.getElementById("tsYer").blur(); yerKapat(); return; }
         const ekSec = e.target.closest("[data-ek]"), ekSil = e.target.closest("[data-ek-sil]");
         if (ekSil) { ekYerSil(Number(ekSil.dataset.ekSil)); return; }
         if (ekSec) { ekYerSec(Number(ekSec.dataset.ek)); return; }
@@ -13298,6 +13448,11 @@ updateOfflineCacheStatusUI();
       els.fTasnif.addEventListener("input", checkDuplicateTasnif);
       els.btnOpenDuplicate.addEventListener("click", () => { if (duplicateCandidate) openItemModal(duplicateCandidate); });
       els.btnClearMakineNo.addEventListener("click", () => { els.fMakineNo.value = ""; els.fMakineNo.focus(); });
+      els.btnClearRegion.addEventListener("click", () => {
+        els.fRegion.value = "";
+        els.fRegionCustom.value = "";
+        els.fRegionCustom.classList.add("hidden");
+      });
       els.fRegion.addEventListener("change", () => {
         const custom = els.fRegion.value === "__CUSTOM__";
         els.fRegionCustom.classList.toggle("hidden", !custom);
@@ -13575,7 +13730,7 @@ function turAdimlari(bolum) {
       { hedef: "#btnOpenTuketim", sart: true, baslik: "Tüketim raporu", metin: "Hangi malzemeden ay ay ne kadar verildiğini gösterir ve kritik seviye önerir. İçini az sonra göstereceğiz." },
       { hedef: "#btnOpenIstisnai", sart: true, baslik: "İstisnai liste", metin: "Bu depoda Düzenle’den eklediğiniz malzemeler burada; her deponun listesi ayrıdır. WhatsApp metni ya da Excel gönderin; malzemeyi çıkınca 🗑 ile silin. Listedekilerin kartında 📋 görünür." },
       { hedef: "#btnOpenHistory", sart: true, baslik: "Geçmiş", metin: "Kim, ne zaman, neyi değiştirdi. Excel'e de aktarılır." + (isAdmin ? " Silineni “Silme” satırındaki “↩ Geri Al” ile ya da “Silinenler” düğmesinden geri alırsınız. Silinen malzeme aynı tasnifle yeniden eklenirse fotoğrafı da gelir. İstemediğiniz kaydı “🗑 Sil” ile geçmişten kaldırabilirsiniz; sayılar değişmez." : "") },
-      { hedef: "#btnOpenPrintReport", sart: true, baslik: "Tutanaklar", metin: "Malzeme teslim tutanağı, sayım fark tutanağı, eksik ve kritik (sipariş) listesi hazırlayıp yazdırır. Teslim tutanağında “Listeden Seç” ile malzemeleri işaretleyip “Tutanağa Ekle” deyin; çıkış defterinden adetleriyle de alınır. “Servis Müdürlüğü”nü listeden, “Gönderilecek yer”de depoyu adıyla ya da koduyla arayıp seçin: ikisi de tutanak yazısına geçer, yer Nakil’e de yazılır. Listede olmayan yeri (ör. yatakhane) yandaki “+” ile ekleyin; eklediğiniz yer herkeste görünür. “Stok nakil sipariş no” kutusuna yazdığınız numara bütün satırlara geçer. Yazdırırken stoktan düşülsün mü diye sorar: “Düş ve Yazdır” fizikiden düşer; defterde Nakil’e yazar, Tahditsiz oradan “Düşüldü” deyince azalır. Defterden alınan ve daha önce düşülen miktar ikinci kez düşülmez. Karttaki “Tutanak” yazısı, “Düşüldü” deyince silinir. iPhone’da tutanak önce ekranda hazır görünür: “Yazdır”a basıp açılan menüden yine “Yazdır”ı seçin." },
+      { hedef: "#btnOpenPrintReport", sart: true, baslik: "Tutanaklar", metin: "Malzeme teslim tutanağı, sayım fark tutanağı, eksik ve kritik (sipariş) listesi hazırlayıp yazdırır. Teslim tutanağında “Listeden Seç” ile malzemeleri işaretleyip “Tutanağa Ekle” deyin; çıkış defterinden adetleriyle de alınır. “Servis Müdürlüğü”nü listeden, “Gönderilecek yer”de depoyu adıyla ya da koduyla arayıp seçin: ikisi de tutanak yazısına geçer, yer Nakil’e de yazılır. Listede olmayan yeri (ör. yatakhane) yandaki “+” ile ekleyin; eklediğiniz yer herkeste görünür. “Stok nakil sipariş no” kutusuna yazdığınız numara bütün satırlara geçer. Yazdırırken stoktan düşülsün mü diye sorar: “Düş ve Yazdır” fizikiden düşer; defterde Nakil’e yazar, Tahditsiz oradan “Düşüldü” deyince azalır. Defterden alınan ve daha önce düşülen miktar ikinci kez düşülmez: karttan “Nakil” diye verdiğinizi tutanağa “Çıkış defterinden” ekleyin. Depo listesinden eklerseniz “Nakil’de zaten var” uyarısı çıkar ve o satır işaretsiz gelir. Karttaki “Tutanak” yazısı, “Düşüldü” deyince silinir. iPhone’da tutanak önce ekranda hazır görünür: “Yazdır”a basıp açılan menüden yine “Yazdır”ı seçin." },
       { hedef: "#countProgressWrap", sart: true, baslik: "Bugünkü sayım", metin: "Bugün rafta sayılıp işaretlenen malzeme oranını gösterir; ertesi gün sıfırdan başlar." },
     ]),
     ...bolumle("Arama ve süzme", [
@@ -13589,18 +13744,18 @@ function turAdimlari(bolum) {
       { hedef: "#cardsGrid article", sart: true, baslik: "Renkler", metin: `Yeşil: sayı tutuyor. Sarı: fazla. Kırmızı: eksik. “Tahditsiz” sistemdeki sayı, kutudaki raftaki sayıdır. Kartta “${notOrnek}” gibi bir yazı varsa o malzemeden ${kime} kaç verildiğini gösterir.` },
       { hedef: "#cardsGrid [data-barcode], #tableBody [data-barcode]", sart: true, baslik: "Barkod ve etiket", metin: "Tasnif numarasına dokununca barkod açılır. “Etiket Bas” ile yazıcıdan etiket çıkar. “Yazıcıya gönderildi” yazıp etiket çıkmazsa yazıcının ekranına bakın; “Çevrimdışı” yazıyorsa ▶II tuşuna basın." },
       { hedef: "#cardsGrid [data-inline-step='-1'], #tableBody [data-inline-step='-1']", sonu: "[data-inline-step='1']", sart: true, baslik: "Giriş ve çıkış", metin: yazabilir
-        ? `Gelince +, verirken − basın (kutuya sayı da yazabilirsiniz). − basınca adedi seçin (5+ ile elle yazılır); nereye verdiğinizi yazmak isteğe bağlıdır. Birden çok yere verdiyseniz “+ Başka ${activeDepotCode === "vagon" ? "vagona" : activeDepotCode === "sat4" ? "bölüme" : "makineye"} de ver” deyin.${defterVar() ? ` ${defterBolumleri().includes("siparis") ? "Defterde “Sipariş” mi “Masraf yeri” mi yazılacağını da buradan seçin (seçmezseniz Sipariş)." : "Verdikleriniz defterde “Masraf yeri”ne yazılır."} Yalnız sayım yanlışını düzeltiyorsanız “Sayım düzeltmesi”ni işaretleyin; işaretlemezseniz deftere çıkış olarak yazılır.` : ""}`
+        ? `Gelince +, verirken − basın (kutuya sayı da yazabilirsiniz). − basınca adedi seçin (5+ ile elle yazılır); nereye verdiğinizi yazmak isteğe bağlıdır. Birden çok yere verdiyseniz “+ Başka ${activeDepotCode === "vagon" ? "vagona" : activeDepotCode === "sat4" ? "bölüme" : "makineye"} de ver” deyin.${defterVar() ? ` ${defterBolumleri().includes("siparis") ? "Defterde “Sipariş”, “Masraf yeri” ya da “Nakil” yazılacağını da buradan seçin (seçmezseniz Sipariş). “Nakil”de gönderilecek yeri listeden seçersiniz." : "Verdikleriniz defterde “Masraf yeri”ne yazılır; başka yere gönderiyorsanız “Nakil”i seçip yeri belirtin."} Yalnız sayım yanlışını düzeltiyorsanız “Sayım düzeltmesi”ni işaretleyin; işaretlemezseniz deftere çıkış olarak yazılır.` : ""}`
         : "Bu depoda yalnız bakabilirsiniz; bu düğmeler “Yetkiniz yok” uyarısı verir." },
       { hedef: "#cardsGrid [data-mark-counted]", sart: true, atlaEger: !yazabilir, baslik: "Sayım işareti", metin: "Rafta sayıp doğruladığınız malzemede “✓ Say”a basın; yeşil işaret o gün için geçerlidir. Yeşil işarete yeniden basınca sayım tarihi sorulur. Tarih yalnız bununla yazılır; − / + ya da Düzenle yazmaz." },
       { hedef: "#cardsGrid [data-kart-dus]", sart: true, atlaEger: !yazabilir, baslik: "Karttan “Düşüldü”", metin: "Yalnız eksik (kırmızı) malzemede görünür. Kurum sisteminden çıkışını yapınca basın; defterde de düşülmüş olur. Sayım hatasıysa basmayın, sayıyı düzeltin." },
       { hedef: "#cardsGrid [data-kart-paylas], #tableBody [data-kart-paylas]", sart: true, baslik: "Paylaş", metin: "Yeşil paylaş düğmesi malzemenin adını, tasnifini, adedini, rafını, notunu ve fotoğrafını tek resim yapıp WhatsApp vb. ile gönderir. Not kutusuna yazılan her şey resimde görünür. “Resim hazır” uyarısı çıkarsa uyarıdaki “Paylaş”a basın." },
       { hedef: "#cardsGrid [data-edit-item], #tableBody [data-edit-item]", sart: true, baslik: yazabilir ? "Düzenle" : "İncele", metin: yazabilir
-        ? `Fotoğraf, raf adresi, not, “İstisnai listeye ekle”, “${takip}”${activeDepotCode === "sat4" ? ", son kullanma tarihi" : ""} ve kritik seviye buradan girilir. “${takip}” kutusuna elle yazmak (ör. ${notOrnek}) stoku değiştirmez.`
+        ? `Fotoğraf, raf adresi, not, “İstisnai listeye ekle”, “${takip}”${activeDepotCode === "sat4" ? ", son kullanma tarihi" : ""} ve kritik seviye buradan girilir. Depo bölgesini boş bırakmak için yanındaki “Sil”e basıp kaydedin. “${takip}” kutusuna elle yazmak (ör. ${notOrnek}) stoku değiştirmez.`
         : "Fotoğrafı ve bilgileri buradan görürsünüz." },
     ]),
     ...bolumle("Çıkış Defteri", !defterVar() ? [] : [
         { hedef: "#btnOpenDefter", baslik: "Çıkış Defteri", metin: `Kâğıt defterin yerine geçer: verdikleriniz tarih, yer, tasnif no ve adetle buraya düşer. ${defterBolumleri().includes("siparis") ? "Üç bölümü var: Sipariş, Masraf yeri ve Nakil. Sipariş ve Masraf yerine" : "İki bölümü var: Masraf yeri ve Nakil. Masraf yerine"}, rafta Tahditsiz'den fazla olandan verdiğiniz yazılmaz. Şimdi içine bakalım.` },
-        { defterde: true, hedef: "#defterTurler", baslik: "Bölümler", metin: `${defterBolumleri().includes("siparis") ? "Karttan verdiğiniz “Sipariş”e düşer; verirken “Masraf yeri” seçerseniz oraya." : "Karttan verdiğiniz “Masraf yeri”ne düşer."} Teslim tutanağında “Düş ve Yazdır” dedikleriniz “Nakil”e düşer; orada bize bağlı depolar ile bağlı olmayanlar ayrı başlıkta durur. Her bölümde kurum sisteminden düşünce “Düşüldü”ye basın.` },
+        { defterde: true, hedef: "#defterTurler", baslik: "Bölümler", metin: `${defterBolumleri().includes("siparis") ? "Karttan verdiğiniz “Sipariş”e düşer; verirken “Masraf yeri” seçerseniz oraya." : "Karttan verdiğiniz “Masraf yeri”ne düşer."} Verirken “Nakil” seçtikleriniz ve teslim tutanağında “Düş ve Yazdır” dedikleriniz “Nakil”e düşer; orada bize bağlı depolar ile bağlı olmayanlar ayrı başlıkta durur. Her bölümde kurum sisteminden düşünce “Düşüldü”ye basın.` },
         { defterde: true, hedef: "#btnDefterBekleyen", sonu: "#btnDefterDusulen", baslik: "İki liste", metin: `“Düşülmemiş”: kurum sisteminden henüz çıkışı yapılmayanlar. “Düşülen”: yapılmış olanlar. Aynı gün aynı yere verilen aynı malzeme tek satırda toplanır. Alttaki kutudan ${activeDepotCode === "vagon" ? "vagon" : activeDepotCode === "sat4" ? "bölüm" : "makine"} ya da tasnif no arayın.` },
         { defterde: true, hedef: "#defterBody [data-defter-isaret]", baslik: "Düşüldü", metin: `Kurum sisteminden çıkışını yapınca satırdaki “Düşüldü”ye basıp kaç adet düştüğünü yazın; kalanı listede bekler. Tahditsiz de azalır (Excel'den zaten düştüyse ikinci kez azalmaz), karttaki ${activeDepotCode === "vagon" ? "vagon" : activeDepotCode === "sat4" ? "bölüm" : "makine"} yazısından o adet silinir. Yanlış bastıysanız “Geri al” deyin. Aynı düğme eksik (kırmızı) malzemenin kartında da vardır. Yanlış yazılmış satırı yalnız yönetici siler. Birden çok satırı birlikte düşmek için soldaki kutuları işaretleyip (ya da “Tümünü seç”) üstteki “Düşüldü yap”a basın.` },
         { defterde: true, atlaEger: !allItems.some((it) => cleanNum(it.sistem_sayisi) > cleanNum(it.fiziki_sayisi)), hedef: "#defterEksikBolum [data-defter-ekle]", baslik: "Yazmayan eksikler", metin: "Fiziki sayı Tahditsiz'den az olup defterde satırı olmayanlar listenin altında durur. “Deftere ekle” stoğu değiştirmez; sayım hatasıysa sayıyı düzeltin. Yer olarak karttaki yazı, boşsa “Kalan” yazılır. Birkaçını birden eklemek için kutuları işaretleyip (ya da “Tümünü seç”) “Seçilenleri ekle”ye basın." },
