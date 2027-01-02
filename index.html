@@ -566,7 +566,7 @@
             class="shrink-0 h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-900/70 hover:border-emerald-500 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5 shadow-sm transition">
             <span>🏷️</span><span>Etiket Bas</span>
           </button>
-          <button id="btnOpenTakipSummary" type="button"
+          <button id="btnOpenTakipSummary" type="button" style="display:none"
             class="shrink-0 h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900/70 hover:border-indigo-400 text-xs font-bold text-indigo-800 dark:text-indigo-300 flex items-center gap-1.5 shadow-sm transition">
             <span id="takipSummaryIcon">🚆</span><span id="takipSummaryBtnText">Makine Özeti</span>
           </button>
@@ -4625,7 +4625,7 @@ if (isZeroedItem(it)) { zeroCount++; continue; }
     }
 
     function getAllRegions() {
-      const set = new Set(DEFAULT_REGIONS);
+      const set = new Set(activeDepotCode === "loko" ? DEFAULT_REGIONS : []); // bu yerler yalnız Loko'da var
       for (const it of allItems) {
         const r = String(it.depo_bolgesi || "").trim();
         if (r) set.add(r);
@@ -4719,6 +4719,7 @@ if (els.tasnifFilter) {
       let activeTotal = 0, equalCnt = 0, surplusCnt = 0, deficitCnt = 0, zeroCnt = 0, machineCnt = 0, critCnt = 0, countedCnt = 0, fotoCnt = 0;
 
       for (const it of allItems) {
+        kartSayiIzle(it); // ekranda olmayan kartın sayı değişimi de bilinsin
         if (String(it.makine_no || "").trim() !== "") machineCnt++;
         if (isCriticalItem(it)) critCnt++;
 if (isZeroedItem(it)) { zeroCnt++; continue; }
@@ -8252,10 +8253,36 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
     const kartDusVar = (it) => defterVar() && canWrite() && defterBekleyenHazir() && (defterBekleyenler(it.id).length > 0 || cleanNum(it.fiziki_sayisi) - cleanNum(it.sistem_sayisi) < -1e-9);
     const kartAcik = (it) => Math.max(0, Math.round((cleanNum(it.sistem_sayisi) - cleanNum(it.fiziki_sayisi) - defterBekleyenToplam(defterBekleyenler(it.id))) * 1000) / 1000);
 
+    // Önce sayı, yarım-bir saniye sonra defter satırı yazılır: sayı yeni değiştiyse
+    // “defterde yazmıyor” demeden önce beklenir ve defter yeniden okunur
+    const KART_BEKLE = 5000;
+    const kartSayi = new Map(); // malzeme no → { imza, zaman }
+    let kartBekleZamani = 0;
+    function kartSayiIzle(it) {
+      const id = String(it.id), imza = `${cleanNum(it.sistem_sayisi)}|${cleanNum(it.fiziki_sayisi)}`, once = kartSayi.get(id);
+      if (!once) { kartSayi.set(id, { imza, zaman: 0 }); return 0; } // ilk görüş: eski eksik, beklenmez
+      if (once.imza !== imza) { once.imza = imza; once.zaman = Date.now(); }
+      return Math.max(0, once.zaman + KART_BEKLE - Date.now());
+    }
+    function kartBeklet(ms) {
+      if (kartBekleZamani) return;
+      kartBekleZamani = setTimeout(async () => {
+        kartBekleZamani = 0;
+        // kartta sayı yazılırken ekran yenilenmez
+        if (inlineTimers.size > 0 || document.activeElement?.matches?.("[data-inline-fiziki]")) return kartBeklet(1000);
+        await loadDefterBekleyen();
+        applyFiltersAndRender();
+      }, ms + 50);
+    }
+
     function defterKartHtml(it) {
+      const bekle = kartSayiIzle(it);
       if (!kartDusVar(it)) return "";
       const rows = defterBekleyenler(it.id);
-      const birim = escapeHtml(formatUnitWord(rows[0]?.birim ?? it.birim)), acik = kartAcik(it);
+      const birim = escapeHtml(formatUnitWord(rows[0]?.birim ?? it.birim));
+      let acik = kartAcik(it);
+      if (acik > 0 && bekle > 0) { kartBeklet(bekle); acik = 0; }
+      if (!rows.length && !(acik > 0)) return "";
       const satir = (yazi, dugmeler) => `<div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"><span class="text-[11px] font-bold text-slate-800 dark:text-slate-100">${yazi}</span><span class="ml-auto flex gap-1.5">${dugmeler}</span></div>`;
       const dus = `<button type="button" data-kart-dus="${escapeHtml(it.id)}" class="shrink-0 h-9 px-3 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white">✓ Düşüldü</button>`;
       const ekle = `<button type="button" data-kart-ekle="${escapeHtml(it.id)}" class="shrink-0 h-9 px-3 rounded-xl text-xs font-extrabold bg-amber-600 hover:bg-amber-500 text-white">+ Deftere ekle</button>`;
@@ -14111,7 +14138,6 @@ function turAdimlari(bolum) {
 
   const yazabilir = canWrite();
   const takip = getActiveDepot().takipEtiketi || "Makine No";
-  const takipDugmesi = document.getElementById("takipSummaryBtnText")?.textContent.trim() || "Takip Özeti";
   const notSuzgeci = (document.getElementById("btnMachineFilter")?.textContent || "Makine Notlu").split("•")[0].trim();
   const [kime, notOrnek] = activeDepotCode === "vagon" ? ["hangi vagona", "80123 (2)"] : activeDepotCode === "sat4" ? ["hangi bölüme", "Teknik (2)"] : ["hangi makineye", "22050 (4)"];
   const bolumle = (ad, liste) => liste.map((a) => Object.assign({ grup: ad }, a));
@@ -14132,7 +14158,6 @@ function turAdimlari(bolum) {
       { hedef: "[data-kpi-filter='all']", sonu: "[data-kpi-filter='deficit']", sart: true, baslik: "Sayaçlar", metin: "Toplam, eşit, fazla ve eksik kalem sayıları. Birine dokununca o liste süzülür." },
       { hedef: "#btnOpenDashboard", sart: true, baslik: "Özet", metin: "Üç deponun sayıları. Bir depoya dokununca yalnız onun son 30 günde en çok çıkanları sıralanır." },
       { hedef: "#btnOpenLabels", sart: true, baslik: "Toplu etiket", metin: "Birden çok malzemenin etiketini birlikte hazırlayıp basar. İçini az sonra göstereceğiz." },
-      { hedef: "#btnOpenTakipSummary", sart: true, baslik: takipDugmesi, metin: `“${takip}” yazılmış, düşülmeyi bekleyen malzemeleri toplu gösterir. Excel'e de aktarılır.` },
       { hedef: "#btnOpenTuketim", sart: true, baslik: "Tüketim raporu", metin: "Hangi malzemeden ay ay ne kadar verildiğini gösterir ve kritik seviye önerir. İçini az sonra göstereceğiz." },
       { hedef: "#btnOpenIstisnai", sart: true, baslik: "İstisnai liste", metin: "Bu depoda Düzenle’den eklediğiniz malzemeler burada; her deponun listesi ayrıdır. WhatsApp metni ya da Excel gönderin; malzemeyi çıkınca 🗑 ile silin. Listedekilerin kartında 📋 görünür." },
       { hedef: "#btnOpenHistory", sart: true, baslik: "Geçmiş", metin: "Kim, ne zaman, neyi değiştirdi. Excel'e de aktarılır." + (isAdmin ? " Silineni “Silme” satırındaki “↩ Geri Al” ile ya da “Silinenler” düğmesinden geri alırsınız. Silinen malzeme aynı tasnifle yeniden eklenirse fotoğrafı da gelir. İstemediğiniz kaydı “🗑 Sil” ile geçmişten kaldırabilirsiniz; sayılar değişmez." : "") },
