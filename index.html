@@ -594,7 +594,7 @@
 
         <div id="countProgressWrap" class="hidden w-full sm:w-auto sm:min-w-[230px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-1.5 shadow-sm">
           <div class="flex items-center justify-between gap-2 text-[11px] font-bold">
-            <span class="text-slate-600 dark:text-slate-300">Bugünkü Sayım</span>
+            <span class="text-slate-600 dark:text-slate-300">Sayım</span>
             <span id="countProgressLabel" class="tabular-nums text-emerald-700 dark:text-emerald-400">0 / 0 (%0)</span>
           </div>
           <div class="mt-1 w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
@@ -1061,6 +1061,10 @@
       <p id="defterGeriUst" class="text-sm font-extrabold">Neyi geri alalım?</p>
       <p id="defterGeriBaslik" class="text-[11px] font-bold line-clamp-2"></p>
       <p id="defterGeriBilgi" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
+      <p class="text-[11px] font-bold">Kaç adet?</p>
+      <div id="defterGeriHizli" class="grid grid-cols-6 gap-1"></div>
+      <input id="defterGeriAdet" type="text" inputmode="decimal" autocomplete="off" aria-label="Geri alınacak adet" class="w-full h-12 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-center text-xl font-extrabold" />
+      <p id="defterGeriNot" class="hidden text-[11px] font-bold text-center"></p>
       <button type="button" data-geri-sec="sistem" class="block w-full text-left rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 p-2.5">
         <span class="block text-xs font-extrabold">Yalnız KKY</span>
         <span data-geri-sayi class="block text-xs font-bold tabular-nums text-emerald-700 dark:text-emerald-400"></span>
@@ -1069,15 +1073,31 @@
       <button type="button" data-geri-sec="fiziki" class="block w-full text-left rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 p-2.5">
         <span class="block text-xs font-extrabold">Yalnız Fiziki</span>
         <span data-geri-sayi class="block text-xs font-bold tabular-nums text-emerald-700 dark:text-emerald-400"></span>
-        <span class="block text-[10px] text-slate-500 dark:text-slate-400">Malzeme rafa geri geldi, KKY’den düşülmüş kalıyor. Satır defterden kalkar.</span>
+        <span class="block text-[10px] text-slate-500 dark:text-slate-400">Malzeme rafa geri geldi, KKY’den düşülmüş kalıyor. <span data-geri-kalan></span></span>
       </button>
       <button type="button" data-geri-sec="ikisi" class="block w-full text-left rounded-xl border border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/30 p-2.5">
         <span class="block text-xs font-extrabold">İkisi de (çıkışı iptal et)</span>
         <span data-geri-sayi class="block text-xs font-bold tabular-nums text-emerald-700 dark:text-emerald-400"></span>
-        <span class="block text-[10px] text-slate-500 dark:text-slate-400">Hiç verilmemiş gibi olur. Satır defterden kalkar.</span>
+        <span class="block text-[10px] text-slate-500 dark:text-slate-400">Hiç verilmemiş gibi olur. <span data-geri-kalan></span></span>
       </button>
       <button id="defterGeriVazgec" type="button" class="w-full h-11 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-bold">Vazgeç</button>
     </div>
+  </div>
+
+  <div id="cikisGeriModal" class="hidden fixed inset-0 z-[70] bg-slate-950/70 flex items-center justify-center p-4">
+    <form id="cikisGeriForm" role="dialog" aria-modal="true" aria-labelledby="cikisGeriUst" class="w-full max-w-xs max-h-full overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4 space-y-2.5 text-slate-800 dark:text-slate-100">
+      <p id="cikisGeriUst" class="text-sm font-extrabold">Yanlış çıkışı geri al</p>
+      <p id="cikisGeriBaslik" class="text-[11px] font-bold line-clamp-2"></p>
+      <div id="cikisGeriYerler" class="space-y-1.5"></div>
+      <p class="text-[11px] font-bold">Kaç adet geri alınsın?</p>
+      <div id="cikisGeriHizli" class="grid grid-cols-6 gap-1"></div>
+      <input id="cikisGeriAdet" type="text" inputmode="decimal" autocomplete="off" aria-label="Geri alınacak adet" class="w-full h-12 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-center text-xl font-extrabold" />
+      <p id="cikisGeriOnizleme" class="text-xs font-bold text-center"></p>
+      <div class="flex gap-2">
+        <button id="cikisGeriVazgec" type="button" class="flex-1 h-11 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-bold">Vazgeç</button>
+        <button id="cikisGeriTamam" type="submit" class="flex-1 h-11 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold disabled:opacity-40">↩ Geri al</button>
+      </div>
+    </form>
   </div>
 
   <div id="secimModal" class="hidden fixed inset-0 z-[80] bg-slate-950/70 flex items-center justify-center p-4">
@@ -2405,12 +2425,12 @@ let zoomIndex = 0;
       return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
     }
 
-    // Sayım işareti günlüktür: ertesi gün düğme yeniden “Say” olur, son sayım tarihi düğmede kalır
+    // Sayım işareti geneldir: tarihi olan malzeme sayılmış görünür, ertesi gün silinmez
     function gunAnahtari(v) {
       const d = new Date(v);
       return Number.isNaN(d.getTime()) ? "" : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     }
-    function isCountedToday(item) { return Boolean(item.son_sayim_tarihi) && gunAnahtari(item.son_sayim_tarihi) === gunAnahtari(Date.now()); }
+    function isCounted(item) { return Boolean(item.son_sayim_tarihi); }
 
     function formatShortDateTr(val) {
       if (!val) return "";
@@ -4194,7 +4214,7 @@ if (needsSktWarning(row)) {
       else if (diff > 0) st.surplus++;
       else st.deficit++;
       
-      if (isCountedToday(row)) st.counted++;
+      if (isCounted(row)) st.counted++;
     }
 
     function fillStatsFromRows(nextStats, code, rows) {
@@ -4617,7 +4637,7 @@ if (isZeroedItem(it)) { zeroCount++; continue; }
         else if (diff > 0) sur++;
         else def++;
         
-        if (isCountedToday(it)) counted++;
+        if (isCounted(it)) counted++;
       }
       els.sRecordCount.textContent = `${activeCount} aktif${zeroCount > 0 ? `, ${zeroCount} biten (0/0)` : ""}${machineCount > 0 ? ` • ${machineCount} ${dep.takipNotluEtiketi}` : ""} malzeme`;
       els.clearAllCountText.textContent = `${allItems.length} malzemenin`;
@@ -4730,7 +4750,7 @@ if (isZeroedItem(it)) { zeroCnt++; continue; }
         else if (diff > 0) surplusCnt++;
         else deficitCnt++;
         
-        if (isCountedToday(it)) countedCnt++;
+        if (isCounted(it)) countedCnt++;
       }
 
       els.kpiTotal.textContent = formatNum(activeTotal);
@@ -4773,8 +4793,8 @@ const diff = getDiff(it);
           if (statusFilter === "photo" && !hasItemPhoto(it)) return false;
           if (statusFilter === "critical" && !isCriticalItem(it)) return false;
           if (statusFilter === "skt" && !needsSktWarning(it)) return false;
-          if (statusFilter === "uncounted" && isCountedToday(it)) return false;
-if (statusFilter === "counted" && !isCountedToday(it)) return false;
+          if (statusFilter === "uncounted" && isCounted(it)) return false;
+if (statusFilter === "counted" && !isCounted(it)) return false;
         }
 
         if (regionFilter !== "all" && String(it.depo_bolgesi || "").trim() !== regionFilter) return false;
@@ -4860,7 +4880,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
         const diff = cleanNum(fiz - sys);
         const zeroed = isZeroedItem(it);
         const critical = isCriticalItem(it);
-        const countedNow = canVerify && isCountedToday(it);
+        const countedNow = canVerify && isCounted(it);
         const loc = [String(it.depo_bolgesi || "").trim(), String(it.raf_adresi || "").trim()].filter(Boolean).join(" / ");
         const note = String(it.not_aciklama || "").trim();
         const makine = String(it.makine_no || "").trim();
@@ -5983,7 +6003,7 @@ if (tasnifFilter !== "all" && getTasnifPrefix(it.tasnif_no) !== tasnifFilter) re
               ${makine ? `<span class="inline-block px-2 py-0.5 rounded-md bg-slate-900/90 text-amber-200 text-[10px] font-bold">${dep.takipIcon} ${escapeHtml(makine)}</span>` : `<span class="opacity-60">-</span>`}
             </td>
             <td class="px-2 py-1.5 text-center whitespace-nowrap">
-              ${kartDusVar(it) ? `<button type="button" data-kart-dus="${idStr}" title="KKY sisteminden düşüldü" class="h-7 px-2 mr-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">✓ Düşüldü</button>` : ""}${zeroed && isAdmin ? `<button type="button" data-kart-sil="${idStr}" aria-label="Malzemeyi sil" title="Malzemeyi sil" class="h-7 px-2 mr-1 rounded-lg bg-white text-rose-700 text-[11px] font-extrabold">🗑 Sil</button>` : ""}<button type="button" data-kart-paylas="${idStr}" aria-label="Paylaş" title="Paylaş" class="h-7 w-7 mr-1 align-middle inline-flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button><button type="button" data-edit-item="${idStr}" class="h-7 px-2.5 rounded-lg bg-slate-900/90 hover:bg-slate-900 text-white text-[11px] font-bold">${canWrite() ? "Düzenle" : "İncele"}</button>
+              ${kartDusVar(it) && geriAlinirSatirlar(it.id).length ? `<button type="button" data-kart-geri="${idStr}" title="Yanlış çıkışı geri al" class="h-7 px-2 mr-1 rounded-lg bg-white text-amber-700 text-[11px] font-bold">↩ Geri al</button>` : ""}${kartDusVar(it) ? `<button type="button" data-kart-dus="${idStr}" title="KKY sisteminden düşüldü" class="h-7 px-2 mr-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">✓ Düşüldü</button>` : ""}${zeroed && isAdmin ? `<button type="button" data-kart-sil="${idStr}" aria-label="Malzemeyi sil" title="Malzemeyi sil" class="h-7 px-2 mr-1 rounded-lg bg-white text-rose-700 text-[11px] font-extrabold">🗑 Sil</button>` : ""}<button type="button" data-kart-paylas="${idStr}" aria-label="Paylaş" title="Paylaş" class="h-7 w-7 mr-1 align-middle inline-flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button><button type="button" data-edit-item="${idStr}" class="h-7 px-2.5 rounded-lg bg-slate-900/90 hover:bg-slate-900 text-white text-[11px] font-bold">${canWrite() ? "Düzenle" : "İncele"}</button>
             </td>
           </tr>
         `;
@@ -6189,76 +6209,23 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
       await openDepot(code);
     }
 
-    async function markItemCounted(idStr) {
+    function markItemCounted(idStr) {
       const item = allItems.find((x) => String(x.id) === String(idStr));
       if (!item) return;
       if (!canWrite()) { warnNoWrite(); return; }
-      const nowIso = new Date().toISOString();
-      const userEm = authSession?.user?.email || "";
-
-      if (isCountedToday(item)) {
-        if (!navigator.onLine || isOfflineMode) { showToast("Sayım tarihini değiştirmek için internet gerekli.", true); return; }
-        sayimTarihiSor(item);
-        return;
-      }
-
-      if (!navigator.onLine || isOfflineMode) {
-        enqueueOfflineOp({
-          type: "mark_counted",
-          depo_kodu: activeDepotCode,
-          id: item.id,
-          tasnif_no: item.tasnif_no,
-          sistem_adi: item.sistem_adi,
-        });
-        showToast(`${item.tasnif_no} sayım onayı çevrimdışı kuyruğa alındı.`);
-        return;
-      }
-
-      const prevTs = item.son_sayim_tarihi;
-      const prevBy = item.son_sayim_yapan;
-      item.son_sayim_tarihi = nowIso;
-      item.son_sayim_yapan = userEm;
-      applyFiltersAndRender();
-
-      try {
-        const patch = { son_sayim_tarihi: nowIso };
-        if (detectedColumns.has("son_sayim_yapan")) patch.son_sayim_yapan = userEm;
-        await patchMaterial(item.id, patch);
-        const srv = serverItems.find((x) => String(x.id) === String(idStr));
-        if (srv) { srv.son_sayim_tarihi = nowIso; srv.son_sayim_yapan = userEm; }
-        saveDepotCache(activeDepotCode, serverItems);
-        updateSettingsCounts();
-        logMovement({
-          malzeme_id: item.id,
-          tasnif_no: item.tasnif_no,
-          sistem_adi: item.sistem_adi,
-          islem_turu: "sayim_dogrulama",
-          eski_sistem: cleanNum(item.sistem_sayisi),
-          yeni_sistem: cleanNum(item.sistem_sayisi),
-          eski_fiziki: cleanNum(item.fiziki_sayisi),
-          yeni_fiziki: cleanNum(item.fiziki_sayisi),
-          fark_fiziki: 0,
-        });
-        showToast(`${item.tasnif_no} bugün sayıldı olarak işaretlendi.`, false, {
-          label: "Geri Al",
-          onClick: () => setCountMark(item, prevTs || null, prevBy || ""),
-        });
-      } catch (err) {
-        item.son_sayim_tarihi = prevTs;
-        item.son_sayim_yapan = prevBy;
-        applyFiltersAndRender();
-        showToast(err.message || "İşaretlenemedi.", true);
-      }
+      if (isCounted(item) && (!navigator.onLine || isOfflineMode)) { showToast("Sayım tarihini değiştirmek için internet gerekli.", true); return; }
+      sayimTarihiSor(item);
     }
 
-    // Bugün sayılmış malzemenin yeşil işaretine basınca: tarih sorulur
+    // “Say”a ya da yeşil işarete basınca tarih sorulur; yeni sayımda bugün hazır gelir
     let sayimSecili = null;
     function sayimTarihiSor(item) {
       sayimSecili = item;
       document.getElementById("sayimBaslik").textContent = `${item.tasnif_no} ${item.sistem_adi}`;
       const kutu = document.getElementById("sayimTarih");
       kutu.max = gunAnahtari(Date.now());
-      kutu.value = gunAnahtari(item.son_sayim_tarihi);
+      kutu.value = gunAnahtari(item.son_sayim_tarihi || Date.now());
+      document.getElementById("sayimSil").classList.toggle("hidden", !isCounted(item));
       document.getElementById("sayimModal").classList.remove("hidden");
     }
     function sayimKapat() {
@@ -6271,10 +6238,22 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
       if (!item || !gun) return;
       if (gun > gunAnahtari(Date.now())) { showToast("İleri bir tarih yazılamaz.", true); return; }
       sayimKapat();
-      if (gun === gunAnahtari(item.son_sayim_tarihi)) return;
+      const onceki = item.son_sayim_tarihi || null, oncekiKim = item.son_sayim_yapan || "";
+      if (onceki && gun === gunAnahtari(onceki)) return;
       const yazi = formatShortDateTr(gun);
-      await setCountMark(item, new Date(`${gun}T12:00:00`).toISOString(), authSession?.user?.email || "",
-        { tur: "sayim_dogrulama", not: `Sayım tarihi ${yazi} olarak değiştirildi`, mesaj: `${item.tasnif_no}: sayım tarihi ${yazi} yapıldı.` });
+      // bugünse saat de yazılır, geçmiş güne öğlen
+      const ts = gun === gunAnahtari(Date.now()) ? new Date().toISOString() : new Date(`${gun}T12:00:00`).toISOString();
+      if (!navigator.onLine || isOfflineMode) {
+        enqueueOfflineOp({ type: "mark_counted", createdAt: ts, depo_kodu: activeDepotCode, id: item.id, tasnif_no: item.tasnif_no, sistem_adi: item.sistem_adi });
+        showToast(`${item.tasnif_no} sayım onayı çevrimdışı kuyruğa alındı (${yazi}).`);
+        return;
+      }
+      await setCountMark(item, ts, authSession?.user?.email || "", {
+        tur: "sayim_dogrulama",
+        not: onceki ? `Sayım tarihi ${yazi} olarak değiştirildi` : `Sayım tarihi ${yazi}`,
+        mesaj: onceki ? `${item.tasnif_no}: sayım tarihi ${yazi} yapıldı.` : `${item.tasnif_no} sayıldı: ${yazi}.`,
+        geriAl: () => setCountMark(item, onceki, oncekiKim),
+      });
     }
     async function sayimIsaretiSil() {
       const item = sayimSecili;
@@ -6288,9 +6267,10 @@ if (els.tasnifFilter) els.tasnifFilter.value = "all";
         const patch = { son_sayim_tarihi: ts };
         if (detectedColumns.has("son_sayim_yapan")) patch.son_sayim_yapan = by;
         await patchMaterialForDepot(item.depo_kodu || activeDepotCode, item.id, patch);
-        logMovement({ depo_kodu: item.depo_kodu, malzeme_id: item.id, tasnif_no: item.tasnif_no, sistem_adi: item.sistem_adi, islem_turu: ayar.tur || "geri_al", not_aciklama: ayar.not || "Sayım işareti geri alındı" });
+        logMovement({ depo_kodu: item.depo_kodu, malzeme_id: item.id, tasnif_no: item.tasnif_no, sistem_adi: item.sistem_adi, islem_turu: ayar.tur || "geri_al", not_aciklama: ayar.not || "Sayım işareti geri alındı",
+          ...(ayar.tur === "sayim_dogrulama" ? { eski_sistem: cleanNum(item.sistem_sayisi), yeni_sistem: cleanNum(item.sistem_sayisi), eski_fiziki: cleanNum(item.fiziki_sayisi), yeni_fiziki: cleanNum(item.fiziki_sayisi), fark_fiziki: 0 } : {}) });
         await loadMaterials(false, true);
-        showToast(ayar.mesaj || `${item.tasnif_no} sayım işareti geri alındı.`);
+        showToast(ayar.mesaj || `${item.tasnif_no} sayım işareti geri alındı.`, false, ayar.geriAl ? { label: "Geri Al", onClick: ayar.geriAl } : null);
       } catch (err) {
         showToast(err.message || "Geri alınamadı.", true);
       }
@@ -8025,7 +8005,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       } finally { paylasMesgul = false; }
     }
 
-    // Resim ekrana gelir. Bilgisayarda Windows'un paylaşma penceresi her zaman açılmadığı için oraya bırakılmaz.
+    // Yedek ekran: paylaşma penceresi açılamazsa (ör. resim geç hazırlanırsa) buradan “Paylaş”, “Kopyala” ya da “İndir” yapılır.
     function resimEkraniKapat() {
       const el = document.getElementById("resimModal");
       if (!el) return;
@@ -8035,7 +8015,8 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
     function resimEkrani(dosyalar, baslik) {
       resimEkraniKapat();
       const kopyalanir = !!(navigator.clipboard?.write && window.ClipboardItem);
-      const paylasilir = dokunmatikCihaz() && !!navigator.canShare && navigator.canShare({ files: dosyalar });
+      const paylasilir = !!navigator.canShare && navigator.canShare({ files: dosyalar });
+      const kopyaDugmesi = kopyalanir && !dokunmatikCihaz();
       const cok = dosyalar.length > 1;
       const el = document.createElement("div");
       el.id = "resimModal";
@@ -8045,7 +8026,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         <p class="px-4 pb-2 text-[11px] text-slate-500 dark:text-slate-400">${paylasilir ? "“Paylaş” ile gönderin ya da indirin." : kopyalanir ? "“Kopyala” deyip WhatsApp Web’de sohbete Ctrl+V ile yapıştırın ya da indirin." : "İndirip gönderin."}</p>
         <div class="min-h-0 overflow-y-auto px-3 space-y-3">${dosyalar.map((f, i) => `<div class="space-y-2">
           <img src="${URL.createObjectURL(f)}" alt="Paylaşılacak resim" class="w-full rounded-lg border border-slate-300 dark:border-slate-600" />
-          ${!paylasilir && kopyalanir ? `<button type="button" data-resim-kopyala="${i}" class="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">📋 Kopyala${cok ? ` (${i + 1}. sayfa)` : ""}</button>` : ""}</div>`).join("")}</div>
+          ${kopyaDugmesi ? `<button type="button" data-resim-kopyala="${i}" class="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">📋 Kopyala${cok ? ` (${i + 1}. sayfa)` : ""}</button>` : ""}</div>`).join("")}</div>
         <div class="p-3 flex gap-2">
           <button type="button" data-resim="kapat" class="flex-1 h-11 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-bold">Kapat</button>
           <button type="button" data-resim="indir" class="flex-1 h-11 rounded-xl bg-slate-600 hover:bg-slate-500 text-white text-xs font-extrabold">⬇️ İndir</button>
@@ -8072,8 +8053,8 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
 
     async function resimPaylas(dosya) {
       if (!dosya) { showToast("Resim hazırlanamadı.", true); return; }
-      // telefonda doğrudan paylaşma ekranı; açılamazsa (ya da bilgisayardaysa) resim ekrana gelir
-      if (dokunmatikCihaz() && navigator.canShare && navigator.canShare({ files: [dosya] })) {
+      // doğrudan paylaşma penceresi (telefonda ve bilgisayarda); açılamazsa resim ekrana gelir
+      if (navigator.canShare && navigator.canShare({ files: [dosya] })) {
         try { await navigator.share({ files: [dosya] }); return; }
         catch (err) { if (err?.name === "AbortError") return; }
       }
@@ -8328,7 +8309,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       const dus = `<button type="button" data-kart-dus="${escapeHtml(it.id)}" class="shrink-0 h-9 px-3 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white">✓ Düşüldü</button>`;
       const ekle = `<button type="button" data-kart-ekle="${escapeHtml(it.id)}" class="shrink-0 h-9 px-3 rounded-xl text-xs font-extrabold bg-amber-600 hover:bg-amber-500 text-white">+ Deftere ekle</button>`;
       return `<div class="ml-1.5 space-y-1 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-emerald-300 dark:border-emerald-800 px-2.5 py-1.5">
-        ${rows.length ? satir(`📒 Defterde bekliyor: <span class="tabular-nums">${formatNum(defterBekleyenToplam(rows))} ${birim}</span>`, dus) : ""}
+        ${rows.length ? satir(`📒 Defterde bekliyor: <span class="tabular-nums">${formatNum(defterBekleyenToplam(rows))} ${birim}</span>`, (geriAlinirSatirlar(it.id).length ? `<button type="button" data-kart-geri="${escapeHtml(it.id)}" class="shrink-0 h-9 px-3 rounded-xl text-xs font-extrabold border border-amber-500 bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-400">↩ Geri al</button>` : "") + dus) : ""}
         ${acik > 0 ? satir(`📒 Eksik <span class="tabular-nums">${formatNum(acik)} ${birim}</span> · defterde yazmıyor`, ekle + (rows.length ? "" : dus)) : ""}
       </div>`;
     }
@@ -8533,7 +8514,10 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
               <p class="text-[10px] text-slate-400">${escapeHtml(alt)}</p>
             </div>${!bekleyen || fazladan ? "" : "</label>"}
             ${isAdmin ? `<button type="button" data-defter-sil="${Number(r.id)}" aria-label="Satırı sil" class="shrink-0 w-8 h-10 rounded-xl text-slate-400 hover:text-rose-600">🗑</button>` : ""}
-            ${fazladan ? "" : `<button type="button" data-defter-isaret="${Number(r.id)}" class="shrink-0 h-10 px-3 rounded-xl text-xs font-extrabold ${bekleyen ? "bg-emerald-600 hover:bg-emerald-500 text-white" : "bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100"}">${bekleyen ? "✓ Düşüldü" : "↩ Geri al"}</button>`}
+            <div class="shrink-0 flex flex-col items-stretch gap-1">
+              ${fazladan ? "" : `<button type="button" data-defter-isaret="${Number(r.id)}" class="h-10 px-3 rounded-xl text-xs font-extrabold ${bekleyen ? "bg-emerald-600 hover:bg-emerald-500 text-white" : "bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100"}">${bekleyen ? "✓ Düşüldü" : "↩ Geri al"}</button>`}
+              ${bekleyen && r.satirlar.some((x) => x.malzeme_id && !x.talep_id) && canWrite() ? `<button type="button" data-defter-geri="${Number(r.id)}" class="h-9 px-3 rounded-xl text-xs font-extrabold border border-amber-500 text-amber-700 dark:text-amber-400">↩ Geri al</button>` : ""}
+            </div>
           </div>`;
       }).join("") + eksikBolumu;
       const hepsi = els.defterBody.querySelector("[data-dus-hepsi]");
@@ -8870,6 +8854,8 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         throw new Error(m.includes("DEGISMIS") ? "Bu satır bu arada değişmiş. Defteri yeniden açın." : resp.status === 401 || resp.status === 403 ? "Yetkiniz yok." : "Geri alınamadı. İnterneti kontrol edip defterden bakın.");
       }
       const sonuc = await resp.json();
+      // karttaki eski “Geri Al” bildirimi artık eski sayıyı yazardı
+      els.toastContainer.querySelector(`[data-anahtar="geri-${malzemeId}"]`)?.remove();
       // bekleyen satırın yeri karttaki nottan silinir ("Düşüldü" satırınınki zaten silinmişti)
       if (nereye === null) for (const r of sonuc.satirlar || []) {
         if (r.dusuldu || r.talep) continue;
@@ -8927,7 +8913,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       // talep formunda Fiziki hiç azalmaz: yalnız “Düşüldü” işareti kalkar
       if (satirlar.some((r) => r.talep_id) || !satir.malzeme_id) { await defterIsaretle(satir, false); return; }
       if (!navigator.onLine || isOfflineMode) { showToast("Geri almak için internet gerekli.", true); return; }
-      let kayitlar, kart, sistemAdet = 0;
+      let kayitlar, kart, sistemAdet = 0, excel = [];
       try {
         await ensureValidSession();
         kayitlar = await defterGeriKayitlari(satirlar);
@@ -8936,21 +8922,68 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
         if (!kart) { await defterIsaretle(satir, false); return; }
         // sonradan Excel Tahditsiz'i değiştirdiyse veritabanı onu geri eklemez
         const resp = await fetchWithTimeout(`${supabaseUrl}/rest/v1/${MOVEMENTS_TABLE}?select=created_at,eski_sistem,yeni_sistem&islem_turu=eq.excel_esitleme&malzeme_id=eq.${encodeURIComponent(satir.malzeme_id)}`, { headers: buildHeaders(false) }, 8000);
-        const excel = resp.ok ? (await resp.json()).filter((h) => cleanNum(h.eski_sistem) !== cleanNum(h.yeni_sistem)) : [];
+        excel = resp.ok ? (await resp.json()).filter((h) => cleanNum(h.eski_sistem) !== cleanNum(h.yeni_sistem)) : [];
         for (const r of kayitlar) if (!excel.some((h) => new Date(h.created_at) > new Date(r.dusuldu_zamani))) sistemAdet = cleanNum(sistemAdet + cleanNum(r.dusulen_sistem));
       } catch { showToast("Bilgi alınamadı. İnterneti kontrol edin.", true); return; }
-      const adet = cleanNum(kayitlar.reduce((t, r) => t + cleanNum(r.miktar), 0));
-      defterGeriSecili = { satir, satirlar, adet };
-      const sis = cleanNum(kart.sistem_sayisi), fiz = cleanNum(kart.fiziki_sayisi);
+      const max = cleanNum(kayitlar.reduce((t, r) => t + cleanNum(r.miktar), 0));
+      // sonradan Excel Tahditsiz'i değiştirdiyse veritabanı o satırın KKY'sini geri eklemez
+      const excelSonrasi = new Set(kayitlar.filter((r) => excel.some((h) => new Date(h.created_at) > new Date(r.dusuldu_zamani))).map((r) => Number(r.id)));
+      defterGeriSecili = { satir, satirlar, max, adet: max, kayitlar, excelSonrasi, sis: cleanNum(kart.sistem_sayisi), fiz: cleanNum(kart.fiziki_sayisi), sistemAdet };
       document.getElementById("defterGeriBaslik").textContent = `${satir.tasnif_no} ${satir.ad}`;
-      document.getElementById("defterGeriBilgi").textContent = `${nereyeYazi(satir.nereye)} · ${formatNum(adet)} ${formatUnitWord(satir.birim)}`;
+      document.getElementById("defterGeriBilgi").textContent = `${nereyeYazi(satir.nereye)} · ${formatNum(max)} ${formatUnitWord(satir.birim)}`;
+      document.getElementById("defterGeriHizli").innerHTML = adetHizli(max);
+      document.getElementById("defterGeriAdet").value = String(max).replace(".", ",");
+      defterGeriYaz();
+      document.getElementById("defterGeriModal").classList.remove("hidden");
+    }
+
+    // 1–5 ve “Tümü” düğmeleri
+    function adetHizli(max) {
+      return [1, 2, 3, 4, 5].filter((n) => n < max).map((n) => [n, n]).concat([[max, "Tümü"]])
+        .map(([q, etiket]) => `<button type="button" data-hizli="${q}" aria-pressed="false" class="h-10 rounded-lg text-sm font-extrabold border border-amber-400 dark:border-amber-600">${etiket}</button>`).join("");
+    }
+    function adetHizliIsaretle(kutu, adet) {
+      for (const b of document.getElementById(kutu).querySelectorAll("[data-hizli]")) {
+        const secili = Math.abs(Number(b.dataset.hizli) - adet) < 1e-9;
+        b.setAttribute("aria-pressed", String(secili));
+        b.classList.toggle("bg-amber-600", secili);
+        b.classList.toggle("text-white", secili);
+      }
+    }
+
+    function defterGeriYaz() {
+      const s = defterGeriSecili;
+      if (!s) return;
+      const yazilan = defterSayi(document.getElementById("defterGeriAdet").value);
+      const gecerli = yazilan > 0 && yazilan <= s.max;
+      s.adet = gecerli ? yazilan : 0;
+      const tam = gecerli && Math.abs(s.max - yazilan) < 1e-9;
+      // sunucudaki sıra: en yeni satırdan başlanır; KKY yalnız o satırdan düşülmüş kadar geri gelir
+      let kalan = s.adet, sistemKismi = 0;
+      for (const r of [...s.kayitlar].sort((a, b) => Number(b.id) - Number(a.id))) {
+        if (kalan <= 0) break;
+        const al = Math.min(cleanNum(r.miktar), kalan);
+        kalan = cleanNum(kalan - al);
+        if (!s.excelSonrasi.has(Number(r.id))) sistemKismi = cleanNum(sistemKismi + Math.max(0, cleanNum(cleanNum(r.dusulen_sistem) - (cleanNum(r.miktar) - al))));
+      }
       const sayi = (ad, eski, yeni) => (Math.abs(eski - yeni) < 1e-9 ? `${ad} ${formatNum(eski)} (değişmez)` : `${ad} ${formatNum(eski)} → ${formatNum(yeni)}`);
-      const sonuc = { sistem: [cleanNum(sis + sistemAdet), fiz], fiziki: [sis, cleanNum(fiz + adet)], ikisi: [cleanNum(sis + sistemAdet), cleanNum(fiz + adet)] };
+      const sonuc = { sistem: [cleanNum(s.sis + s.sistemAdet), s.fiz], fiziki: [s.sis, cleanNum(s.fiz + s.adet)], ikisi: [cleanNum(s.sis + sistemKismi), cleanNum(s.fiz + s.adet)] };
+      const birim = formatUnitWord(s.satir.birim);
       for (const b of document.querySelectorAll("#defterGeriModal [data-geri-sec]")) {
         const [s2, f2] = sonuc[b.dataset.geriSec];
-        b.querySelector("[data-geri-sayi]").textContent = `${sayi("KKY", sis, s2)} · ${sayi("Fiziki", fiz, f2)}`;
+        b.querySelector("[data-geri-sayi]").textContent = `${sayi("KKY", s.sis, s2)} · ${sayi("Fiziki", s.fiz, f2)}`;
+        const kalanYazi = b.querySelector("[data-geri-kalan]");
+        if (kalanYazi) kalanYazi.textContent = !gecerli ? "" : tam ? "Satır defterden kalkar." : `Defterde ${formatNum(cleanNum(s.max - s.adet))} ${birim} kalır.`;
+        b.disabled = !gecerli;
+        b.classList.toggle("opacity-40", !gecerli);
+        // “Yalnız KKY” satırın bir kısmı için yapılamaz
+        if (b.dataset.geriSec === "sistem") b.classList.toggle("hidden", gecerli && !tam);
       }
-      document.getElementById("defterGeriModal").classList.remove("hidden");
+      const not = document.getElementById("defterGeriNot");
+      not.textContent = !gecerli ? `En çok ${formatNum(s.max)} yazabilirsiniz.` : tam ? "" : "“Yalnız KKY” yalnız adedin tamamında yapılır.";
+      not.classList.toggle("hidden", tam);
+      not.classList.toggle("text-rose-600", !gecerli);
+      adetHizliIsaretle("defterGeriHizli", s.adet);
     }
 
     function defterGeriKapat() {
@@ -8960,7 +8993,8 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
 
     async function defterGeriUygula(secim) {
       const s = defterGeriSecili;
-      if (!s || defterGeriMesgul) return;
+      if (!s || defterGeriMesgul || !(s.adet > 0)) return;
+      if (secim === "sistem" && s.adet < s.max - 1e-9) return;
       defterGeriKapat();
       const { satir, satirlar, adet } = s;
       if (secim === "sistem") { await defterIsaretle(satir, false, false); return; }
@@ -8968,11 +9002,95 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       try {
         const son = await cikisGeriAl(satir.depo_kodu, satir.malzeme_id, adet, { ids: satirlar.map((r) => Number(r.id)), sistem: secim === "ikisi" });
         gunlukKaydet(`Defter: ${String(satir.ad || satir.tasnif_no).slice(0, 40)} ${formatNum(adet)} adet çıkış geri alındı`);
-        showToast(`Geri alındı: ${satir.tasnif_no} · KKY ${formatNum(son.sistem)}, Fiziki ${formatNum(son.fiziki)}.`);
+        showToast(`Geri alındı: ${satir.tasnif_no} · ${formatNum(adet)} ${formatUnitWord(satir.birim)} · KKY ${formatNum(son.sistem)}, Fiziki ${formatNum(son.fiziki)}.`);
       } catch (err) {
         showToast(err.message, true);
       } finally { defterGeriMesgul = false; }
       await defterGeriYenile();
+    }
+
+    // Henüz “Düşüldü” yapılmamış çıkışı seçilen adet kadar geri alma (“+” ile tek tek dönmeye gerek kalmaz).
+    // Talep formu satırları formdan geri alınır, burada sayılmaz.
+    let cikisGeri = null;
+    const geriAlinirSatirlar = (id) => defterBekleyenler(id).filter((r) => !r.talep_id);
+
+    async function kartGeriAlAc(id) {
+      if (!canWrite()) { warnNoWrite(); return; }
+      if (!navigator.onLine || isOfflineMode) { showToast("Geri almak için internet gerekli.", true); return; }
+      await loadDefterBekleyen(); // başka cihazda değişmiş olabilir
+      const rows = geriAlinirSatirlar(id);
+      if (!rows.length) { showToast("Bu malzemede geri alınacak bekleyen çıkış kalmamış."); return; }
+      await cikisGeriAc(rows);
+    }
+
+    async function cikisGeriAc(rows) {
+      const ilk = rows[0];
+      if (!canWrite(ilk.depo_kodu)) { warnNoWrite(ilk.depo_kodu); return; }
+      if (!navigator.onLine || isOfflineMode) { showToast("Geri almak için internet gerekli.", true); return; }
+      let kart = null;
+      try { await ensureValidSession(); kart = await defterKartOku(ilk.malzeme_id); } catch { showToast("Bilgi alınamadı. İnterneti kontrol edin.", true); return; }
+      if (!kart) { showToast("Bu malzemenin kartı bulunamadı.", true); return; }
+      // yer ve güne göre; en son verilen en üstte
+      const sonNo = (g) => Math.max(...g.satirlar.map((r) => Number(r.id)));
+      const secenekler = defterGrupla(rows).sort((a, b) => sonNo(b) - sonNo(a));
+      cikisGeri = { secenekler, secili: 0, fiziki: cleanNum(kart.fiziki_sayisi) };
+      document.getElementById("cikisGeriBaslik").textContent = `${ilk.tasnif_no} ${ilk.ad}`;
+      cikisGeriSec(0);
+      document.getElementById("cikisGeriModal").classList.remove("hidden");
+    }
+
+    function cikisGeriSec(i) {
+      const d = cikisGeri;
+      if (!d || !d.secenekler[i]) return;
+      d.secili = i;
+      const cok = d.secenekler.length > 1;
+      document.getElementById("cikisGeriYerler").innerHTML = (cok ? '<p class="text-[11px] font-bold">Hangi çıkış?</p>' : "") + d.secenekler.map((g, k) =>
+        `<button type="button" data-cg-yer="${k}" aria-pressed="${k === i}" class="block w-full text-left rounded-xl border p-2.5 text-xs font-extrabold ${k === i ? "border-amber-500 bg-amber-50 dark:bg-amber-950/30" : "border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800"}">${cok && k === i ? "● " : ""}${escapeHtml(nereyeYazi(g.nereye))} · ${formatNum(g.miktar)} ${escapeHtml(formatUnitWord(g.birim))} <span class="font-normal text-slate-500 dark:text-slate-400">· ${escapeHtml(defterTarih(g.tarih))}</span></button>`).join("");
+      const max = cleanNum(d.secenekler[i].miktar);
+      document.getElementById("cikisGeriHizli").innerHTML = adetHizli(max);
+      document.getElementById("cikisGeriAdet").value = String(max).replace(".", ",");
+      cikisGeriYaz();
+    }
+
+    function cikisGeriYaz() {
+      const d = cikisGeri;
+      if (!d) return;
+      const g = d.secenekler[d.secili], max = cleanNum(g.miktar), birim = formatUnitWord(g.birim);
+      const adet = defterSayi(document.getElementById("cikisGeriAdet").value);
+      const gecerli = adet > 0 && adet <= max;
+      const yazi = document.getElementById("cikisGeriOnizleme");
+      yazi.textContent = gecerli ? `Fiziki ${formatNum(d.fiziki)} → ${formatNum(cleanNum(d.fiziki + adet))} · defterde ${formatNum(cleanNum(max - adet))} ${birim} kalır`
+        : `En çok ${formatNum(max)} yazabilirsiniz.`;
+      yazi.classList.toggle("text-rose-600", !gecerli);
+      const tamam = document.getElementById("cikisGeriTamam");
+      tamam.textContent = gecerli ? `↩ ${formatNum(adet)} ${birim} geri al` : "↩ Geri al";
+      tamam.disabled = !gecerli;
+      adetHizliIsaretle("cikisGeriHizli", gecerli ? adet : 0);
+    }
+
+    function cikisGeriKapat() {
+      cikisGeri = null;
+      document.getElementById("cikisGeriModal").classList.add("hidden");
+    }
+
+    async function cikisGeriUygula() {
+      const d = cikisGeri;
+      if (!d || defterGeriMesgul) return;
+      const g = d.secenekler[d.secili];
+      const adet = defterSayi(document.getElementById("cikisGeriAdet").value);
+      if (!(adet > 0) || adet > cleanNum(g.miktar)) return;
+      cikisGeriKapat();
+      defterGeriMesgul = true;
+      try {
+        const s = await cikisGeriAl(g.depo_kodu, g.malzeme_id, adet, { ids: g.satirlar.map((r) => Number(r.id)) });
+        gunlukKaydet(`Defter: ${String(g.ad || g.tasnif_no).slice(0, 40)} ${formatNum(adet)} adet çıkış geri alındı`);
+        showToast(`${g.tasnif_no}: ${formatNum(adet)} ${formatUnitWord(g.birim)} geri alındı · Fiziki ${formatNum(s.fiziki)}.`);
+      } catch (err) {
+        showToast(err.message, true);
+      } finally { defterGeriMesgul = false; }
+      if (!els.defterModal.classList.contains("hidden")) await loadDefter();
+      await loadMaterials(false, true);
+      await loadDefterBekleyen();
     }
 
     // "Düşüldü": kaç adet düşüldüğü sorulur; kalan adet listede beklemeye devam eder.
@@ -9214,7 +9332,7 @@ else showToast(`'${groupLabel}' grubu temizlendi.`);
       const resim = await defterResimleri();
       if (!resim) return;
       const { dosyalar, baslik } = resim;
-      if (dokunmatikCihaz() && navigator.canShare && navigator.canShare({ files: dosyalar })) {
+      if (navigator.canShare && navigator.canShare({ files: dosyalar })) {
         try { await navigator.share({ files: dosyalar, title: baslik }); return; }
         catch (err) { if (err && err.name === "AbortError") return; }
       }
@@ -9407,7 +9525,7 @@ if (list.length === 0) { showToast("İndirilecek geçmiş kaydı yok.", true); r
                   <div>Notlu: <strong class="text-indigo-700 dark:text-indigo-300">${formatNum(st.takip)}</strong></div>
                 </div>
                 <div class="pt-1">
-                  <div class="flex justify-between text-[10px] font-bold text-slate-500"><span>Bugünkü Sayım</span><span>%${pct}</span></div>
+                  <div class="flex justify-between text-[10px] font-bold text-slate-500"><span>Sayım</span><span>%${pct}</span></div>
                   <div class="mt-0.5 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pct}%"></div></div>
                 </div>
               </button>`;
@@ -13537,8 +13655,18 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
       document.getElementById("ozetForm").addEventListener("submit", (e) => { e.preventDefault(); ozetYazdir(); });
       document.getElementById("defterAdetGiris").addEventListener("input", defterAdetKalanYaz);
       document.getElementById("defterAdetVazgec").addEventListener("click", defterAdetKapat);
+      document.getElementById("defterGeriAdet").addEventListener("input", defterGeriYaz);
+      document.getElementById("cikisGeriAdet").addEventListener("input", cikisGeriYaz);
+      document.getElementById("cikisGeriForm").addEventListener("submit", (e) => { e.preventDefault(); cikisGeriUygula(); });
+      document.getElementById("cikisGeriModal").addEventListener("click", (e) => {
+        const hizli = e.target.closest("[data-hizli]"), yer = e.target.closest("[data-cg-yer]");
+        if (hizli) { document.getElementById("cikisGeriAdet").value = String(hizli.dataset.hizli).replace(".", ","); cikisGeriYaz(); }
+        else if (yer) cikisGeriSec(Number(yer.dataset.cgYer));
+        else if (e.target.id === "cikisGeriVazgec" || e.target.id === "cikisGeriModal") cikisGeriKapat();
+      });
       document.getElementById("defterGeriModal").addEventListener("click", (e) => {
-        const b = e.target.closest("[data-geri-sec]");
+        const b = e.target.closest("[data-geri-sec]"), hizli = e.target.closest("[data-hizli]");
+        if (hizli) { document.getElementById("defterGeriAdet").value = String(hizli.dataset.hizli).replace(".", ","); defterGeriYaz(); return; }
         if (b) defterGeriUygula(b.dataset.geriSec);
         else if (e.target.id === "defterGeriVazgec" || e.target.id === "defterGeriModal") defterGeriKapat();
       });
@@ -13560,6 +13688,12 @@ document.getElementById("btnThemePc")?.addEventListener("click", toggleTheme);
         const sil = e.target.closest("[data-defter-sil]");
         const ekle = e.target.closest("[data-defter-ekle]");
         if (ekle) { defterEkleSor(Number(ekle.dataset.defterEkle)); return; }
+        const geri = e.target.closest("[data-defter-geri]");
+        if (geri) {
+          const g = defterGrupla(defterGorunen()).find((r) => Number(r.id) === Number(geri.dataset.defterGeri));
+          if (g) await cikisGeriAc(g.satirlar.filter((x) => x.malzeme_id && !x.talep_id));
+          return;
+        }
         if (e.target.closest("[data-eksik-toplu]")) { defterTopluEkle(); return; }
         if (e.target.closest("[data-dus-toplu]")) { defterTopluDus(); return; }
         const id = Number(isaret?.dataset.defterIsaret || sil?.dataset.defterSil || 0);
@@ -13932,6 +14066,8 @@ updateOfflineCacheStatusUI();
         if (!canWrite() && e.target.closest("[data-inline-step], [data-inline-fiziki], [data-mark-counted]")) { warnNoWrite(); return; }
         const dusBtn = e.target.closest("[data-kart-dus]");
         if (dusBtn) { kartDus(dusBtn.dataset.kartDus); return; }
+        const geriBtn = e.target.closest("[data-kart-geri]");
+        if (geriBtn) { kartGeriAlAc(geriBtn.dataset.kartGeri); return; }
         const ekleBtn = e.target.closest("[data-kart-ekle]");
         if (ekleBtn) { kartEkle(ekleBtn.dataset.kartEkle); return; }
         const silBtn = e.target.closest("[data-kart-sil]");
@@ -14103,6 +14239,8 @@ if (!els.photoZoomModal.classList.contains("hidden")) {
         }
         if (e.key !== "Escape") return;
         if (!document.getElementById("secimModal").classList.contains("hidden")) secimKapat();
+        else if (!document.getElementById("cikisGeriModal").classList.contains("hidden")) cikisGeriKapat();
+        else if (!document.getElementById("defterGeriModal").classList.contains("hidden")) defterGeriKapat();
         else if (document.getElementById("resimModal")) resimEkraniKapat();
         else if (!els.confirmModal.classList.contains("hidden")) closeConfirm(false);
         else if (!els.photoZoomModal.classList.contains("hidden")) els.photoZoomModal.classList.add("hidden");
@@ -14277,14 +14415,14 @@ function turAdimlari(bolum) {
       { hedef: "#btnOpenIstisnai", sart: true, baslik: "İstisnai liste", metin: "Bu depoda Düzenle’den eklediğiniz malzemeler burada; her deponun listesi ayrıdır. WhatsApp metni ya da Excel gönderin; malzemeyi çıkınca 🗑 ile silin. Listedekilerin kartında 📋 görünür." },
       { hedef: "#btnOpenHistory", sart: true, baslik: "Geçmiş", metin: "Kim, ne zaman, neyi değiştirdi. Excel'e de aktarılır." + (isAdmin ? " Silineni “Silme” satırındaki “↩ Geri Al” ile ya da “Silinenler” düğmesinden geri alırsınız. Silinen malzeme aynı tasnifle yeniden eklenirse fotoğrafı da gelir. İstemediğiniz kaydı “🗑 Sil” ile geçmişten kaldırabilirsiniz; sayılar değişmez." : "") },
       { hedef: "#btnOpenPrintReport", sart: true, baslik: "Tutanaklar", metin: "Malzeme teslim tutanağı, sayım fark tutanağı, eksik ve kritik (sipariş) listesi hazırlayıp yazdırır. Teslim tutanağında “Listeden Seç” ile malzemeleri işaretleyip “Tutanağa Ekle” deyin; çıkış defterinden adetleriyle de alınır. “Servis Müdürlüğü”nü listeden, “Gönderilecek yer”de depoyu adıyla ya da koduyla arayıp seçin: ikisi de tutanak yazısına geçer, yer Nakil’e de yazılır. Listede olmayan yeri (ör. yatakhane) yandaki “+” ile ekleyin; eklediğiniz yer herkeste görünür. “Stok nakil sipariş no” kutusuna yazdığınız numara bütün satırlara geçer. Yazdırırken stoktan düşülsün mü diye sorar: “Düş ve Yazdır” fizikiden düşer; defterde Nakil’e yazar, KKY oradan “Düşüldü” deyince azalır. Tutanakla düşüleni defterden ya da karttan geri alırsanız tutanak bunu görür; aynı adet ikinci kez geri eklenmez. Defterden alınan ve daha önce düşülen miktar ikinci kez düşülmez: karttan “Nakil” diye verdiğinizi tutanağa “Çıkış defterinden” ekleyin. Depo listesinden eklerseniz “Nakil’de zaten var” uyarısı çıkar ve o satır işaretsiz gelir. Karttaki “Tutanak” yazısı, “Düşüldü” deyince silinir. iPhone’da tutanak önce ekranda hazır görünür: “Yazdır”a basıp açılan menüden yine “Yazdır”ı seçin." },
-      { hedef: "#countProgressWrap", sart: true, baslik: "Bugünkü sayım", metin: "Bugün rafta sayılıp işaretlenen malzeme oranını gösterir; ertesi gün sıfırdan başlar." },
+      { hedef: "#countProgressWrap", sart: true, baslik: "Sayım", metin: "Rafta sayılıp işaretlenen malzeme oranını gösterir. İşaretler geneldir, ertesi gün silinmez." },
     ]),
     ...bolumle("Arama ve süzme", [
       { hedef: "#searchInput", baslik: "Arama", metin: "Tasnif no, malzeme adı, raf, not ya da makine no yazın. Tümü, Eksik gibi bir sekmeye basınca arama yazısı kendiliğinden silinir." + (turBul("#btnVoiceSearch") ? " Mikrofona basıp söyleyebilirsiniz de." : "") },
       { hedef: "#btnScan", baslik: "Etiket okutun", metin: "“Tara”ya basıp raftaki etiketi kameraya gösterin; malzemenin kartı ekrana gelir, oradan düşer ya da sayarsınız. Tüm listeye dönmek için arama kutusundaki ×’ye basın." },
       { hedef: "#regionFilter", sonu: "#sortSelect", baslik: "Bölge, tasnif, sıralama", metin: "Listeyi bölgeye ya da tasnife göre daraltın, sıralamayı değiştirin." },
       { hedef: "#btnViewCards", sonu: "#btnViewTable", baslik: "Kart ya da tablo", metin: "Listenin görünüşünü buradan seçin." },
-      { hedef: "#statusFilterBar", baslik: "Süzgeçler", metin: `Eşit, fazla, eksik, fotoğraflı, “${notSuzgeci}”, kritik, bugün sayılan, sayılmayan${activeDepotCode === "sat4" ? ", son kullanma tarihi yaklaşan" : ""} ya da biten (0/0) malzemeleri listeleyin.${isAdmin ? " Biten kartlarındaki “🗑 Sil” o malzemeyi listeden siler; Geçmiş’ten geri alınır." : ""}` },
+      { hedef: "#statusFilterBar", baslik: "Süzgeçler", metin: `Eşit, fazla, eksik, fotoğraflı, “${notSuzgeci}”, kritik, sayılan, sayılmayan${activeDepotCode === "sat4" ? ", son kullanma tarihi yaklaşan" : ""} ya da biten (0/0) malzemeleri listeleyin.${isAdmin ? " Biten kartlarındaki “🗑 Sil” o malzemeyi listeden siler; Geçmiş’ten geri alınır." : ""}` },
     ]),
     ...bolumle("Malzeme kartı", [
       { hedef: "#cardsGrid article", sart: true, baslik: "Renkler", metin: `Yeşil: sayı tutuyor. Sarı: fazla. Kırmızı: eksik. “KKY” sistemdeki sayı, “Fiziki” raftaki sayıdır; üstteki “Fiziki -5 (Eksik)” rafta 5 az olduğunu söyler. Kartta “${notOrnek}” gibi bir yazı varsa o malzemeden ${kime} kaç verildiğini gösterir.` },
@@ -14292,9 +14430,9 @@ function turAdimlari(bolum) {
       { hedef: "#cardsGrid [data-inline-step='-1'], #tableBody [data-inline-step='-1']", sonu: "[data-inline-step='1']", sart: true, baslik: "Giriş ve çıkış", metin: yazabilir
         ? `Gelince +, verirken − basın (kutuya sayı da yazabilirsiniz). − basınca adedi seçin (5+ ile elle yazılır); nereye verdiğinizi yazmak isteğe bağlıdır. Birden çok yere verdiyseniz “+ Başka ${activeDepotCode === "vagon" ? "vagona" : activeDepotCode === "sat4" ? "bölüme" : "makineye"} de ver” deyin.${defterVar() ? ` ${defterBolumleri().includes("siparis") ? "Defterde “Sipariş”, “Masraf yeri” ya da “Nakil” yazılacağını da buradan seçin (seçmezseniz Sipariş). “Nakil”de gönderilecek yeri listeden seçersiniz." : "Verdikleriniz defterde “Masraf yeri”ne yazılır; başka yere gönderiyorsanız “Nakil”i seçip yeri belirtin."} Yalnız sayım yanlışını düzeltiyorsanız “Sayım düzeltmesi”ni işaretleyin; işaretlemezseniz deftere çıkış olarak yazılır.` : ""} Yanlış verdiyseniz alttaki bildirimde hemen “Geri Al”a basın; “Düşüldü” yapılmış olsa bile çıkış tamamen iptal olur.${defterVar() ? " Sonradan + ile (ya da büyük sayı yazarak) artırdığınızda defterde bekleyen çıkış varsa sorar: “Yanlış çıkışı geri alıyorum” defterden de siler, “Yeni malzeme geldi” defteri bırakır." : ""}`
         : "Bu depoda yalnız bakabilirsiniz; bu düğmeler “Yetkiniz yok” uyarısı verir." },
-      { hedef: "#cardsGrid [data-mark-counted]", sart: true, atlaEger: !yazabilir, baslik: "Sayım işareti", metin: "Rafta sayıp doğruladığınız malzemede “✓ Say”a basın; yeşil işaret o gün için geçerlidir. Yeşil işarete yeniden basınca sayım tarihi sorulur. Tarih yalnız bununla yazılır; − / + ya da Düzenle yazmaz." },
-      { hedef: "#cardsGrid [data-kart-dus]", sart: true, atlaEger: !yazabilir, baslik: "Karttaki defter satırı", metin: "“Defterde bekliyor”: o kadar çıkış KKY sisteminden henüz düşülmedi (sayılar eşit görünse de yazar); düşünce “Düşüldü”ye basın. “Eksik · defterde yazmıyor”: sayı farkı var ama defterde satırı yok (ör. Excel’den geldi ya da sayım düzeltmesi); “Deftere ekle” deyin, sayım hatasıysa sayıyı düzeltin." },
-      { hedef: "#cardsGrid [data-kart-paylas], #tableBody [data-kart-paylas]", sart: true, baslik: "Paylaş", metin: "Yeşil paylaş düğmesi malzemenin adını, tasnifini, adedini, rafını, notunu ve fotoğrafını tek resim yapıp WhatsApp vb. ile gönderir. Not kutusuna yazılan her şey resimde görünür. Bilgisayarda (ya da telefon paylaşmayı açamazsa) resim ekrana gelir: “Kopyala” ya da “Paylaş”, olmazsa “İndir”." },
+      { hedef: "#cardsGrid [data-mark-counted]", sart: true, atlaEger: !yazabilir, baslik: "Sayım işareti", metin: "Rafta sayıp doğruladığınız malzemede “✓ Say”a basın; sayım tarihi sorulur (bugün hazır gelir). İşaret ertesi gün silinmez; yeşil işarete basıp tarihi değiştirir ya da silersiniz. Tarih yalnız bununla yazılır; − / + ya da Düzenle yazmaz." },
+      { hedef: "#cardsGrid [data-kart-dus]", sart: true, atlaEger: !yazabilir, baslik: "Karttaki defter satırı", metin: "“Defterde bekliyor”: o kadar çıkış KKY sisteminden henüz düşülmedi (sayılar eşit görünse de yazar); düşünce “Düşüldü”ye basın. Yanlış verdiyseniz “↩ Geri al”a basıp kaç adet geri alınacağını seçin; + ile tek tek dönmeniz gerekmez. “Eksik · defterde yazmıyor”: sayı farkı var ama defterde satırı yok (ör. Excel’den geldi ya da sayım düzeltmesi); “Deftere ekle” deyin, sayım hatasıysa sayıyı düzeltin." },
+      { hedef: "#cardsGrid [data-kart-paylas], #tableBody [data-kart-paylas]", sart: true, baslik: "Paylaş", metin: "Yeşil paylaş düğmesi malzemenin adını, tasnifini, adedini, rafını, notunu ve fotoğrafını tek resim yapıp WhatsApp vb. ile gönderir. Not kutusuna yazılan her şey resimde görünür. Paylaşma ekranı açılamazsa resim ekrana gelir: “Paylaş”a basın, olmazsa “Kopyala” ya da “İndir”." },
       { hedef: "#cardsGrid [data-edit-item], #tableBody [data-edit-item]", sart: true, baslik: yazabilir ? "Düzenle" : "İncele", metin: yazabilir
         ? `Fotoğraf (telefonda “Fotoğraf çek” kamerayı açar, “Galeriden seç” kayıtlı resmi ekler), raf adresi, not, “İstisnai listeye ekle”, “${takip}”${activeDepotCode === "sat4" ? ", son kullanma tarihi" : ""} ve kritik seviye buradan girilir. Depo bölgesini boş bırakmak için yanındaki “Sil”e basıp kaydedin. “${takip}” kutusuna elle yazmak (ör. ${notOrnek}) stoku değiştirmez.`
         : "Fotoğrafı ve bilgileri buradan görürsünüz." },
@@ -14303,9 +14441,9 @@ function turAdimlari(bolum) {
         { hedef: "#btnOpenDefter", baslik: "Çıkış Defteri", metin: `Kâğıt defterin yerine geçer: verdikleriniz tarih, yer, tasnif no ve adetle buraya düşer. ${defterBolumleri().includes("siparis") ? "Üç bölümü var: Sipariş, Masraf yeri ve Nakil. Sipariş ve Masraf yerine" : "İki bölümü var: Masraf yeri ve Nakil. Masraf yerine"}, rafta KKY'den fazla olandan verdiğiniz yazılmaz. Şimdi içine bakalım.` },
         { defterde: true, hedef: "#defterTurler", baslik: "Bölümler", metin: `${defterBolumleri().includes("siparis") ? "Karttan verdiğiniz “Sipariş”e düşer; verirken “Masraf yeri” seçerseniz oraya." : "Karttan verdiğiniz “Masraf yeri”ne düşer."} Verirken “Nakil” seçtikleriniz ve teslim tutanağında “Düş ve Yazdır” dedikleriniz “Nakil”e düşer; orada bize bağlı depolar ile bağlı olmayanlar ayrı başlıkta durur. Her bölümde KKY sisteminden düşünce “Düşüldü”ye basın.` },
         { defterde: true, hedef: "#btnDefterBekleyen", sonu: "#btnDefterDusulen", baslik: "İki liste", metin: `“Düşülmemiş”: KKY sisteminden henüz çıkışı yapılmayanlar. “Düşülen”: yapılmış olanlar. En yeni tarih en üsttedir; aynı gün aynı yere verilen aynı malzeme tek satırda toplanır. Alttaki kutudan ${activeDepotCode === "vagon" ? "vagon" : activeDepotCode === "sat4" ? "bölüm" : "makine"} ya da tasnif no arayın.` },
-        { defterde: true, hedef: "#defterBody [data-defter-isaret]", baslik: "Düşüldü", metin: `KKY sisteminden çıkışını yapınca satırdaki “Düşüldü”ye basıp kaç adet düştüğünü yazın; kalanı listede bekler. KKY de azalır; karttaki farktan daha az inecekse “Yalnız işaretle” mi “KKY’den de düş” mü diye sorar. karttaki ${activeDepotCode === "vagon" ? "vagon" : activeDepotCode === "sat4" ? "bölüm" : "makine"} yazısından o adet silinir. Yanlış bastıysanız “Geri al” deyin; neyi geri alacağını sorar: yalnız KKY, yalnız Fiziki ya da ikisi (çıkış iptal). Aynı düğme malzemenin kartında da vardır. Satırı yalnız yönetici 🗑 ile siler: “Çıkışı iptal et” sayıyı da geri getirir, “Yalnız satırı sil” sayılara dokunmaz. Birden çok satırı birlikte düşmek için soldaki kutuları işaretleyip (ya da “Tümünü seç”) üstteki “Düşüldü yap”a basın.` },
+        { defterde: true, hedef: "#defterBody [data-defter-isaret]", baslik: "Düşüldü", metin: `KKY sisteminden çıkışını yapınca satırdaki “Düşüldü”ye basıp kaç adet düştüğünü yazın; kalanı listede bekler. KKY de azalır; karttaki farktan daha az inecekse “Yalnız işaretle” mi “KKY’den de düş” mü diye sorar. karttaki ${activeDepotCode === "vagon" ? "vagon" : activeDepotCode === "sat4" ? "bölüm" : "makine"} yazısından o adet silinir. Henüz düşülmemiş satırdaki “↩ Geri al” yanlış çıkışı seçtiğiniz adet kadar geri alır; kartta da vardır. “Düşüldü” yapılmış satırda “Geri al” deyin: kaç adet olduğunu seçin, sonra neyi geri alacağını sorar: yalnız KKY (adedin tamamında), yalnız Fiziki ya da ikisi (çıkış iptal). Satırı yalnız yönetici 🗑 ile siler: “Çıkışı iptal et” sayıyı da geri getirir, “Yalnız satırı sil” sayılara dokunmaz. Birden çok satırı birlikte düşmek için soldaki kutuları işaretleyip (ya da “Tümünü seç”) üstteki “Düşüldü yap”a basın.` },
         { defterde: true, atlaEger: !allItems.some((it) => cleanNum(it.sistem_sayisi) > cleanNum(it.fiziki_sayisi)), hedef: "#defterEksikBolum [data-defter-ekle]", baslik: "Yazmayan eksikler", metin: "Fiziki sayı KKY'den az olup defterde satırı olmayanlar listenin altında durur. “Deftere ekle” stoğu değiştirmez; sayım hatasıysa sayıyı düzeltin. Yer olarak karttaki yazı, boşsa “Kalan” yazılır. Birkaçını birden eklemek için kutuları işaretleyip (ya da “Tümünü seç”) “Seçilenleri ekle”ye basın." },
-        { defterde: true, hedef: "#btnDefterPaylas", baslik: "Birime gönderin", metin: "“Resim paylaş”, düşülmemiş satırları defter sayfası gibi resim yapar; resimde en eski en üsttedir. Telefonda paylaşma ekranı açılır. Bilgisayarda resim ekrana gelir: “Kopyala” deyip WhatsApp Web’e Ctrl+V ile yapıştırın ya da “İndir” deyin. Yer yazılmadan verilenler “Kalan” görünür." },
+        { defterde: true, hedef: "#btnDefterPaylas", baslik: "Birime gönderin", metin: "“Resim paylaş”, düşülmemiş satırları defter sayfası gibi resim yapar; resimde en eski en üsttedir. Telefonda ve bilgisayarda paylaşma ekranı açılır; WhatsApp’ı seçin. Açılamazsa resim ekrana gelir: “Paylaş”, “Kopyala” ya da “İndir”. Yer yazılmadan verilenler “Kalan” görünür." },
         { defterde: true, defterBolum: "masraf", atlaEger: !yazabilir, hedef: "#btnOpenTalep", baslik: "Talep Formu", metin: "“Masraf yeri” bölümündeki “Talep Formu okut” ile Malzeme Talep Formu’nun fotoğrafını çekin (bilgisayarda taranan dosyayı seçin). Listeyi kâğıtla karşılaştırıp onaylayınca adetler KKY’ye eklenir ve buraya düşülmemiş yazılır. Depoda olmayan malzeme Fiziki 0 ile açılır. Yanlış eklediyseniz aynı pencereden “Geri al” (“Düşüldü” yapılan kalemler formda kalır)." + (isAdmin ? " “Sil” yalnız kaydı listeden kaldırır; stok ve defter değişmez." : "") + " Okuma sürerken “Vazgeç” ile durdurabilirsiniz." },
     ]),
     ...bolumle("Etiket Baskısı", !turBul("#btnOpenLabels") ? [] : [
@@ -14476,7 +14614,7 @@ function turBaslat(bolum) {
   if (turDurumu) return;
   const ekran = bolum === "ana" ? els.depotSelectScreen : els.appShell;
   if (ekran.classList.contains("hidden") || document.getElementById("updateModal")) return;
-  const acikPencere = ["talepModal", "confirmModal", "settingsModal", "itemModal", "changePasswordModal", "barcodeModal", "defterModal", "labelModal", "tuketimModal", "bulkMinModal", "notModal"]
+  const acikPencere = ["talepModal", "confirmModal", "settingsModal", "itemModal", "changePasswordModal", "barcodeModal", "defterModal", "cikisGeriModal", "labelModal", "tuketimModal", "bulkMinModal", "notModal"]
     .some((id) => { const m = document.getElementById(id); return m && !m.classList.contains("hidden"); });
   if (acikPencere) return;
   const adimlar = turAdimlari(bolum);
